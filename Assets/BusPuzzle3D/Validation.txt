@@ -1,0 +1,1 @@
+PASS: 4 boundaries, enclosed human, empty corridor, occupied corridor, diagonal blocked, level seat/color conservation. 9/15/2026 2:13:43 PM
