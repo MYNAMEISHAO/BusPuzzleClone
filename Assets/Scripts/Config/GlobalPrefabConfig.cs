@@ -1,17 +1,9 @@
+using BusPuzzle3D;
 using System;
 using UnityEngine;
 
 public class GlobalPrefabConfig : Singleton<GlobalPrefabConfig>
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+    public Car car;
+    public TileHuman tileHuman;
 }
