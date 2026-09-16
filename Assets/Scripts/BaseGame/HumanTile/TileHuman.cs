@@ -150,5 +150,40 @@ namespace BusPuzzle3D
             car.Board(this);
             gameObject.SetActive(false);
         }
+
+#if UNITY_EDITOR
+        public void SetEditorPreview(int gridX, int gridY, int colorIndex)
+        {
+            x = gridX;
+            y = gridY;
+            color = colorIndex;
+            isClear = false;
+
+            foreach (var agent in GetComponentsInChildren<
+                         UnityEngine.AI.NavMeshAgent>(true))
+            {
+                agent.enabled = false;
+            }
+
+            foreach (var obstacle in GetComponentsInChildren<
+                         UnityEngine.AI.NavMeshObstacle>(true))
+            {
+                obstacle.enabled = false;
+            }
+
+            Color previewColor = CubeVisual.Palette[colorIndex];
+
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+            {
+                var properties = new MaterialPropertyBlock();
+                renderer.GetPropertyBlock(properties);
+
+                properties.SetColor("_BaseColor", previewColor); // URP
+                properties.SetColor("_Color", previewColor);     // Standard
+
+                renderer.SetPropertyBlock(properties);
+            }
+        }
+#endif
     }
 }
