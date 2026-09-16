@@ -1,11 +1,11 @@
-﻿using System;
+﻿﻿using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
 namespace BusPuzzle3D.Editor
 {
-    public class HumanMapPainterWindow : EditorWindow
+    public partial class HumanMapPainterWindow : EditorWindow
     {
         private const int MaxSize = 64;
 
@@ -89,7 +89,17 @@ namespace BusPuzzle3D.Editor
             EnsureValidArray();
 
             DrawAssetFields();
+            try { Palette.ValidateConfig(); }
+            catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
+            editorTab = GUILayout.Toolbar(editorTab, new[] { "Vẽ bản đồ", "Xếp xe" });
+            if (editorTab == 1)
+            {
+                if (GUILayout.Button("Lưu level", GUILayout.Height(30))) SaveData();
+                DrawCarEditor();
+                return;
+            }
             DrawSizeControls();
+            DrawImageImport();
             DrawPalette();
             DrawActions();
 
@@ -103,7 +113,7 @@ namespace BusPuzzle3D.Editor
             EditorGUI.BeginChangeCheck();
 
             cellSpacing = EditorGUILayout.Slider(
-                "Khoảng cách người", cellSpacing, 0.6f, 1.5f);
+                "Khoảng cách người", cellSpacing, 0.1f, 1.5f);
 
             if (EditorGUI.EndChangeCheck())
                 RebuildPreview();
@@ -167,33 +177,31 @@ namespace BusPuzzle3D.Editor
 
         private void DrawPalette()
         {
-            EditorGUILayout.LabelField(
-                "Bảng màu", EditorStyles.boldLabel);
-
+            EditorGUILayout.LabelField("Bảng màu", EditorStyles.boldLabel);
+            if (!Palette.TryGet(selectedColor, out _) && Palette.Colors.Count > 0)
+                selectedColor = Palette.Colors[0].colorIndex;
+            int perRow = Mathf.Max(1, (int)((position.width - 20) / 64));
+            int i = 0;
             EditorGUILayout.BeginHorizontal();
-
-            for (int i = 0; i < CubeVisual.Palette.Length; i++)
+            foreach (var entry in Palette.Colors)
             {
-                Color oldColor = GUI.backgroundColor;
-                GUI.backgroundColor = CubeVisual.Palette[i];
-
-                string title = !eraser && selectedColor == i
-                    ? $"✓ {i}"
-                    : i.ToString();
-
-                if (GUILayout.Button(
-                        title, GUILayout.Width(58), GUILayout.Height(32)))
+                if (i > 0 && i % perRow == 0)
                 {
-                    selectedColor = i;
+                    EditorGUILayout.EndHorizontal();
+                    EditorGUILayout.BeginHorizontal();
+                }
+                i++;
+                Rect rect = GUILayoutUtility.GetRect(60, 32, GUILayout.Width(60));
+                if (GUI.Button(rect, ""))
+                {
+                    selectedColor = entry.colorIndex;
                     eraser = false;
                 }
-
-                GUI.backgroundColor = oldColor;
+                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(),
+                    !eraser && selectedColor == entry.colorIndex);
             }
-
             EditorGUILayout.EndHorizontal();
         }
-
         private void DrawActions()
         {
             EditorGUILayout.Space();
@@ -249,7 +257,8 @@ namespace BusPuzzle3D.Editor
 
                     Color color = colorIndex < 0
                         ? new Color(0.22f, 0.22f, 0.22f)
-                        : CubeVisual.Palette[colorIndex];
+                        : Palette.TryGet(colorIndex, out var entry) ? entry.displayColor : Color.magenta;
+                    color.a = 1f;
 
                     EditorGUI.DrawRect(cell, color);
                 }
@@ -547,7 +556,7 @@ namespace BusPuzzle3D.Editor
             foreach (int colorIndex in loadedColors)
             {
                 if (colorIndex < -1 ||
-                    colorIndex >= CubeVisual.Palette.Length)
+                    (colorIndex >= 0 && !Palette.TryGet(colorIndex, out _)))
                 {
                     EditorUtility.DisplayDialog(
                         "Không thể nạp",
@@ -559,6 +568,7 @@ namespace BusPuzzle3D.Editor
 
             size = requestedSize = loadedSize;
             colors = (int[])loadedColors.Clone();
+            LoadCars();
 
             RebuildPreview();
             Repaint();
@@ -566,6 +576,22 @@ namespace BusPuzzle3D.Editor
 
         private void SaveData()
         {
+            try { Palette.ValidateConfig(); }
+            catch (Exception ex) { EditorUtility.DisplayDialog("Không thể lưu", ex.Message, "OK"); return; }
+            foreach (int id in colors)
+            {
+                if (id < -1 || (id >= 0 && !Palette.TryGet(id, out _)))
+                {
+                    EditorUtility.DisplayDialog("Không thể lưu", "Map có ID màu không hợp lệ: " + id, "OK");
+                    return;
+                }
+            }
+            if (!CarLayoutValidation.Validate(colors, ExportCars(), out string error))
+            {
+                editorTab = 1;
+                EditorUtility.DisplayDialog("Không thể lưu level", error, "OK");
+                return;
+            }
             if (levelData == null)
             {
                 string path = EditorUtility.SaveFilePanelInProject(
@@ -577,7 +603,7 @@ namespace BusPuzzle3D.Editor
                 if (string.IsNullOrEmpty(path))
                     return;
 
-                // Nếu chọn asset đã có, giữ lại dữ liệu xe của nó.
+                // Ghi toàn bộ bản thiết kế vào asset được chọn.
                 var existing = AssetDatabase.LoadAssetAtPath<LevelData>(path);
 
                 if (existing != null)
@@ -606,6 +632,8 @@ namespace BusPuzzle3D.Editor
 
             levelData.size = size;
             levelData.colors = (int[])colors.Clone();
+            levelData.lines = ExportCars();
+            levelData.maxSlot = waitSlotCount;
 
             EditorUtility.SetDirty(levelData);
             AssetDatabase.SaveAssets();

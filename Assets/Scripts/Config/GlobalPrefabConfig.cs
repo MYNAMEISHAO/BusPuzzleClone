@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -45,6 +45,7 @@ namespace BusPuzzle3D
         public Level LevelPrefab => levelPrefab;
         public TileHuman HumanPrefab => humanPrefab;
         public Car CarPrefab => carPrefab;
+        public CarLine CarLinePrefab => carLinePrefab;
         public WaitSlot WaitSlotPrefab => waitSlotPrefab;
 
         // Reset cache khi vào Play, kể cả khi tắt Domain Reload.

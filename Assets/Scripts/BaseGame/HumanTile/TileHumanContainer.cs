@@ -147,7 +147,8 @@ namespace BusPuzzle3D
             {
                 for (int x = 0; x < size; x++)
                 {
-                    TileHuman tile = Instantiate(humanPrefab, transform).GetComponent<TileHuman>();
+                    TileHuman humanPrefab = GlobalPrefabConfig.Instance.HumanPrefab;
+                    TileHuman tile = Instantiate(humanPrefab, transform);
 
                     tile.name = $"Human [{x}, {y}]";
                     tile.transform.localPosition = CellPosition(x, y);
@@ -192,9 +193,7 @@ namespace BusPuzzle3D
         public void CollectEligible(List<TileHuman> candidates)
         {
             candidates.Clear();
-
             int size = Grid.GetLength(0);
-
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -202,9 +201,7 @@ namespace BusPuzzle3D
                     clear[x, y] = Grid[x, y].isClear;
                 }
             }
-
             GridEligibility.Fill(clear, eligible);
-
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -215,16 +212,26 @@ namespace BusPuzzle3D
                 }
             }
         }
-
         public void OnDispatched()
         {
             RunningCount++;
         }
-
         public void OnBoarded()
         {
             RunningCount--;
             Remaining--;
+        }
+        public void StopAllRunningHumans()
+        {
+            foreach (var human in Grid) 
+            {
+                if (human == null || human.isClear || human.HasBoarded) continue;
+                if (human.CurrentState == human.RunState)
+                {
+                    human.StopNavigation(); 
+                    human.ChangeState(human.IdleState); 
+                }
+            }
         }
     }
 }

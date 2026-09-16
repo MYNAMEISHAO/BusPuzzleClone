@@ -11,10 +11,12 @@ public class LevelData : ScriptableObject {
  public CarLineData[] lines;
  public void ValidateData() {
   if(size<1 || colors==null || colors.Length!=size*size || maxSlot<1 || lines==null || lines.Length==0) throw new ArgumentException("Invalid board, slots or car lines");
-  var humans=new int[4]; var seats=new int[4];
-  foreach(int c in colors) { if(c < -1 || c>3) throw new ArgumentException("Color must be -1 or 0..3"); if(c>=0) humans[c]++; }
-  foreach(var line in lines) { if(line==null || line.cars==null) throw new ArgumentException("Missing car line"); foreach(var car in line.cars) { if(car==null || car.color<0 || car.color>3 || car.quantity<1) throw new ArgumentException("Invalid car"); seats[car.color]+=car.quantity; } }
-  for(int c=0;c<4;c++) if(humans[c]!=seats[c]) throw new ArgumentException("Human count and seats differ for color "+c);
+  var palette=GlobalColorConfig.Instance;palette.ValidateConfig();
+  var humans=new System.Collections.Generic.Dictionary<int,int>();var seats=new System.Collections.Generic.Dictionary<int,int>();
+  foreach(var entry in palette.Colors){humans[entry.colorIndex]=0;seats[entry.colorIndex]=0;}
+  foreach(int c in colors){if(c == -1)continue;if(!humans.ContainsKey(c))throw new ArgumentException("Unknown human colorIndex: "+c);humans[c]++;}
+  foreach(var line in lines){if(line==null||line.cars==null)throw new ArgumentException("Missing car line");foreach(var car in line.cars){if(car==null||!seats.ContainsKey(car.color)||car.quantity<1)throw new ArgumentException("Invalid car colorIndex or quantity");seats[car.color]+=car.quantity;}}
+  foreach(var c in humans.Keys)if(humans[c]!=seats[c])throw new ArgumentException("Human count and seats differ for color "+c);
  }
 }
 }

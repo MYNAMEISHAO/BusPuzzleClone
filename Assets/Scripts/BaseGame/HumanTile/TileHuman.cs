@@ -8,6 +8,7 @@ namespace BusPuzzle3D
         public int x { get; private set; }
         public int y { get; private set; }
         public int color { get; private set; }
+        public int ColorIndex => color;
         // Clear means the cell is logically vacated, including a person already dispatched and running.
         public bool isClear { get; private set; }
         public bool IsReserved => TargetCar != null;
@@ -30,10 +31,13 @@ namespace BusPuzzle3D
             this.color = color;
             this.owner = owner;
             isClear = color < 0;
-            if (isClear) return;
+            if (isClear) { gameObject.SetActive(false); return; }
+            if (GetComponentsInChildren<Renderer>(true).Length == 0) {
             CubeVisual.Cube("Body", transform, new Vector3(0, .35f, 0), new Vector3(.48f, .65f, .42f), color);
             CubeVisual.Cube("Head", transform, new Vector3(0, .85f, 0), Vector3.one * .35f, color);
-            Agent = gameObject.AddComponent<NavMeshAgent>();
+            }
+            foreach(var renderer in GetComponentsInChildren<Renderer>(true)) renderer.sharedMaterial=GlobalColorConfig.Instance.Get(color).humanMaterial;
+            Agent = GetComponent<NavMeshAgent>() ?? gameObject.AddComponent<NavMeshAgent>();
             Agent.enabled = false;
             Agent.radius = .26f;
             Agent.height = 1.2f;
@@ -44,7 +48,7 @@ namespace BusPuzzle3D
             Agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
             Agent.avoidancePriority = 30 + (x * 17 + y * 7) % 40;
             Agent.autoRepath = true;
-            Obstacle = gameObject.AddComponent<NavMeshObstacle>();
+            Obstacle = GetComponent<NavMeshObstacle>() ?? gameObject.AddComponent<NavMeshObstacle>();
             Obstacle.enabled = false;
             Obstacle.shape = NavMeshObstacleShape.Box;
             Obstacle.center = new Vector3(0, .5f, 0);
@@ -171,19 +175,13 @@ namespace BusPuzzle3D
                 obstacle.enabled = false;
             }
 
-            Color previewColor = CubeVisual.Palette[colorIndex];
-
             foreach (var renderer in GetComponentsInChildren<Renderer>(true))
             {
-                var properties = new MaterialPropertyBlock();
-                renderer.GetPropertyBlock(properties);
-
-                properties.SetColor("_BaseColor", previewColor); // URP
-                properties.SetColor("_Color", previewColor);     // Standard
-
-                renderer.SetPropertyBlock(properties);
+                renderer.SetPropertyBlock(null);
+                renderer.sharedMaterial = GlobalColorConfig.Instance.Get(colorIndex).humanMaterial;
             }
         }
 #endif
     }
 }
+

@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+
+
 using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
@@ -11,8 +13,6 @@ namespace BusPuzzle3D {
         [field: SerializeField] public CarLineContainer CarLines {get;private set;} 
         [field: SerializeField] public WaitSlotContainer WaitSlots {get;private set;}
         bool initialized;
-        public bool Won {get;private set;} 
-        public bool Lost {get;private set;} 
         public string Message {get;private set;}="Select a front car";
         public int Size {get;private set;} 
         Camera view;
@@ -27,25 +27,25 @@ namespace BusPuzzle3D {
             initialized=false;
             if(Humans==null||CarLines==null||WaitSlots==null) throw new System.InvalidOperationException("Level needs authored containers and navigation. Run Bus Puzzle 3D > Create Demo Assets.");
             Size = data.size;
-            Won = false;
-            Lost = false;
             Message = "Select a front car";
             candidates.Clear();
-            WaitSlots.OnInit();
-            CarLines.ClearLines();Humans.ClearHumans();
+            WaitSlots.OnInit(data.maxSlot);
+            CarLines.ClearLines();
+            Humans.ClearHumans();
             Humans.OnInit(data);
             foreach(var d in data.lines)
             {
                 if(d.cars.Length==0) continue;
-                var line = Child<CarLine>("Car Line",Vector3.zero);
+                var line = Instantiate(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform);
                 line.OnInit(d);
                 CarLines.Add(line);
             }
-            view=Camera.main;initialized=true;
+            view=Camera.main;
+            initialized=true;
         } 
         void Update()
         {
-            if(Won||Lost||view==null) return;
+            if(GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose) || view==null) return;
             Vector2 pos;
             bool clicked;
     #if ENABLE_INPUT_SYSTEM
@@ -69,7 +69,7 @@ namespace BusPuzzle3D {
         }
         public bool TrySelectCar(Car car)
         {
-            if(Won||Lost||car==null||car.Line==null||!car.isFirstRow)
+            if(GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose) || car ==null||car.Line==null||!car.isFirstRow)
             {
                 Message="Only the front car can move";
                 return false;
@@ -90,7 +90,7 @@ namespace BusPuzzle3D {
      // Runs after normal Update logic. Every chosen person changes state in this single synchronous batch.
         void LateUpdate()
         {
-            if(!initialized||Humans==null||Won||Lost) return;
+            if(!initialized||Humans==null|| GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose)) return;
             Humans.CollectEligible(candidates);
             int dispatched=0;
             foreach(var human in candidates)
@@ -109,15 +109,30 @@ namespace BusPuzzle3D {
             }
             if(Humans.Remaining==0&&WaitSlots.IsEmpty&&CarLines.Lines.Count==0)
             {
-                Won=true;Message="LEVEL COMPLETE";
+                GameManager.Instance.ChangeState(GameState.Win);
             }
             else if(dispatched==0&&Humans.RunningCount==0&&WaitSlots.GetFree()==null)
             {
-                Lost=true;
+                GameManager.Instance.ChangeState(GameState.Lose);
                 Message="JAM - no matching human has an exit";
             }
             else if(Humans.RunningCount>0) Message=Humans.RunningCount+" humans running to reserved seats";
         }
+
+        public void ClearLevel()
+        {
+
+            Humans?.ClearHumans(); // Hàm tự viết trong container của bạn
+            CarLines?.ClearLines();
+            WaitSlots?.OnInit(); // OnInit của WaitSlotContainer đã có code dọn dẹp xe/slots cũ
+        }
+
+        public void StopGameplay()
+        {
+            Humans?.StopAllRunningHumans();
+        }
     }
 }
+
+
 

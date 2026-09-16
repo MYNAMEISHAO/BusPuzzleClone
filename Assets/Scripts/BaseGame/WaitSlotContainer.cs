@@ -12,9 +12,9 @@ namespace BusPuzzle3D
         [SerializeField] private GameObject waitSlotPrefab;
         [SerializeField] private float slotSpacing = 1.5f;
 
-        public void OnInit()
+        public void OnInit(int count = 5)
         {
-            currentSlotCount = 5;
+            currentSlotCount = Mathf.Max(1, count);
             foreach (var s in Slots)
             {
                 if (s.Car != null)
@@ -46,8 +46,8 @@ namespace BusPuzzle3D
         }
         private void CreateNewSlot()
         {
-            GameObject prefab = Instantiate(waitSlotPrefab, this.transform);
-            Slots.Add(prefab.GetComponent<WaitSlot>());
+            WaitSlot slot = Instantiate(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
+            Slots.Add(slot);
         }
 
         private void SortSlots()
@@ -64,3 +64,4 @@ namespace BusPuzzle3D
         }
     }
 }
+
