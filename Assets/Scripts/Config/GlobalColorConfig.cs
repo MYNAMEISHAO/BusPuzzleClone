@@ -1,13 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+
 using UnityEngine;
 namespace BusPuzzle3D {
- [Serializable] public class GameColorEntry {
-  [Min(0)] public int colorIndex;
-  public Color displayColor=Color.white;
-  public Material carMaterial;
-  public Material humanMaterial;
- }
+
  [CreateAssetMenu(fileName="GlobalColorConfig",menuName="Bus Puzzle/Global Color Config")]
  public class GlobalColorConfig:ScriptableObject {
   [SerializeField] private List<GameColorEntry> colors=new List<GameColorEntry>();
@@ -18,9 +14,9 @@ namespace BusPuzzle3D {
   public Material CarMaterialTemplate => carMaterialTemplate;
   public Material HumanMaterialTemplate => humanMaterialTemplate;
   static GlobalColorConfig instance;
-  public static GlobalColorConfig Instance=>instance!=null?instance:instance=Resources.Load<GlobalColorConfig>("Configs/GlobalColorConfig")??throw new InvalidOperationException("Create Assets/Resources/Configs/GlobalColorConfig.asset using Bus Puzzle 3D > Setup Global Configs.");
+  public static GlobalColorConfig Instance=>instance!=null?instance:instance=Resources.Load<GlobalColorConfig>("Configs/GlobalColorConfig")??throw new InvalidOperationException("Create Assets/ScriptableObjects/Configs/GlobalColorConfig.asset using Bus Puzzle 3D > Setup Global Configs.");
   public bool TryGet(int index,out GameColorEntry entry){entry=colors.Find(c=>c!=null&&c.colorIndex==index);return entry!=null;}
-  public GameColorEntry Get(int index){if(TryGet(index,out var entry))return entry;throw new ArgumentException("Unknown colorIndex: "+index);}
+  public GameColorEntry Get(int index){var entry=colors.Find(c=>c!=null&&c.colorIndex==index);if(entry!=null)return entry;throw new ArgumentException("Unknown colorIndex: "+index);}
         public void ValidateConfig()
         {
             if (colors == null || colors.Count == 0)
@@ -68,4 +64,5 @@ namespace BusPuzzle3D {
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetCache(){instance=null;}
  }
 }
+
 

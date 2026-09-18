@@ -3,13 +3,7 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public enum GameState
-    {
-        Main,
-        Play,
-        Win,
-        Lose
-    }
+
     public class GameManager : Singleton<GameManager>
     {
 
@@ -48,7 +42,7 @@ namespace BusPuzzle3D
                     LevelManager.Instance.CurrentLevel?.ClearLevel();
                     break;
                 case GameState.Play:
-                    LevelManager.Instance.LoadLevel(currentLevelData);
+                    if (!isLoading) LevelManager.Instance.LoadLevel(currentLevelData);
                     break;
                 case GameState.Win:
                 case GameState.Lose:
@@ -116,3 +110,5 @@ namespace BusPuzzle3D
         }
     }
 }
+
+

@@ -25,7 +25,7 @@ namespace BusPuzzle3D {
         }
         public void OnInit(LevelData data){
             initialized=false;
-            if(Humans==null||CarLines==null||WaitSlots==null) throw new System.InvalidOperationException("Level needs authored containers and navigation. Run Bus Puzzle 3D > Create Demo Assets.");
+            if(Humans==null||CarLines==null||WaitSlots==null) throw new System.InvalidOperationException("Level needs authored containers. Run Bus Puzzle 3D > Create Demo Assets.");
             Size = data.size;
             Message = "Select a front car";
             candidates.Clear();
@@ -60,11 +60,12 @@ namespace BusPuzzle3D {
             clicked=Input.GetMouseButtonDown(0); 
             pos=Input.mousePosition;
     #endif
-            if(!clicked||pos.y>Screen.height-100) return;
+            if(!clicked) return;
             if(Physics.Raycast(view.ScreenPointToRay(pos),out var hit,500))
             {
-                var car=hit.collider.GetComponentInParent<Car>();
-                if(car!=null) TrySelectCar(car);
+                foreach (var line in CarLines.Lines)
+                    foreach (var car in line.Cars)
+                        if (car.OwnsCollider(hit.collider)) { TrySelectCar(car); return; }
             }
         }
         public bool TrySelectCar(Car car)
@@ -98,7 +99,7 @@ namespace BusPuzzle3D {
                 foreach(var slot in WaitSlots.Slots)
                 {
                     var car=slot.Car;
-                    if(car==null||car.color!=human.color||car.AvailableSeats<=0) continue;
+                    if(car==null||!car.IsParked||car.color!=human.color||car.AvailableSeats<=0) continue;
                     if(human.BeginRun(car))
                     {
                         Humans.OnDispatched();
@@ -111,7 +112,7 @@ namespace BusPuzzle3D {
             {
                 GameManager.Instance.ChangeState(GameState.Win);
             }
-            else if(dispatched==0&&Humans.RunningCount==0&&WaitSlots.GetFree()==null)
+            else if(dispatched==0&&Humans.RunningCount==0&&WaitSlots.GetFree()==null&&WaitSlots.Slots.TrueForAll(s => s.Car == null || s.Car.IsParked))
             {
                 GameManager.Instance.ChangeState(GameState.Lose);
                 Message="JAM - no matching human has an exit";
@@ -133,6 +134,11 @@ namespace BusPuzzle3D {
         }
     }
 }
+
+
+
+
+
 
 
 

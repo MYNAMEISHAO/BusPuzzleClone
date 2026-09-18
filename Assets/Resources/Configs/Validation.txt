@@ -1,0 +1,1 @@
+PASS: prefab references; sparse IDs; nearest colors; alpha; orientation; aspect padding; non-readable GPU readback; duplicate ID validation. 9/17/2026 2:10:34 PM

@@ -1,5 +1,4 @@
-using UnityEngine;
-using UnityEngine.AI;
+﻿using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -9,21 +8,47 @@ namespace BusPuzzle3D
         public int y { get; private set; }
         public int color { get; private set; }
         public int ColorIndex => color;
+
         // Clear means the cell is logically vacated, including a person already dispatched and running.
         public bool isClear { get; private set; }
         public bool IsReserved => TargetCar != null;
         public bool HasBoarded { get; private set; }
         public int DispatchFrame { get; private set; } = -1;
-        public NavMeshAgent Agent { get; private set; }
-        public NavMeshObstacle Obstacle { get; private set; }
         public Car TargetCar { get; private set; }
         public IHumanState CurrentState { get; private set; }
         public IdleState IdleState { get; } = new IdleState();
         public RunState RunState { get; } = new RunState();
+
+        [SerializeField] private Transform namePoint;
+        [SerializeField] private GameObject youCanvasPrefab;
+        private HumanName humanName;
+        public bool IsYou => humanName != null;
+
+        public void SelectAsYou()
+        {
+            if (humanName != null) return;
+            if (youCanvasPrefab == null || namePoint == null)
+            {
+                Debug.LogError("Assign Canvas - You and NamePoint on Human prefab.", this);
+                return;
+            }
+            var canvas = Instantiate(youCanvasPrefab, namePoint, false);
+            var names = canvas.GetComponents<HumanName>();
+            humanName = names.Length > 0 ? names[0] : canvas.AddComponent<HumanName>();
+            humanName.Initialize(namePoint);
+            humanName.SetRunning(CurrentState == RunState && !HasBoarded);
+        }
+
         private TileHumanContainer owner;
-        private int navigationReadyFrame;
-        private float nextPathAttempt;
-        private bool destinationSet;
+        [SerializeField] private HumanLocalMovement movement;
+        [SerializeField] private Renderer[] cachedRenderers;
+
+        private void CacheReferences()
+        {
+            if (cachedRenderers == null || cachedRenderers.Length == 0)
+                cachedRenderers = ComponentCache.Collect<Renderer>(transform);
+        }
+
         public void OnInit(int x, int y, int color, TileHumanContainer owner)
         {
             this.x = x;
@@ -31,37 +56,40 @@ namespace BusPuzzle3D
             this.color = color;
             this.owner = owner;
             isClear = color < 0;
+
             if (isClear) { gameObject.SetActive(false); return; }
-            if (GetComponentsInChildren<Renderer>(true).Length == 0) {
-            CubeVisual.Cube("Body", transform, new Vector3(0, .35f, 0), new Vector3(.48f, .65f, .42f), color);
-            CubeVisual.Cube("Head", transform, new Vector3(0, .85f, 0), Vector3.one * .35f, color);
+
+            CacheReferences();
+
+            foreach (var renderer in cachedRenderers)
+                if (renderer != null) renderer.sharedMaterial = GlobalColorConfig.Instance.Get(color).humanMaterial;
+
+            if (movement == null)
+            {
+                var motors = GetComponents<HumanLocalMovement>();
+                movement = motors.Length > 0 ? motors[0] : gameObject.AddComponent<HumanLocalMovement>();
             }
-            foreach(var renderer in GetComponentsInChildren<Renderer>(true)) renderer.sharedMaterial=GlobalColorConfig.Instance.Get(color).humanMaterial;
-            Agent = GetComponent<NavMeshAgent>() ?? gameObject.AddComponent<NavMeshAgent>();
-            Agent.enabled = false;
-            Agent.radius = .26f;
-            Agent.height = 1.2f;
-            Agent.speed = 5;
-            Agent.acceleration = 24;
-            Agent.angularSpeed = 720;
-            Agent.stoppingDistance = .16f;
-            Agent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
-            Agent.avoidancePriority = 30 + (x * 17 + y * 7) % 40;
-            Agent.autoRepath = true;
-            Obstacle = GetComponent<NavMeshObstacle>() ?? gameObject.AddComponent<NavMeshObstacle>();
-            Obstacle.enabled = false;
-            Obstacle.shape = NavMeshObstacleShape.Box;
-            Obstacle.center = new Vector3(0, .5f, 0);
-            Obstacle.size = new Vector3(.5f, 1.1f, .5f);
-            Obstacle.carving = true;
-            Obstacle.carveOnlyStationary = false;
+
+            HasBoarded = false;
+            TargetCar = null;
+            DispatchFrame = -1;
+            enabled = true;
+            movement.Initialize(this, owner.WorldCellDistance);
             ChangeState(IdleState);
         }
-        // Idle agents are disabled intentionally: grid eligibility, not agent attachment, gates dispatch.
-        public bool CanDispatch => !isClear && !HasBoarded && CurrentState == IdleState && Agent != null;
+
+        public bool CanDispatch => !isClear && !HasBoarded && CurrentState == IdleState && movement != null;
+
         public bool BeginRun(Car car)
         {
-            if (!CanDispatch || !car.TryReserveSeat(this)) return false;
+            // ĐÃ XÓA bỏ check !movement.CanLeaveFront() vì thuật toán mới không cần nữa
+            if (!CanDispatch || car == null) return false;
+
+            var route = owner.BuildExitRoute(this);
+            if (route == null || !car.TryReserveSeat(this)) return false;
+
+            // ĐÃ ĐỔI thành SetRouteAndTarget để truyền luôn car vào 1 lần duy nhất
+            movement.SetRouteAndTarget(route, car);
 
             TargetCar = car;
             isClear = true;
@@ -69,64 +97,19 @@ namespace BusPuzzle3D
             ChangeState(RunState);
             return true;
         }
-        public void EnableIdleObstacle()
+
+        public void StopMovement()
         {
-            StopNavigation();
-            Obstacle.enabled = !HasBoarded;
-        }
-        public void PrepareNavigation()
-        {
-            Obstacle.enabled = false;
-            StopNavigation();
-            // Carving removal is asynchronous. Every member of the batch enters Run now,
-            // then waits for its original position to become walkable before enabling its agent.
-            navigationReadyFrame = Time.frameCount + 2;
-            nextPathAttempt = 0;
-        }
-        public bool UpdateNavigation()
-        {
-            if (TargetCar == null || Time.frameCount < navigationReadyFrame) return false;
-            if (!Agent.enabled)
-            {
-                if (Time.time < nextPathAttempt) return false;
-                nextPathAttempt = Time.time + .1f;
-                var filter = new NavMeshQueryFilter { agentTypeID = Agent.agentTypeID, areaMask = Agent.areaMask };
-                // Keep the sample local; never snap a person across an adjacent occupied cell.
-                if (!NavMesh.SamplePosition(transform.position, out var hit, .18f, filter)) return false;
-                Agent.enabled = true;
-                if (!Agent.Warp(hit.position) || !Agent.isOnNavMesh)
-                {
-                    Agent.enabled = false;
-                    return false;
-                }
-                Agent.isStopped = false;
-                destinationSet = Agent.SetDestination(TargetCar.transform.position);
-                nextPathAttempt = Time.time + .25f;
-            }
-            if (!Agent.isOnNavMesh)
-            {
-                Agent.enabled = false;
-                destinationSet = false;
-                return false;
-            }
-            if (!Agent.pathPending && (!destinationSet || Agent.pathStatus != NavMeshPathStatus.PathComplete) && Time.time >= nextPathAttempt)
-            {
-                destinationSet = Agent.SetDestination(TargetCar.transform.position);
-                nextPathAttempt = Time.time + .25f;
-            }
-            return destinationSet;
+            movement?.Stop();
         }
 
-        public void StopNavigation()
+        public void TickMovement()
         {
-            if (Agent == null) return;
-            if (Agent.enabled && Agent.isOnNavMesh)
+            // ĐÃ ĐỔI tham số của MoveTowards (bỏ TargetCar đi vì đã truyền ở BeginRun rồi)
+            if (movement != null && movement.MoveTowards(Time.fixedDeltaTime))
             {
-                Agent.isStopped = true;
-                Agent.ResetPath();
+                Arrive();
             }
-            Agent.enabled = false;
-            destinationSet = false;
         }
 
         public void ChangeState(IHumanState state)
@@ -136,8 +119,11 @@ namespace BusPuzzle3D
             CurrentState?.Exit(this);
             CurrentState = state;
             CurrentState?.Enter(this);
+
+            if (humanName != null) humanName.SetRunning(state == RunState && !HasBoarded);
         }
-        void Update()
+
+        void FixedUpdate()
         {
             CurrentState?.Tick(this);
         }
@@ -163,19 +149,8 @@ namespace BusPuzzle3D
             color = colorIndex;
             isClear = false;
 
-            foreach (var agent in GetComponentsInChildren<
-                         UnityEngine.AI.NavMeshAgent>(true))
-            {
-                agent.enabled = false;
-            }
-
-            foreach (var obstacle in GetComponentsInChildren<
-                         UnityEngine.AI.NavMeshObstacle>(true))
-            {
-                obstacle.enabled = false;
-            }
-
-            foreach (var renderer in GetComponentsInChildren<Renderer>(true))
+            CacheReferences();
+            foreach (var renderer in cachedRenderers)
             {
                 renderer.SetPropertyBlock(null);
                 renderer.sharedMaterial = GlobalColorConfig.Instance.Get(colorIndex).humanMaterial;
@@ -184,4 +159,3 @@ namespace BusPuzzle3D
 #endif
     }
 }
-

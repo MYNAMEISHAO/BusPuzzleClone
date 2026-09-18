@@ -1,0 +1,47 @@
+using System.Collections.Generic;
+using UnityEngine;
+namespace BusPuzzle3D {
+    public class CarLineContainer : MonoBehaviour 
+    {
+         [SerializeField, Min(.1f)] private float columnSpacing = 3.3f;
+         public float ColumnSpacing => columnSpacing;
+         public List<CarLine> Lines {get;} = new List<CarLine>();
+         public void ClearLines()
+         {
+            foreach(var line in Lines)
+            {
+                if(line==null) continue;
+                line.gameObject.SetActive(false);
+                Destroy(line.gameObject);
+            }
+            Lines.Clear();
+         }
+         public void Add(CarLine line)
+         {
+            line.transform.SetParent(transform,false);
+            Lines.Add(line);Recenter();
+         }
+         public void RemoveEmpty()
+         {
+            for (int i = Lines.Count - 1; i >= 0; i--)
+            {
+                if (Lines[i].Cars.Count == 0)
+                {
+                    var line = Lines[i];
+                    Lines.RemoveAt(i);
+                    Destroy(line.gameObject);
+                }
+                Recenter();
+            }
+         }
+         void Recenter()
+         {
+            for(int i = 0; i < Lines.Count; i++)
+            {
+                Lines[i].TargetPosition = new Vector3((i - (Lines.Count - 1) * .5f) * columnSpacing, 0, 0);
+            }
+        }
+    }
+}
+
+

@@ -1,4 +1,4 @@
-﻿﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
@@ -40,6 +40,7 @@ namespace BusPuzzle3D.Editor
         private void OnEnable()
         {
             EnsureData();
+            DetectBaseMap();
 
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
 
@@ -50,13 +51,13 @@ namespace BusPuzzle3D.Editor
         private void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
-            DestroyPreview();
+            DestroyLevelPreview();
         }
 
         private void OnPlayModeChanged(PlayModeStateChange state)
         {
             if (state == PlayModeStateChange.ExitingEditMode)
-                DestroyPreview();
+                DestroyLevelPreview();
 
             if (state == PlayModeStateChange.EnteredEditMode)
                 RebuildPreview();
@@ -88,6 +89,7 @@ namespace BusPuzzle3D.Editor
 
             EnsureValidArray();
 
+            DrawBaseMap();
             DrawAssetFields();
             try { Palette.ValidateConfig(); }
             catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
@@ -95,7 +97,9 @@ namespace BusPuzzle3D.Editor
             if (editorTab == 1)
             {
                 if (GUILayout.Button("Lưu level", GUILayout.Height(30))) SaveData();
+                EditorGUI.BeginChangeCheck();
                 DrawCarEditor();
+                if (EditorGUI.EndChangeCheck()) RebuildVehiclePreview();
                 return;
             }
             DrawSizeControls();
@@ -113,7 +117,7 @@ namespace BusPuzzle3D.Editor
             EditorGUI.BeginChangeCheck();
 
             cellSpacing = EditorGUILayout.Slider(
-                "Khoảng cách người", cellSpacing, 0.1f, 1.5f);
+                "Khoảng cách (nhân kích thước ô)", cellSpacing, 0.1f, 1.5f);
 
             if (EditorGUI.EndChangeCheck())
                 RebuildPreview();
@@ -137,8 +141,10 @@ namespace BusPuzzle3D.Editor
         {
             EditorGUILayout.BeginHorizontal();
 
+            EditorGUI.BeginChangeCheck();
             levelData = (LevelData)EditorGUILayout.ObjectField(
                 "Level Data", levelData, typeof(LevelData), false);
+            if (EditorGUI.EndChangeCheck() && levelData != null) LoadData();
 
             using (new EditorGUI.DisabledScope(levelData == null))
             {
@@ -358,6 +364,7 @@ namespace BusPuzzle3D.Editor
             if (x < 0 || y < 0 || x >= size || y >= size)
                 return;
 
+            if (!HasBaseMap) return;
             int index = ToIndex(x, y);
             int newColor = eraser ? -1 : selectedColor;
 
@@ -391,17 +398,19 @@ namespace BusPuzzle3D.Editor
                 return;
 
             previewRoot = new GameObject("Human Map Painter Preview");
-            previewRoot.hideFlags = HideFlags.HideAndDontSave;
+            previewRoot.hideFlags = HideFlags.DontSave;
+            if (HasBaseMap) previewRoot.transform.SetParent(baseMap.Humans.transform, false);
         }
 
         private TileHuman CreatePreviewHuman(int x, int y)
         {
             TileHuman human;
+            var prefab = humanPrefab != null ? humanPrefab : GlobalPrefabConfig.Instance.HumanPrefab;
 
-            if (humanPrefab != null)
+            if (prefab != null)
             {
                 human = Instantiate(
-                    humanPrefab, previewRoot.transform);
+                    prefab, previewRoot.transform);
 
                 // Preview không chạy các hành vi của prefab.
                 foreach (var behaviour in
@@ -421,15 +430,9 @@ namespace BusPuzzle3D.Editor
             }
 
             human.gameObject.name = $"Human [{x}, {y}]";
-            human.gameObject.hideFlags = HideFlags.HideAndDontSave;
+            PreparePreview(human.gameObject);
 
-            float half = (size - 1) * 0.5f;
-
-            human.transform.localPosition = new Vector3(
-                (x - half) * cellSpacing,
-                 humanPrefab == null ? 0.45f : 0f,
-                (y - half) * cellSpacing
-            );
+            FitPreviewHumanToCell(human, x, y);
 
             foreach (var collider in
                      human.GetComponentsInChildren<Collider>(true))
@@ -440,6 +443,48 @@ namespace BusPuzzle3D.Editor
             return human;
         }
 
+        // Fit the visible model, including child meshes, without changing the prefab asset.
+        private void FitPreviewHumanToCell(TileHuman human, int x, int y)
+        {
+            float half = (size - 1) * 0.5f;
+            Vector3 cellCenter = new Vector3(
+                (x - half) * PreviewSpacing, 0f, (y - half) * PreviewSpacing);
+            Transform root = human.transform;
+            root.localPosition = cellCenter;
+
+            // Absolute local scale: 8x8 => 0.5, 16x16 => 0.25.
+            // Spacing and container width affect positions, not this scale.
+            root.localScale = Vector3.one * (4f / Mathf.Max(1, size));
+            if (TryGetPreviewBounds(human, previewRoot.transform, out Bounds bounds))
+            {
+                root.localPosition += new Vector3(
+                    cellCenter.x - bounds.center.x,
+                    cellCenter.y - bounds.min.y,
+                    cellCenter.z - bounds.center.z);
+            }
+        }
+
+        private static bool TryGetPreviewBounds(TileHuman human, Transform container, out Bounds bounds)
+        {
+            bounds = default;
+            bool found = false;
+            foreach (Renderer renderer in human.GetComponentsInChildren<Renderer>())
+            {
+                if (!renderer.enabled ||
+                    (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))) continue;
+                Bounds local = renderer.localBounds;
+                Matrix4x4 matrix = container.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = local.center + Vector3.Scale(local.extents,
+                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    Vector3 point = matrix.MultiplyPoint3x4(corner);
+                    if (!found) { bounds = new Bounds(point, Vector3.zero); found = true; }
+                    else bounds.Encapsulate(point);
+                }
+            }
+            return found;
+        }
         private void RemovePreviewHuman(int index)
         {
             if (!previewHumans.TryGetValue(index, out TileHuman human))
@@ -453,6 +498,7 @@ namespace BusPuzzle3D.Editor
 
         private void DestroyPreview()
         {
+            DestroyVehiclePreview();
             previewHumans.Clear();
 
             if (previewRoot != null)
@@ -471,7 +517,10 @@ namespace BusPuzzle3D.Editor
                 return;
             }
 
+            DetectBaseMap();
+            if (!HasBaseMap) return;
             EnsurePreviewRoot();
+            RebuildVehiclePreview();
 
             for (int y = 0; y < size; y++)
             {
@@ -569,6 +618,8 @@ namespace BusPuzzle3D.Editor
             size = requestedSize = loadedSize;
             colors = (int[])loadedColors.Clone();
             LoadCars();
+            DestroyLevelPreview();
+            DetectBaseMap();
 
             RebuildPreview();
             Repaint();
@@ -648,3 +699,8 @@ namespace BusPuzzle3D.Editor
         }
     }
 }
+
+
+
+
+

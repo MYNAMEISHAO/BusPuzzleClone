@@ -12,6 +12,7 @@ namespace BusPuzzle3D
         [SerializeField] private GameObject waitSlotPrefab;
         [SerializeField] private float slotSpacing = 1.5f;
 
+        public float SlotSpacing => slotSpacing;
         public void OnInit(int count = 5)
         {
             currentSlotCount = Mathf.Max(1, count);
@@ -59,9 +60,10 @@ namespace BusPuzzle3D
             for (int i = 0; i < Slots.Count; i++)
             {
                 float posX = startX + (i * slotSpacing);
-                Slots[i].transform.localPosition = new Vector3(posX, 0, 0);
+                Slots[i].transform.localPosition = new Vector3(posX, 0.1f, 0);
             }
         }
     }
 }
+
 

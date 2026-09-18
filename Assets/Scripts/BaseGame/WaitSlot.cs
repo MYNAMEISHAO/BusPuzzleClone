@@ -11,9 +11,7 @@ namespace BusPuzzle3D {
         public void Take(Car car)
         {
             Car=car;
-            car.Slot=this;
-            car.transform.SetParent(transform,true);
-            car.transform.localPosition=Vector3.zero;
+            car.MoveToSlot(this);
         }
         public void Release()
         {
@@ -22,3 +20,4 @@ namespace BusPuzzle3D {
         }
     }
 }
+
