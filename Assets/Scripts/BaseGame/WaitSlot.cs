@@ -1,6 +1,6 @@
 using UnityEngine;
 namespace BusPuzzle3D {
-    public class WaitSlot : MonoBehaviour {
+    public class WaitSlot : GameUnit {
         public bool isTaken => Car != null; 
         public Car Car {get;private set;}
         public void OnInit(int index)

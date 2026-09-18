@@ -137,7 +137,7 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 0
+  m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
@@ -346,9 +346,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4f261f0ec400d5143854ac52c8cfc5be, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3559067735674765317}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 4f261f0ec400d5143854ac52c8cfc5be, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1118927596337072005}
   m_SourcePrefab: {fileID: 100100000, guid: 4f261f0ec400d5143854ac52c8cfc5be, type: 3}
 --- !u!4 &1165150667689234828 stripped
 Transform:
@@ -372,6 +369,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 08a5c909c207de349b15073c0f26bd5a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.TileHuman
+  poolType: 0
   namePoint: {fileID: 6935707740032103326}
   youCanvasPrefab: {fileID: 2569941540000949599, guid: 7a7dc37d14529e743a74476a5a59d2af, type: 3}
   movement: {fileID: 3785886216375479621}
@@ -390,20 +388,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a90ff2086ec5b34ba1c8b2ea10dc67f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanLocalMovement
-  speed: 3
-  turnSpeed: 12
-  _obstacleCheckRadius: 0
-  _obstacleCheckDistance: 0
+  speed: 1
+  baseTurnSpeed: 10
+  obstacleCheckDistance: 0
   obstacleMask:
     serializedVersion: 2
     m_Bits: 64
-  groundMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  rigid: {fileID: 1118927596337072005}
+  drawDebugRays: 1
   body: {fileID: 3559067735674765317}
-  frontCheckDistance: 0.15
-  directionCount: 16
 --- !u!136 &3559067735674765317
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -427,33 +419,6 @@ CapsuleCollider:
   m_Height: 1.9004989
   m_Direction: 1
   m_Center: {x: -0.00035196543, y: 0.95004106, z: -0.017010987}
---- !u!54 &1118927596337072005
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1972755820472781622}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 1
-  m_IsKinematic: 0
-  m_Interpolate: 0
-  m_Constraints: 0
-  m_CollisionDetection: 0
 --- !u!4 &3713821305776249942 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -6616931432247694799, guid: 4f261f0ec400d5143854ac52c8cfc5be, type: 3}

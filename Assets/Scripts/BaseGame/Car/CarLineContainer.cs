@@ -19,7 +19,8 @@ namespace BusPuzzle3D {
          public void Add(CarLine line)
          {
             line.transform.SetParent(transform,false);
-            Lines.Add(line);Recenter();
+            Lines.Add(line);
+            Recenter();
          }
          public void RemoveEmpty()
          {

@@ -5,32 +5,21 @@ namespace BusPuzzle3D
 {
     public sealed class HumanLocalMovement : MonoBehaviour
     {
-        // Thông số di chuyển
+        [Header("Chỉ số cơ bản")]
         [SerializeField, Min(.1f)] float speed = 5f;
-        [SerializeField, Min(0)] float turnSpeed = 12f;
+        [SerializeField, Min(0f)] float baseTurnSpeed = 10f; // Tốc độ xoay gốc
 
-        // Thông số dò đường (Steering)
-        [SerializeField, Min(0)] float obstacleCheckRadius;
-        [SerializeField, Min(0)] float obstacleCheckDistance;
-        [SerializeField, Range(8, 32)] int directionCount = 16;
-
-        // Mask & Component vật lý
+        [Header("Né tránh 1 tia")]
+        [SerializeField, Min(0f)] float obstacleCheckDistance = 1f;
         [SerializeField] LayerMask obstacleMask = ~0;
-        [SerializeField] Rigidbody rigid;
+        [SerializeField] bool drawDebugRays = true;
+
         [SerializeField] CapsuleCollider body;
 
-        // Bộ đệm (Cache) để tối ưu NonAlloc
-        readonly RaycastHit[] hits = new RaycastHit[200];
         readonly List<Vector3> route = new List<Vector3>();
-
-        // Trạng thái cục bộ
-        Vector3 previousDirection;
-        float radius, spacing;
         int waypoint;
         Car target;
         bool initialized;
-
-        Vector3 Center => body.transform.TransformPoint(body.center);
 
         public void Initialize(TileHuman owner, float cellDistance)
         {
@@ -39,32 +28,13 @@ namespace BusPuzzle3D
                 var bodies = ComponentCache.Collect<CapsuleCollider>(transform);
                 if (bodies.Length == 1) body = bodies[0];
             }
-
             if (body == null || !body.transform.IsChildOf(transform))
                 throw new System.InvalidOperationException("Assign Human CapsuleCollider to Body.");
 
-            // Tối ưu cách lấy Rigidbody không sinh mảng rác
-            if (rigid == null && !TryGetComponent(out rigid))
-            {
-                rigid = gameObject.AddComponent<Rigidbody>();
-            }
-
-            foreach (var collider in ComponentCache.Collect<Collider>(transform))
-            {
-                collider.isTrigger = true;
-            }
+            //foreach (var collider in ComponentCache.Collect<Collider>(transform))
+            //    collider.isTrigger = true;
 
             body.enabled = true;
-            rigid.isKinematic = false;
-
-            // Khóa hoàn toàn trục Y, tắt trọng lực để bỏ luôn FixedUpdate quét đất
-            rigid.useGravity = false;
-            rigid.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ | RigidbodyConstraints.FreezePositionY;
-
-            var scale = body.transform.lossyScale;
-            radius = body.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
-            spacing = Mathf.Max(.01f, cellDistance);
-
             initialized = true;
             Stop();
         }
@@ -74,147 +44,85 @@ namespace BusPuzzle3D
             route.Clear();
             waypoint = 0;
             target = null;
-            previousDirection = Vector3.zero;
-
-            if (rigid != null && !rigid.isKinematic)
-            {
-                rigid.linearVelocity = Vector3.zero;
-            }
         }
 
-        // Gộp chung hàm set đường đi và đích đến để tránh gán biến target thừa thãi mỗi frame
-        public void SetRouteAndTarget(List<Vector3> points, Car carTarget)
+        public bool TrySetRouteAndTarget(List<Vector3> points, Car carTarget)
         {
-            route.Clear();
-            if (points != null) route.AddRange(points);
+            Stop();
+            if (!initialized || points == null || points.Count == 0 || carTarget == null || !carTarget.IsParked)
+                return false;
 
-            waypoint = 0;
             target = carTarget;
-        }
-
-        // Lọc vật cản
-        bool Blocks(Collider collider)
-        {
-            return collider != null &&
-                   !collider.transform.IsChildOf(transform) &&
-                   (target == null || !collider.transform.IsChildOf(target.transform)) &&
-                   collider.bounds.max.y > body.bounds.min.y + .01f;
-        }
-
-        // Kiểm tra khoảng cách an toàn về một hướng
-        float Clearance(Vector3 direction, float distance, float castRadius)
-        {
-            int n = Physics.SphereCastNonAlloc(Center, castRadius, direction, hits, distance, obstacleMask, QueryTriggerInteraction.Collide);
-            float free = distance;
-
-            if (n == hits.Length) return 0;
-
-            for (int i = 0; i < n; i++)
+            foreach (var point in points)
             {
-                if (Blocks(hits[i].collider))
+                route.Add(new Vector3(point.x, transform.position.y, point.z));
+            }
+            return true;
+        }
+
+        public bool MoveTowards(float dt)
+        {
+            if (!initialized || target == null || !target.IsParked || dt <= 0f) return false;
+
+            if (waypoint < route.Count)
+            {
+                Vector3 currentDest = route[waypoint];
+                currentDest.y = transform.position.y;
+                if (Vector3.Distance(transform.position, currentDest) < 0.2f)
                 {
-                    free = Mathf.Min(free, hits[i].distance);
+                    waypoint++;
                 }
             }
 
-            return free;
-        }
-
-        // Hàm di chuyển chính (Context Steering)
-        public bool MoveTowards(float dt)
-        {
-            if (!initialized || target == null || !target.IsParked || dt <= 0) return false;
-
-            Vector3 goal = target.transform.position - transform.position;
-            goal.y = 0;
-
-            float arrival = Mathf.Max(radius * .6f, speed * dt);
-
-            // Đã tới đích
-            if (goal.magnitude <= arrival)
+            Vector3 goal = target.transform.position;
+            goal.y = transform.position.y;
+            if (Vector3.Distance(transform.position, goal) < 0.2f)
             {
                 Stop();
                 return true;
             }
 
-            // Đi theo các điểm Waypoint trên Grid
-            while (waypoint < route.Count)
+            Vector3 desiredPos = waypoint < route.Count ? route[waypoint] : goal;
+            Vector3 desiredDir = (desiredPos - transform.position).normalized;
+
+            Vector3 rayOrigin = body.bounds.center;
+            Vector3 lookDirection = desiredDir;
+
+            if (Physics.Raycast(rayOrigin, transform.forward, out RaycastHit hit, obstacleCheckDistance, obstacleMask))
             {
-                Vector3 offset = route[waypoint] - transform.position;
-                offset.y = 0;
-
-                if (offset.magnitude > Mathf.Max(spacing * .15f, speed * dt)) break;
-
-                waypoint++;
-            }
-
-            Vector3 desired = waypoint < route.Count ? route[waypoint] - transform.position : goal;
-            desired.y = 0;
-            desired.Normalize();
-
-            float probe = obstacleCheckDistance > 0 ? obstacleCheckDistance : Mathf.Max(spacing * 2, speed * dt * 2);
-            float sensor = obstacleCheckRadius > 0 ? obstacleCheckRadius : radius;
-
-            Vector3 best = desired;
-            float bestScore = float.NegativeInfinity;
-
-            // 1. CHẤM ĐIỂM CHỌN HƯỚNG TỐI ƯU
-            for (int i = 0; i < directionCount; i++)
-            {
-                Vector3 direction = Quaternion.AngleAxis(i * 360f / directionCount, Vector3.up) * desired;
-                float free = Clearance(direction, probe, sensor);
-                float dotTarget = Vector3.Dot(direction, desired);
-
-                // Điểm cơ bản: Ưu tiên đường thoáng và hướng về mục tiêu
-                float score = (free / probe) * 4f + dotTarget * 2f;
-
-                // Phá vỡ vòng xoáy tam giác (Phạt nặng đi lùi hoặc đi ngang)
-                if (dotTarget < 0.2f)
+                if (hit.collider.gameObject != gameObject && !hit.collider.transform.IsChildOf(target.transform))
                 {
-                    score -= 5f;
+                    Vector3 cross = Vector3.Cross(transform.forward, hit.normal);
+                    float turnDir = cross.y > 0 ? 1f : -1f;
+
+                    if (Mathf.Abs(cross.y) < 0.05f) turnDir = 1f;
+
+                    lookDirection = Quaternion.Euler(0, 90f * turnDir, 0) * transform.forward;
+
+                    if (drawDebugRays) Debug.DrawRay(rayOrigin, transform.forward * hit.distance, Color.red);
                 }
-
-                // Quán tính nhỏ giúp quỹ đạo mượt mà
-                score += Vector3.Dot(direction, previousDirection) * 0.5f;
-
-                // Chống kẹt lắc lư đối xứng
-                score += Random.Range(-0.01f, 0.01f);
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = direction;
-                }
-
-                Debug.DrawRay(Center, direction * free, free < radius ? Color.red : Color.yellow);
             }
-
-            // 2. HỆ THỐNG ĐẠP PHANH (YIELDING)
-            float forwardClearance = Clearance(best, probe, sensor);
-            float currentSpeed = speed;
-
-            if (forwardClearance < radius * 0.8f)
+            else
             {
-                // Kẹt sát mặt -> Đứng im chờ đợi
-                currentSpeed = 0f;
-                best = desired;
+                if (drawDebugRays) Debug.DrawRay(rayOrigin, transform.forward * obstacleCheckDistance, Color.green);
             }
-            else if (Vector3.Dot(best, desired) < 0.5f)
+
+            // --- CẬP NHẬT GỌI TỪ GLOBAL CONFIG Ở ĐÂY ---
+            lookDirection.y = 0;
+            if (lookDirection != Vector3.zero)
             {
-                // Đang phải lách gắt -> Giảm tốc độ
-                currentSpeed *= 0.6f;
+                float angleDifference = Vector3.Angle(transform.forward, lookDirection);
+                float curveTime = angleDifference / 180f;
+
+                // Lấy giá trị Curve từ Config Singleton
+                float speedMultiplier = GlobalCurveConfig.Instance.HumanTurnSpeedCurve.Evaluate(curveTime);
+                float dynamicTurnSpeed = baseTurnSpeed * speedMultiplier;
+
+                Quaternion targetRot = Quaternion.LookRotation(lookDirection);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, dynamicTurnSpeed * dt);
             }
 
-            // 3. THỰC THI DI CHUYỂN
-            previousDirection = best;
-
-            // Cập nhật vận tốc (trục Y luôn bằng 0 vì đã bị khóa)
-            rigid.linearVelocity = new Vector3(best.x * currentSpeed, 0f, best.z * currentSpeed);
-
-            // Cập nhật góc xoay
-            rigid.MoveRotation(Quaternion.Slerp(rigid.rotation, Quaternion.LookRotation(best), 1 - Mathf.Exp(-turnSpeed * dt)));
-
-            Debug.DrawRay(Center, best * probe, Color.green);
+            transform.position += transform.forward * speed * dt;
 
             return false;
         }

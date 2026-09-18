@@ -8,6 +8,7 @@ namespace BusPuzzle3D {
         {
             if(data==null) throw new System.InvalidOperationException("Assign LevelData");
             data.ValidateData();
+            CurrentLevel = levelPrefab;
             if(CurrentLevel==null)
             {
                 levelPrefab = GlobalPrefabConfig.Instance.LevelPrefab;

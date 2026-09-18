@@ -49,7 +49,7 @@ namespace BusPuzzle3D
                 for (int x = 0; x < size; x++)
                 {
                     TileHuman humanPrefab = GlobalPrefabConfig.Instance.HumanPrefab;
-                    TileHuman tile = Instantiate(humanPrefab, transform);
+                    TileHuman tile = SimplePool.Spawn<TileHuman>(PoolType.Human, transform.position,null);
 
                     tile.name = $"Human [{x}, {y}]";
                     tile.transform.localPosition = CellPosition(x, y);

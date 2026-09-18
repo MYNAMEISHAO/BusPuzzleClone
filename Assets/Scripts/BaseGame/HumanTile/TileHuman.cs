@@ -1,8 +1,8 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public class TileHuman : MonoBehaviour
+    public class TileHuman : GameUnit
     {
         public int x { get; private set; }
         public int y { get; private set; }
@@ -82,14 +82,15 @@ namespace BusPuzzle3D
 
         public bool BeginRun(Car car)
         {
-            // ĐÃ XÓA bỏ check !movement.CanLeaveFront() vì thuật toán mới không cần nữa
-            if (!CanDispatch || car == null) return false;
+            if (!CanDispatch || car == null || !car.IsParked || car.AvailableSeats <= 0) return false;
 
             var route = owner.BuildExitRoute(this);
-            if (route == null || !car.TryReserveSeat(this)) return false;
-
-            // ĐÃ ĐỔI thành SetRouteAndTarget để truyền luôn car vào 1 lần duy nhất
-            movement.SetRouteAndTarget(route, car);
+            if (route == null || !movement.TrySetRouteAndTarget(route, car)) return false;
+            if (!car.TryReserveSeat(this))
+            {
+                movement.Stop();
+                return false;
+            }
 
             TargetCar = car;
             isClear = true;
@@ -105,7 +106,6 @@ namespace BusPuzzle3D
 
         public void TickMovement()
         {
-            // ĐÃ ĐỔI tham số của MoveTowards (bỏ TargetCar đi vì đã truyền ở BeginRun rồi)
             if (movement != null && movement.MoveTowards(Time.fixedDeltaTime))
             {
                 Arrive();

@@ -485,6 +485,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a4fa4dc02081ce64b89699a92c97e351, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.Car
+  poolType: 1
   colorChanged: {fileID: 96242667222852162}
   parkingSpeed: 8
   number: {fileID: 8433235643866955870}

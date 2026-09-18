@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace BusPuzzle3D
 {
-    public class Car : MonoBehaviour
+    public class Car : GameUnit
     {
         public int quantity { get; private set; }
         public int color { get; private set; }

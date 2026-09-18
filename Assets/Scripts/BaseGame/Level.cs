@@ -36,7 +36,7 @@ namespace BusPuzzle3D {
             foreach(var d in data.lines)
             {
                 if(d.cars.Length==0) continue;
-                var line = Instantiate(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform);
+                CarLine line = SimplePool.Spawn<CarLine>(PoolType.CarLine, CarLines.transform.position,null);
                 line.OnInit(d);
                 CarLines.Add(line);
             }

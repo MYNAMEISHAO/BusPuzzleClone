@@ -99,6 +99,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 56ca6ef34b23a8149ba4f1028e46d022, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.WaitSlot
+  poolType: 2
 --- !u!1 &8713372057936204436
 GameObject:
   m_ObjectHideFlags: 0

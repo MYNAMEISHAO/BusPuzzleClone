@@ -1,7 +1,8 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 namespace BusPuzzle3D {
-    public class CarLine : MonoBehaviour {
+    public class CarLine : GameUnit 
+    {
         public List<Car> Cars {get;}=new List<Car>(); 
         public Vector3 TargetPosition;
         [SerializeField, Min(.1f)] private float carSpacing = 3f;
@@ -10,7 +11,12 @@ namespace BusPuzzle3D {
         {
             foreach(var d in data.cars)
             {
-                var car=Instantiate(GlobalPrefabConfig.Instance.CarPrefab,transform);
+                Car car = SimplePool.Spawn<Car>(PoolType.Car, transform.position, null, unit =>
+                {
+                    // SetParent(transform, true): Đặt CarLine làm cha. 
+                    // tham số 'true' giúp giữ nguyên vị trí World Position của xe.
+                    unit.transform.SetParent(this.transform, true);
+                });
                 car.OnInit(d,this);
                 Cars.Add(car);
             }

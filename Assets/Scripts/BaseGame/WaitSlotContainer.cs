@@ -20,9 +20,8 @@ namespace BusPuzzle3D
             {
                 if (s.Car != null)
                 {
-                    Destroy(s.Car.gameObject);
+                    SimplePool.Despawn(s.Car);
                 }
-                Destroy(s.gameObject);
             }
             Slots.Clear();
             for (int i = 0; i < currentSlotCount; i++)
@@ -47,7 +46,7 @@ namespace BusPuzzle3D
         }
         private void CreateNewSlot()
         {
-            WaitSlot slot = Instantiate(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
+            WaitSlot slot = SimplePool.Spawn<WaitSlot>(PoolType.Slot, transform.position,Quaternion.identity);
             Slots.Add(slot);
         }
 
