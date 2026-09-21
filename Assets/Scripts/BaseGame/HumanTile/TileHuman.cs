@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public class TileHuman : GameUnit
+    public class TileHuman : MonoBehaviour
     {
         public int x { get; private set; }
         public int y { get; private set; }
@@ -56,6 +56,7 @@ namespace BusPuzzle3D
             this.color = color;
             this.owner = owner;
             isClear = color < 0;
+            gameObject.layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_HUMAN);
 
             if (isClear) { gameObject.SetActive(false); return; }
 
@@ -82,23 +83,33 @@ namespace BusPuzzle3D
 
         public bool BeginRun(Car car)
         {
-            if (!CanDispatch || car == null || !car.IsParked || car.AvailableSeats <= 0) return false;
+            if (!CanDispatch || car == null || !car.IsParked || car.AvailableSeats <= 0)
+                return false;
 
             var route = owner.BuildExitRoute(this);
-            if (route == null || !movement.TrySetRouteAndTarget(route, car)) return false;
+            if (route == null || route.Count == 0)
+                return false;
+            if (!movement.TrySetRouteAndTarget(route, car))
+                return false;
             if (!car.TryReserveSeat(this))
             {
                 movement.Stop();
                 return false;
             }
-
             TargetCar = car;
-            isClear = true;
+            isClear = true; 
+            gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             DispatchFrame = Time.frameCount;
             ChangeState(RunState);
             return true;
         }
-
+        public bool IsFrontClearForRoute()
+        {
+            if (movement == null) return false;
+            var route = owner.BuildExitRoute(this);
+            if (route == null || route.Count == 0) return false;
+            return movement.IsFrontClear(route[0]);
+        }
         public void StopMovement()
         {
             movement?.Stop();

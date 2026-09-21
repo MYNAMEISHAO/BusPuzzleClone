@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TW.Utility.DesignPattern;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -20,7 +21,7 @@ namespace BusPuzzle3D
             {
                 if (s.Car != null)
                 {
-                    SimplePool.Despawn(s.Car);
+                    SimplePool.DeSpawn(s.Car.gameObject);
                 }
             }
             Slots.Clear();
@@ -46,7 +47,7 @@ namespace BusPuzzle3D
         }
         private void CreateNewSlot()
         {
-            WaitSlot slot = SimplePool.Spawn<WaitSlot>(PoolType.Slot, transform.position,Quaternion.identity);
+            WaitSlot slot = SimplePool.Spawn<WaitSlot>(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
             Slots.Add(slot);
         }
 

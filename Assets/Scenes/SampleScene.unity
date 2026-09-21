@@ -195,7 +195,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 9001491}
-  - {fileID: 959567071}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &185355015
@@ -405,63 +404,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 792194116}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &959567070
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 959567071}
-  - component: {fileID: 959567072}
-  m_Layer: 0
-  m_Name: SimplePool
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &959567071
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 959567070}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 97658745}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &959567072
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 959567070}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: cb72db7086739bb46bbb9d2c2664423a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PoolControl
-  poolAmounts:
-  - prefab: {fileID: 1128378912859083862, guid: 21401417bec019a41a3b7f1a0acd2b6f, type: 3}
-    parent: {fileID: 7409343645493889074}
-    amount: 0
-  - prefab: {fileID: 3585360340140095481, guid: 3df928a168bebc749a436d76890c0916, type: 3}
-    parent: {fileID: 7067625100415584986, guid: b6d1485fa2de0b349bfaa007db2e9c26, type: 3}
-    amount: 0
-  - prefab: {fileID: 3309172087455316766, guid: 95ac69938bdfe0f47bd1cf9a81cb0c53, type: 3}
-    parent: {fileID: 4775698198856900008}
-    amount: 0
-  - prefab: {fileID: 4255701514651708929, guid: b6d1485fa2de0b349bfaa007db2e9c26, type: 3}
-    parent: {fileID: 4123636968226377953}
-    amount: 0
 --- !u!1 &1109424281
 GameObject:
   m_ObjectHideFlags: 0

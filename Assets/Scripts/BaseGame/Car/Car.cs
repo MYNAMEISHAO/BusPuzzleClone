@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace BusPuzzle3D
 {
-    public class Car : GameUnit
+    public class Car : MonoBehaviour
     {
         public int quantity { get; private set; }
         public int color { get; private set; }
@@ -16,22 +16,33 @@ namespace BusPuzzle3D
 
         [SerializeField, Min(.1f)] private float parkingSpeed = 8f;
         public bool IsParked { get; private set; }
+
         public void MoveToSlot(WaitSlot slot)
         {
             Slot = slot;
             IsParked = false;
             transform.SetParent(slot.transform, true);
         }
+
         private void Update()
         {
             if (Slot == null || IsParked) return;
+
             transform.position = Vector3.MoveTowards(transform.position, Slot.transform.position, parkingSpeed * Time.deltaTime);
+
             if ((transform.position - Slot.transform.position).sqrMagnitude < .0001f)
             {
                 transform.localPosition = Vector3.zero;
                 IsParked = true;
+
+                // --- THÊM DÒNG NÀY ĐỂ KÍCH HOẠT GỌI NGƯỜI KHI XE ĐỖ XONG ---
+                if (Level.Instance != null)
+                {
+                    Level.Instance.TriggerDispatchCheck();
+                }
             }
         }
+
         public int Remaining => quantity - Boarded;
         readonly HashSet<TileHuman> reservations = new HashSet<TileHuman>();
         public int Reserved => reservations.Count;
@@ -87,9 +98,8 @@ namespace BusPuzzle3D
             ApplyColor();
             if (number != null) number.UpdateNumber(Remaining);
             else Debug.LogError("Car thiếu CarNumber để hiển thị số ghế.", this);
-
-            
         }
+
         private void ApplyColor()
         {
             if (colorChanged == null)
@@ -110,7 +120,6 @@ namespace BusPuzzle3D
                 colorChanged.sharedMaterials = materials;
                 index++;
             }
-            
         }
         public void Board(TileHuman human)
         {
@@ -123,9 +132,12 @@ namespace BusPuzzle3D
             if (Remaining == 0)
             {
                 Slot.Release();
+                if (Level.Instance != null)
+                {
+                    Level.Instance.TriggerDispatchCheck();
+                }
                 Destroy(gameObject);
             }
         }
     }
 }
-

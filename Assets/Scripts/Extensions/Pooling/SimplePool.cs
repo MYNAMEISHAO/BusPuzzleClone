@@ -296,6 +296,17 @@ namespace TW.Utility.DesignPattern
             Init(prefab.gameObject);
             return pools[prefab.gameObject.GetPoolId()].Spawn<T>(pos, rot, parent);
         }
+        public static T Spawn<T>(T prefab, Vector3 pos) where T : Component
+        {
+            Init(prefab.gameObject);
+            // Lấy thẳng rotation từ prefab truyền xuống
+            return pools[prefab.gameObject.GetPoolId()].Spawn<T>(pos, prefab.transform.rotation);
+        }
+        public static T Spawn<T>(T prefab, Vector3 pos, Transform parent) where T : Component
+        {
+            Init(prefab.gameObject);
+            return pools[prefab.gameObject.GetPoolId()].Spawn<T>(pos, prefab.transform.rotation, parent);
+        }
 
         /// <summary>
         /// DeSpawnGameObject the specified gameobject back into its pool.
