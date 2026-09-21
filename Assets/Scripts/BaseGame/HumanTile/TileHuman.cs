@@ -60,6 +60,10 @@ namespace BusPuzzle3D
         {
             CancelBoarding();
             if (humanName != null) humanName.SetRunning(false);
+
+            var obstacle = GetComponent<UnityEngine.AI.NavMeshObstacle>();
+            if (obstacle != null) obstacle.enabled = false;
+
             this.x = x;
             this.y = y;
             this.color = color;
@@ -87,6 +91,7 @@ namespace BusPuzzle3D
             DispatchFrame = -1;
             enabled = true;
             movement.Initialize(this, owner.WorldCellDistance);
+            // NavMesh is assigned by LevelNavMesh after the whole level is generated.
             ChangeState(IdleState);
         }
 
@@ -114,12 +119,12 @@ namespace BusPuzzle3D
             ChangeState(RunState);
             return true;
         }
-        public bool IsFrontClearForRoute()
+        public bool IsSurroundClearForRoute()
         {
             if (movement == null) return false;
             var route = owner.BuildExitRoute(this);
             if (route == null || route.Count == 0) return false;
-            return movement.IsFrontClear(route[0]);
+            return movement.IsSurroundClear(route[0]);
         }
         public void StopMovement()
         {
@@ -169,6 +174,7 @@ namespace BusPuzzle3D
             boardingHeight = height;
             boardingElapsed = 0f;
             IsBoarding = true;
+            movement?.SuspendForBoarding();
             boardingColliders = ComponentCache.Collect<Collider>(transform);
             colliderWasEnabled = new bool[boardingColliders.Length];
             for (int i = 0; i < boardingColliders.Length; i++)
@@ -220,10 +226,12 @@ namespace BusPuzzle3D
 
         void CancelBoarding()
         {
+            bool wasBoarding = IsBoarding;
             if (IsBoarding) transform.position = boardingStart;
             IsBoarding = false;
             boardingMagnet = null;
             RestoreBoardingBody();
+            if (wasBoarding) movement?.ResumeAfterBoardingCancelled();
         }
 
         void OnDisable()
@@ -262,3 +270,4 @@ namespace BusPuzzle3D
 #endif
     }
 }
+

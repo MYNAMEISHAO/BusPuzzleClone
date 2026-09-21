@@ -19,6 +19,7 @@ namespace BusPuzzle3D
         [field: SerializeField] public CarLineContainer CarLines { get; private set; }
         [field: SerializeField] public WaitSlotContainer WaitSlots { get; private set; }
 
+        [SerializeField] private LevelNavMesh navigation;
         bool initialized;
         public string Message { get; private set; } = "Select a front car";
         public int Size { get; private set; }
@@ -32,27 +33,69 @@ namespace BusPuzzle3D
         {
             StopDispatch();
             initialized = false;
-            if (Humans == null || CarLines == null || WaitSlots == null) throw new System.InvalidOperationException("Level needs authored containers.");
+
+            if (Humans == null || CarLines == null || WaitSlots == null)
+                throw new System.InvalidOperationException("Level needs authored containers.");
+
             Size = data.size;
             Message = "Select a front car";
+
             candidates.Clear();
+
             Humans.ClearHumans();
             WaitSlots.OnInit(data.maxSlot);
             CarLines.ClearLines();
+
             Humans.OnInit(data);
+
             foreach (var d in data.lines)
             {
-                if (d.cars.Length == 0) continue;
-                CarLine line = SimplePool.Spawn<CarLine>(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform.position, null);
+                if (d.cars.Length == 0)
+                    continue;
+                CarLine line = SimplePool.Spawn<CarLine>(
+                    GlobalPrefabConfig.Instance.CarLinePrefab,
+                    CarLines.transform.position,
+                    null
+                );
                 line.OnInit(d);
                 CarLines.Add(line);
             }
+            if (navigation == null)
+                navigation = GetComponent<LevelNavMesh>();
+
+            if (navigation == null)
+                navigation = gameObject.AddComponent<LevelNavMesh>();
+            SetHumanObstacles(false);
+            navigation.Build(this);
+            StartCoroutine(EnableHumanObstaclesNextFrame());
             view = Camera.main;
             initialized = true;
         }
+
+        private void SetHumanObstacles(bool value)
+        {
+            foreach (var human in Humans.Grid)
+            {
+                if (human == null || !human.gameObject.activeInHierarchy)
+                    continue;
+
+                var obstacle = human.GetComponent<UnityEngine.AI.NavMeshObstacle>();
+
+                if (obstacle != null)
+                    obstacle.enabled = value;
+            }
+        }
+
+        private IEnumerator EnableHumanObstaclesNextFrame()
+        {
+            // Cho Unity/NavMesh hoàn tất registration của NavMeshData cũ/mới.
+            yield return null;
+
+            SetHumanObstacles(true);
+        }
         void Update()
         {
-            if (GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose) || view == null) return;
+            if (!initialized || !GameManager.Instance.IsState(GameState.Play) || view == null) return;
             Vector2 pos;
             bool clicked;
 #if ENABLE_INPUT_SYSTEM
@@ -77,7 +120,7 @@ namespace BusPuzzle3D
         }
         public bool TrySelectCar(Car car)
         {
-            if (GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose) || car == null || car.Line == null)
+            if (!initialized || !GameManager.Instance.IsState(GameState.Play) || car == null || car.Line == null)
             {
                 return false;
             }
@@ -105,7 +148,7 @@ namespace BusPuzzle3D
         }
         public void TriggerDispatchCheck()
         {
-            if (!initialized || Humans == null || GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose))
+            if (!initialized || Humans == null || !GameManager.Instance.IsState(GameState.Play))
                 return;
             if (dispatchCoroutine == null)
             {
@@ -139,7 +182,7 @@ namespace BusPuzzle3D
                             if (pair.Key == human) { alreadyInWave = true; break; }
                         }
                         if (alreadyInWave) continue;
-                        if (human.IsFrontClearForRoute())
+                        if (human.IsSurroundClearForRoute())
                         {
                             currentWave.Add(new KeyValuePair<TileHuman, Car>(human, car));
                             seatsToFill--;
@@ -168,13 +211,14 @@ namespace BusPuzzle3D
 
         private void CheckGameState()
         {
+            if (!initialized || !GameManager.Instance.IsState(GameState.Play)) return;
             if (Humans.Remaining == 0 && WaitSlots.IsEmpty && CarLines.Lines.Count == 0)
             {
-                GameManager.Instance.ChangeState(GameState.Win);
+                GameManager.Instance.WinGame();
             }
             else if (Humans.RunningCount == 0 && WaitSlots.GetFree() == null && WaitSlots.Slots.TrueForAll(s => s.Car == null || s.Car.IsParked))
             {
-                GameManager.Instance.ChangeState(GameState.Lose);
+                GameManager.Instance.LoseGame();
                 Message = "JAM - no matching human has an exit";
             }
             else if (Humans.RunningCount > 0)
@@ -190,6 +234,7 @@ namespace BusPuzzle3D
             Humans?.ClearHumans();
             CarLines?.ClearLines();
             WaitSlots?.OnInit();
+            navigation?.Release();
         }
 
         void StopDispatch()
@@ -207,3 +252,4 @@ namespace BusPuzzle3D
         }
     }
 }
+

@@ -1,0 +1,108 @@
+using System.Collections.Generic;
+using UnityEngine;
+using RVO;
+
+namespace BusPuzzle3D
+{
+    // TileHuman prepares state/boarding first; then run one shared physics step.
+    [DefaultExecutionOrder(1000)]
+    public class RVOController : MonoBehaviour
+    {
+        public static RVOController Instance { get; private set; }
+        [Header("World-space crowd settings")]
+        [Min(0.1f)] public float neighborDist = 2f;
+        [Min(1)] public int maxNeighbors = 24;
+        [Min(0.05f)] public float timeHorizon = 1f;
+        [Min(0.01f)] public float radius = 0.35f;
+        [Min(0.1f)] public float maxSpeed = 5f;
+
+        private readonly List<HumanLocalMovement> registered = new();
+        private readonly List<HumanLocalMovement> participants = new();
+        private readonly List<HumanLocalMovement> pending = new();
+        private bool rebuild = true;
+
+        public static RVOController EnsureInstance()
+        {
+            if (Instance != null) return Instance;
+            var existing = FindFirstObjectByType<RVOController>();
+            return existing != null ? existing :
+                new GameObject("RVOController").AddComponent<RVOController>();
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                enabled = false;
+                return;
+            }
+            Instance = this;
+            InitRVO();
+        }
+
+        // Safe even if called after agents have already registered.
+        public void InitRVO() => rebuild = true;
+
+        internal void Register(HumanLocalMovement motor)
+        {
+            if (!registered.Contains(motor)) registered.Add(motor);
+        }
+
+        internal void Unregister(HumanLocalMovement motor)
+        {
+            registered.Remove(motor);
+            motor.AgentId = -1;
+        }
+
+        private void FixedUpdate()
+        {
+            pending.Clear();
+            for (int i = registered.Count - 1; i >= 0; i--)
+                if (registered[i] == null) registered.RemoveAt(i);
+            foreach (var motor in registered)
+                if (motor.Participates) pending.Add(motor);
+
+            bool changed = rebuild || pending.Count != participants.Count;
+            if (!changed)
+                for (int i = 0; i < pending.Count; i++)
+                    if (pending[i] != participants[i]) { changed = true; break; }
+
+            var sim = Simulator.Instance;
+            if (changed)
+            {
+                foreach (var motor in participants)
+                    if (motor != null) motor.AgentId = -1;
+                sim.ClearAgents();
+                participants.Clear();
+                participants.AddRange(pending);
+                foreach (var motor in participants)
+                {
+                    motor.AgentId = sim.AddAgent(motor.Center2D,
+                        Mathf.Max(0.1f, neighborDist), Mathf.Max(1, maxNeighbors),
+                        Mathf.Max(0.05f, timeHorizon), Mathf.Max(0.05f, timeHorizon),
+                        motor.GetRadius(radius), Mathf.Max(0.1f, maxSpeed),
+                        new RVO.Vector2(0, 0));
+                }
+                rebuild = false;
+            }
+
+            float dt = Time.fixedDeltaTime;
+            bool playing = GameManager.Instance.IsState(GameState.Play);
+            foreach (var motor in participants) motor.PrepareRVO(this, dt, playing);
+            if (!playing || participants.Count == 0) return;
+
+            sim.TimeStep = dt;
+            sim.DoStep();
+            foreach (var motor in participants) motor.ApplyRVO(dt);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance != this) return;
+            foreach (var motor in participants)
+                if (motor != null) motor.AgentId = -1;
+            Simulator.Instance.ClearAgents();
+            Instance = null;
+        }
+    }
+}

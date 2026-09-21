@@ -105,5 +105,17 @@ MonoBehaviour:
     displayColor: {r: 0.6603774, g: 0.013705931, b: 0.53791004, a: 0}
     carMaterial: {fileID: 2100000, guid: 9b1c0c9eec134b744971eb4a5e9e690c, type: 2}
     humanMaterial: {fileID: 2100000, guid: 2be39207366936d4ebd30c340ffb1cf3, type: 2}
+  - colorIndex: 23
+    displayColor: {r: 0.9433962, g: 0.6897472, b: 0.89680755, a: 0}
+    carMaterial: {fileID: 2100000, guid: 9da1dd1a5ef0ba34cad000fb80e28d29, type: 2}
+    humanMaterial: {fileID: 2100000, guid: c09d6ffe04d99fa4ea4c56e13b387ee5, type: 2}
+  - colorIndex: 24
+    displayColor: {r: 0.764151, g: 0.7015748, b: 0.39288896, a: 0}
+    carMaterial: {fileID: 2100000, guid: 8fbef999af93c94498eee9eb91f8ffa6, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 8d6cd4dba66d22e4fa11c7024b9e65fe, type: 2}
+  - colorIndex: 25
+    displayColor: {r: 0.007996853, g: 0.2735849, b: 0, a: 0}
+    carMaterial: {fileID: 2100000, guid: be7d0043c559e964b86db569151edf7c, type: 2}
+    humanMaterial: {fileID: 2100000, guid: ceaeaecba9319a448a2bcc658966edaf, type: 2}
   carMaterialTemplate: {fileID: 0}
   humanMaterialTemplate: {fileID: 0}

@@ -4,6 +4,7 @@ using BusPuzzle3D; // Gọi namespace này để có thể tìm thấy GameManag
 
 public class CvGameplay : UICanvas
 {
+    [SerializeField] private GameManager gameManager;
     [Header("Gameplay Elements")]
     [SerializeField] private Text txtHumansLeft;
     [SerializeField] private Text txtMessage;
@@ -14,27 +15,15 @@ public class CvGameplay : UICanvas
     [SerializeField] private Text txtEndGameMessage;
     [SerializeField] private Button btnRestartEndGame;
 
-    public override void Setup()
-    {
-        base.Setup();
-
-        // Gắn sự kiện cho các nút Restart
-        btnRestart.onClick.RemoveAllListeners();
-        btnRestart.onClick.AddListener(OnRestartButtonClicked);
-
-        btnRestartEndGame.onClick.RemoveAllListeners();
-        btnRestartEndGame.onClick.AddListener(OnRestartButtonClicked);
-    }
-
     public override void Open()
     {
         base.Open();
 
         // Đảm bảo panel kết thúc game bị ẩn khi bắt đầu màn chơi
-        endGamePanel.SetActive(false);
+        if (endGamePanel != null) endGamePanel.SetActive(false);
     }
 
-    // Các hàm này sẽ được GameManager gọi trong hàm Update()
+    // Optional HUD updates.
     public void UpdateHumansLeft(int count)
     {
         if (txtHumansLeft != null)
@@ -54,7 +43,7 @@ public class CvGameplay : UICanvas
     // Gọi hàm này khi Win hoặc Lose
     public void ShowEndGamePanel(string msg)
     {
-        if (!endGamePanel.activeSelf)
+        if (endGamePanel != null && !endGamePanel.activeSelf)
         {
             endGamePanel.SetActive(true);
             if (txtEndGameMessage != null)
@@ -64,19 +53,20 @@ public class CvGameplay : UICanvas
         }
     }
 
-    private void OnRestartButtonClicked()
+    public void OnRestartButtonClicked()
     {
-        if (GameManager.Instance != null)
+        if (gameManager != null)
         {
             // Ẩn panel End game đi để chuẩn bị cho màn mới
-            endGamePanel.SetActive(false);
+            if (endGamePanel != null) endGamePanel.SetActive(false);
 
             // Báo cho GameManager load lại màn chơi
-            GameManager.Instance.RestartGame();
+            gameManager.RestartGame();
         }
         else
         {
-            Debug.LogError("Không tìm thấy GameManager trong Scene!");
+            Debug.LogError("Hãy kéo GameManager vào Inspector của CvGameplay!");
         }
     }
 }
+
