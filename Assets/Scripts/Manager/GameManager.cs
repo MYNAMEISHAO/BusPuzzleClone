@@ -99,7 +99,10 @@ namespace BusPuzzle3D
             // Tải lại màn chơi với Data hiện tại
             LoadGame();
         }
+        public void NextLevel()
+        {
 
+        }
         public void BackToMain()
         {
             ChangeState(GameState.Main);

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TW.Utility.DesignPattern;
 using UnityEngine;
 namespace BusPuzzle3D {
     public class CarLineContainer : MonoBehaviour 
@@ -12,7 +13,7 @@ namespace BusPuzzle3D {
             {
                 if(line==null) continue;
                 line.gameObject.SetActive(false);
-                Destroy(line.gameObject);
+                SimplePool.DeSpawn(line.gameObject);
             }
             Lines.Clear();
          }
@@ -30,7 +31,7 @@ namespace BusPuzzle3D {
                 {
                     var line = Lines[i];
                     Lines.RemoveAt(i);
-                    Destroy(line.gameObject);
+                    SimplePool.DeSpawn(line.gameObject);
                 }
                 Recenter();
             }

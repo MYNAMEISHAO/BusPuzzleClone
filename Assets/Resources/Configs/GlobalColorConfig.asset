@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.GlobalColorConfig
   colors:
   - colorIndex: 0
-    displayColor: {r: 0, g: 0, b: 0, a: 0}
+    displayColor: {r: 0.1981132, g: 0.1981132, b: 0.1981132, a: 0}
     carMaterial: {fileID: 2100000, guid: cc9615434dcddf249b270b5c4c0a0d84, type: 2}
     humanMaterial: {fileID: 2100000, guid: dc6b9357b6cd3ef49afa55942b027a93, type: 2}
   - colorIndex: 1
@@ -94,11 +94,11 @@ MonoBehaviour:
     carMaterial: {fileID: 2100000, guid: e71bfc22f8db6e449b214eff8524bb9e, type: 2}
     humanMaterial: {fileID: 2100000, guid: 98fe002564d9f9447bd3e7cbdd0cc84b, type: 2}
   - colorIndex: 20
-    displayColor: {r: 1, g: 1, b: 1, a: 0}
+    displayColor: {r: 0.8396226, g: 0.8396226, b: 0.8396226, a: 0}
     carMaterial: {fileID: 2100000, guid: a1b4b0fb18067104d8773b1aea499ff1, type: 2}
     humanMaterial: {fileID: 2100000, guid: 15991ec54caa70846bb846deeabed6f4, type: 2}
   - colorIndex: 21
-    displayColor: {r: 0.6150943, g: 0.6150943, b: 0.6150943, a: 0}
+    displayColor: {r: 0.5849056, g: 0.5849056, b: 0.5849056, a: 0}
     carMaterial: {fileID: 2100000, guid: 26c907da51449fa47a8a1f996606df38, type: 2}
     humanMaterial: {fileID: 2100000, guid: 101b117fcdffead41b26591ee4311f52, type: 2}
   - colorIndex: 22

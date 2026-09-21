@@ -30,14 +30,15 @@ namespace BusPuzzle3D
         }
         public void OnInit(LevelData data)
         {
+            StopDispatch();
             initialized = false;
             if (Humans == null || CarLines == null || WaitSlots == null) throw new System.InvalidOperationException("Level needs authored containers.");
             Size = data.size;
             Message = "Select a front car";
             candidates.Clear();
+            Humans.ClearHumans();
             WaitSlots.OnInit(data.maxSlot);
             CarLines.ClearLines();
-            Humans.ClearHumans();
             Humans.OnInit(data);
             foreach (var d in data.lines)
             {
@@ -76,10 +77,15 @@ namespace BusPuzzle3D
         }
         public bool TrySelectCar(Car car)
         {
-            if (GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose) || car == null || car.Line == null || !car.isFirstRow)
+            if (GameManager.Instance.IsState(GameState.Win) || GameManager.Instance.IsState(GameState.Lose) || car == null || car.Line == null)
+            {
+                return false;
+            }
+            if (!car.isFirstRow)
             {
                 Message = "Only the front car can move";
-                return false;
+                car.RejectMove();
+                return true;
             }
             var slot = WaitSlots.GetFree();
             if (slot == null)
@@ -88,7 +94,10 @@ namespace BusPuzzle3D
                 return false;
             }
             var line = car.Line;
-            if (!line.RemoveFront(car)) return false;
+            if (!line.RemoveFront(car))
+            {                
+                return false;
+            }
             slot.Take(car);
             CarLines.RemoveEmpty();
             Message = "Collecting matching humans";
@@ -106,6 +115,7 @@ namespace BusPuzzle3D
 
         private IEnumerator DispatchRoutine()
         {
+            yield return null;
             bool dispatchedInThisLoop;
             List<KeyValuePair<TileHuman, Car>> currentWave = new List<KeyValuePair<TileHuman, Car>>();
             do
@@ -148,7 +158,7 @@ namespace BusPuzzle3D
                             dispatchedInThisLoop = true;
                         }
                     }
-                    yield return new WaitForSeconds(0.25f);
+                    yield return new WaitForSeconds(0.4f);
                 }
 
             } while (dispatchedInThisLoop);
@@ -175,13 +185,24 @@ namespace BusPuzzle3D
         // =========================================================================
         public void ClearLevel()
         {
+            StopDispatch();
+            initialized = false;
             Humans?.ClearHumans();
             CarLines?.ClearLines();
             WaitSlots?.OnInit();
         }
 
+        void StopDispatch()
+        {
+            if (dispatchCoroutine != null) StopCoroutine(dispatchCoroutine);
+            dispatchCoroutine = null;
+        }
+
+        void OnDisable() { StopDispatch(); initialized = false; }
+
         public void StopGameplay()
         {
+            StopDispatch();
             Humans?.StopAllRunningHumans();
         }
     }

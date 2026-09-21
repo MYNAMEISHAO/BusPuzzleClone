@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GlobalPrefabConfig
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.GlobalPrefabConfig
   levelPrefab: {fileID: 3075911326915768066, guid: 5c42bb19f4f77a349a0244b1b591b868, type: 3}
-  humanPrefab: {fileID: 1128378912859083862, guid: 21401417bec019a41a3b7f1a0acd2b6f, type: 3}
+  humanPrefab: {fileID: 6714905027921362583, guid: dd4103727b884754e8089f62f9e25a6a, type: 3}
   carPrefab: {fileID: 3585360340140095481, guid: 3df928a168bebc749a436d76890c0916, type: 3}
   waitSlotPrefab: {fileID: 3309172087455316766, guid: 95ac69938bdfe0f47bd1cf9a81cb0c53, type: 3}
   carLinePrefab: {fileID: 4255701514651708929, guid: b6d1485fa2de0b349bfaa007db2e9c26, type: 3}

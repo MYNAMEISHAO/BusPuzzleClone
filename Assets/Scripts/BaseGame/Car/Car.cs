@@ -1,46 +1,37 @@
-using UnityEngine;
+﻿using UnityEngine;
 using System.Collections.Generic;
+using System;
+using TW.Utility.DesignPattern;
 
 namespace BusPuzzle3D
 {
+    [RequireComponent(typeof(CarLocalMovement))]
     public class Car : MonoBehaviour
     {
         public int quantity { get; private set; }
         public int color { get; private set; }
         public int ColorIndex => color;
-        public bool isFirstRow { get; internal set; }
+        public bool isFirstRow = false;
         public int Boarded { get; private set; }
-
-        [Tooltip("Kéo thả MeshRenderer của bộ phận xe cần đổi màu vào đây")]
+        public CarMagnet magnet;
+        public Vector3 ApproachPosition => magnet.transform.position;
         [SerializeField] private MeshRenderer colorChanged;
-
-        [SerializeField, Min(.1f)] private float parkingSpeed = 8f;
         public bool IsParked { get; private set; }
+        [SerializeField] private CarLocalMovement movement;
+
 
         public void MoveToSlot(WaitSlot slot)
         {
             Slot = slot;
             IsParked = false;
             transform.SetParent(slot.transform, true);
+            movement.MoveTo(slot, OnArrivalDone);
         }
 
-        private void Update()
+        private void OnArrivalDone()
         {
-            if (Slot == null || IsParked) return;
-
-            transform.position = Vector3.MoveTowards(transform.position, Slot.transform.position, parkingSpeed * Time.deltaTime);
-
-            if ((transform.position - Slot.transform.position).sqrMagnitude < .0001f)
-            {
-                transform.localPosition = Vector3.zero;
-                IsParked = true;
-
-                // --- THÊM DÒNG NÀY ĐỂ KÍCH HOẠT GỌI NGƯỜI KHI XE ĐỖ XONG ---
-                if (Level.Instance != null)
-                {
-                    Level.Instance.TriggerDispatchCheck();
-                }
-            }
+            IsParked = true;
+            if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
 
         public int Remaining => quantity - Boarded;
@@ -52,12 +43,29 @@ namespace BusPuzzle3D
         {
             return human != null && Slot != null && IsParked && human.color == color && AvailableSeats > 0 && reservations.Add(human);
         }
+        public bool HasReservation(TileHuman human)
+        {
+            return reservations.Contains(human);
+        }
+        public void CancelReservation(TileHuman human)
+        {
+            reservations.Remove(human);
+        }
 
+        public bool TryBoard(TileHuman human)
+        {
+            if (HasReservation(human))
+            {
+                Board(human);
+                return true;
+            }
+            return false;
+        }
         public CarLine Line { get; internal set; }
         public WaitSlot Slot { get; internal set; }
         public CarNumber number;
         private Collider[] hitColliders;
-        public bool OwnsCollider(Collider candidate) => hitColliders != null && System.Array.IndexOf(hitColliders, candidate) >= 0;
+        public bool OwnsCollider(Collider candidate) => hitColliders != null && Array.IndexOf(hitColliders, candidate) >= 0;
 
         public void OnInit(CarData data, CarLine line)
         {
@@ -83,11 +91,13 @@ namespace BusPuzzle3D
                 collider.size = found ? Vector3.Max(bounds.size, Vector3.one * .05f) : new Vector3(1.5f, 1f, 2f);
                 hitColliders = new Collider[] { collider };
             }
+
             if (number == null)
             {
                 var labels = ComponentCache.Collect<CarNumber>(transform);
                 if (labels.Length > 0) number = labels[0];
             }
+            isFirstRow = false;
             Boarded = 0;
             reservations.Clear();
             Slot = null;
@@ -97,46 +107,54 @@ namespace BusPuzzle3D
             Line = line;
             ApplyColor();
             if (number != null) number.UpdateNumber(Remaining);
-            else Debug.LogError("Car thiếu CarNumber để hiển thị số ghế.", this);
+            movement.Initialize(this);
         }
 
         private void ApplyColor()
         {
-            if (colorChanged == null)
-            {
-                Debug.LogError("Car chưa được gán colorChanged.", this);
-                return;
-            }
+            if (colorChanged == null) return;
             Material[] materials = colorChanged.sharedMaterials;
-            if (materials.Length == 0)
-            {
-                Debug.LogError("colorChanged không có material slot 0.", this);
-                return;
-            }
-            int index = 0;
-            foreach (var material in materials)
+            if (materials.Length == 0) return;
+
+            for (int index = 0; index < materials.Length; index++)
             {
                 materials[index] = GlobalColorConfig.Instance.Get(color).carMaterial;
-                colorChanged.sharedMaterials = materials;
-                index++;
             }
+            colorChanged.sharedMaterials = materials;
         }
+
         public void Board(TileHuman human)
         {
             if (!reservations.Remove(human)) return;
+
             Boarded++;
-            if (number != null)
-            {
-                number.UpdateNumber(Remaining);
-            }
+            if (number != null) number.UpdateNumber(Remaining);
+
             if (Remaining == 0)
             {
                 Slot.Release();
-                if (Level.Instance != null)
+                if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
+                movement.DriveAway(() =>
                 {
-                    Level.Instance.TriggerDispatchCheck();
-                }
-                Destroy(gameObject);
+                    SimplePool.DeSpawn(gameObject);
+                });
+            }
+        }
+        public void RejectMove()
+        {
+            movement.Bump();
+            Debug.Log("bij toong");
+        }
+        public void UpdateQueuePosition(Vector3 localPos, bool instant)
+        {
+            movement.TargetLocalPosition = localPos;
+            if (instant)
+            {
+                transform.localPosition = localPos;
+            }
+            else
+            {
+                movement.MoveInQueue(localPos);
             }
         }
     }

@@ -18,23 +18,28 @@ namespace BusPuzzle3D {
                 car.OnInit(d,this);
                 Cars.Add(car);
             }
-            Rearrange();
+            Rearrange(true);
         }
         public bool RemoveFront(Car car)
         {
-            if(Cars.Count==0||Cars[0]!=car) return false;
+            if (Cars.Count == 0 || Cars[0] != car)
+            {
+                return false;
+            }
             Cars.RemoveAt(0);
             car.Line=null;
             car.isFirstRow=false;
-            Rearrange();
+            Rearrange(false);
             return true;
         }
-        void Rearrange()
+        void Rearrange(bool instant)
         {
             for(int i=0;i<Cars.Count;i++)
             {
                 Cars[i].isFirstRow=i==0;
-                Cars[i].transform.localPosition=new Vector3(0,0,-i*carSpacing);
+                Vector3 targetLocal = new Vector3(0, 0, -i * carSpacing);
+
+                Cars[i].UpdateQueuePosition(targetLocal, instant);
             }
         }
         void Update()

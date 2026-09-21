@@ -1,5 +1,75 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4281587342565438532
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3029382451489450210}
+  - component: {fileID: 3845238490654928967}
+  - component: {fileID: 8742568762164386564}
+  m_Layer: 2
+  m_Name: CarMagnet
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3029382451489450210
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4281587342565438532}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.44, z: 0.7}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5216491403122084493}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3845238490654928967
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4281587342565438532}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb8bc984030adcd4eb16e636d4c743f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarMagnet
+  suckPoint: {fileID: 3029382451489450210}
+  suckDuration: 0.35
+  captureRadius: 0.65
+  arcHeight: 0.4
+--- !u!65 &8742568762164386564
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4281587342565438532}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.8901434, y: 1, z: 4.99109}
+  m_Center: {x: 0.05176735, y: 0, z: -0.1666193}
 --- !u!1 &5799896591840181225
 GameObject:
   m_ObjectHideFlags: 0
@@ -9,7 +79,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8248150531472805200}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: NumberPoint
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -44,7 +114,7 @@ GameObject:
   - component: {fileID: 5290855808626800097}
   - component: {fileID: 67103838282252145}
   - component: {fileID: 8433235643866955870}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: CarNumber
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -159,7 +229,7 @@ GameObject:
   - component: {fileID: 1726589518027914772}
   - component: {fileID: 3228405906392719096}
   - component: {fileID: 1062561311093436924}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: Text (TMP)
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -333,6 +403,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7577157442010290811, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
     - target: {fileID: -4586617430916405842, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.8
@@ -356,6 +430,10 @@ PrefabInstance:
     - target: {fileID: -4586617430916405842, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       propertyPath: m_ConstrainProportionsScale
       value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -4449241569627442135, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: -3840220248070660988, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       propertyPath: m_LocalScale.x
@@ -388,6 +466,18 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       propertyPath: m_Name
       value: Car
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 2698918172101536541, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      propertyPath: m_Layer
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 2786733526305945106, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      propertyPath: m_Layer
+      value: 7
       objectReference: {fileID: 0}
     - target: {fileID: 5579925825521812593, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       propertyPath: m_LocalScale.x
@@ -458,10 +548,19 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8248150531472805200}
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3029382451489450210}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3585360340140095481}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3562697487664681027}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1336585313715682415}
   m_SourcePrefab: {fileID: 100100000, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}
 --- !u!23 &96242667222852162 stripped
 MeshRenderer:
@@ -485,10 +584,57 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a4fa4dc02081ce64b89699a92c97e351, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.Car
-  poolType: 1
+  magnet: {fileID: 3845238490654928967}
   colorChanged: {fileID: 96242667222852162}
-  parkingSpeed: 8
+  movement: {fileID: 1336585313715682415}
   number: {fileID: 8433235643866955870}
+--- !u!65 &3562697487664681027
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4841197970823630903}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1.026983, z: 2.6677365}
+  m_Center: {x: 0, y: 0.38178813, z: 0.06428337}
+--- !u!114 &1336585313715682415
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4841197970823630903}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4956cd476dba884080445c756e9e8af, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLocalMovement
+  queueSpeed: 10
+  parkingSpeed: 8
+  rotationSpeed: 10
+  pullOutDistance: 2.5
+  pullOutSpeed: 8
+  driveAwaySpeed: 15
+  turnAngle: -90
+  bumpDistance: 1
+  bumpSpeed: 20
+  brakeDistance: 0
+  carWidth: 1
+  carLayer:
+    serializedVersion: 2
+    m_Bits: 128
 --- !u!4 &5216491403122084493 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fbf4f073f043247419a4a4cd08c4afc1, type: 3}

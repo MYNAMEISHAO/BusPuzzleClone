@@ -54,7 +54,7 @@ namespace BusPuzzle3D
                     tile.name = $"Human [{x}, {y}]";
                     tile.transform.localPosition = CellPosition(x, y);
 
-                    tile.transform.localScale = Vector3.one * (8f / Mathf.Max(1, data.size));
+                    tile.transform.localScale = Vector3.one * (10f / Mathf.Max(1, data.size));
 
                     tile.OnInit(x, y, data.colors[y * data.size + x], this);
 
@@ -64,7 +64,7 @@ namespace BusPuzzle3D
                     {
                         Remaining++;
                         humanCount++;
-                        if(Random.Range(0,humanCount)==0)selectedHuman=tile;
+                        if(Random.Range(0,humanCount)==0) selectedHuman=tile;
                     }
                 }
             }
@@ -79,8 +79,7 @@ namespace BusPuzzle3D
                 {
                     if (tile == null) continue;
 
-                    tile.gameObject.SetActive(false);
-                    Destroy(tile.gameObject);
+                    SimplePool.DeSpawn(tile.gameObject);
                 }
             }
 
@@ -95,7 +94,7 @@ namespace BusPuzzle3D
 
             Vector3 offset = new Vector3(
                 (x - half) * cellDistance,
-                2f,
+                0.1f,
                 (y - half) * cellDistance
             );
 
@@ -106,7 +105,7 @@ namespace BusPuzzle3D
         {
             int size=Grid.GetLength(0);
             var free=new bool[size,size];
-            for(int y=0;y<size;y++)for(int x=0;x<size;x++)free[x,y]=Grid[x,y].isClear;
+            for(int y=0;y<size;y++)for(int x=0;x<size;x++)free[x,y]=Grid[x,y] == null || Grid[x,y].isClear;
             if(!GridExitPath.TryFind(free,human.x,human.y,out var cells))return null;
             var result=new List<Vector3>();
             for(int i=1;i<cells.Count;i++)
@@ -126,7 +125,7 @@ namespace BusPuzzle3D
             {
                 for (int x = 0; x < size; x++)
                 {
-                    clear[x, y] = Grid[x, y].isClear;
+                    clear[x, y] = Grid[x, y] == null || Grid[x, y].isClear;
                 }
             }
             GridEligibility.Fill(clear, eligible);
@@ -136,7 +135,7 @@ namespace BusPuzzle3D
                 {
                     var tile = Grid[x, y];
 
-                    if (eligible[x, y] && tile.CanDispatch) candidates.Add(tile);
+                    if (tile != null && eligible[x, y] && tile.CanDispatch) candidates.Add(tile);
                 }
             }
         }
@@ -146,18 +145,20 @@ namespace BusPuzzle3D
             RunningCount++;
         }
 
-        public void OnBoarded()
+        public void OnBoarded(TileHuman human)
         {
+            if (Grid != null && Grid[human.x, human.y] == human) Grid[human.x, human.y] = null;
             RunningCount--;
             Remaining--;
         }
 
         public void StopAllRunningHumans()
         {
+            if (Grid == null) return;
             foreach (var human in Grid)
             {
                 if (human == null || human.HasBoarded) continue;
-                if (human.CurrentState == human.RunState)
+                if (human.IsBoarding || human.CurrentState == human.RunState)
                 {
                     human.StopMovement();
                     human.ChangeState(human.IdleState);

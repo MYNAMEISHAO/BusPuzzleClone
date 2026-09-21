@@ -2,19 +2,12 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    [DisallowMultipleComponent, RequireComponent(typeof(TileHuman))]
     public sealed class HumanVisual : MonoBehaviour
     {
         [SerializeField] private Animator animator;
-        private TileHuman human;
+        [SerializeField] private TileHuman human;
         private string currentAnim;
         private RuntimeAnimatorController currentController;
-
-        private void Awake()
-        {
-            human = GetComponent<TileHuman>();
-            if (animator == null) animator = GetComponentInChildren<Animator>(true);
-        }
 
         private void OnEnable()
         {
