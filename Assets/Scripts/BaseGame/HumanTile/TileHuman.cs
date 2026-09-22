@@ -10,7 +10,6 @@ namespace BusPuzzle3D
         public int color { get; private set; }
         public int ColorIndex => color;
 
-        // Clear means the cell is logically vacated, including a person already dispatched and running.
         public bool isClear { get; private set; }
         public bool IsReserved => TargetCar != null;
         public bool HasBoarded { get; private set; }
@@ -34,11 +33,7 @@ namespace BusPuzzle3D
         public void SelectAsYou()
         {
             if (humanName != null) return;
-            if (youCanvasPrefab == null || namePoint == null)
-            {
-                Debug.LogError("Assign Canvas - You and NamePoint on Human prefab.", this);
-                return;
-            }
+            if (youCanvasPrefab == null || namePoint == null) return;
             var canvas = Instantiate(youCanvasPrefab, namePoint, false);
             var names = canvas.GetComponents<HumanName>();
             humanName = names.Length > 0 ? names[0] : canvas.AddComponent<HumanName>();
@@ -61,8 +56,8 @@ namespace BusPuzzle3D
             CancelBoarding();
             if (humanName != null) humanName.SetRunning(false);
 
-            var obstacle = GetComponent<UnityEngine.AI.NavMeshObstacle>();
-            if (obstacle != null) obstacle.enabled = false;
+            // Xóa sạch trạng thái di chuyển/NavMesh cũ từ Pool
+            if (movement != null) movement.Stop();
 
             this.x = x;
             this.y = y;
@@ -86,13 +81,18 @@ namespace BusPuzzle3D
 
             HasBoarded = false;
             CurrentState = null;
-            movement.enabled = true;
             TargetCar = null;
             DispatchFrame = -1;
             enabled = true;
-            movement.Initialize(this, owner.WorldCellDistance);
-            // NavMesh is assigned by LevelNavMesh after the whole level is generated.
+
+            // Khởi tạo, đảm bảo cả Agent & Obstacle bị TẮT
+            movement.Initialize(this);
             ChangeState(IdleState);
+        }
+
+        public void EnableObstacleAfterBake()
+        {
+            if (!isClear && movement != null) movement.SetAsStationaryObstacle();
         }
 
         public bool CanDispatch => !isClear && !HasBoarded && CurrentState == IdleState && movement != null;
@@ -102,30 +102,27 @@ namespace BusPuzzle3D
             if (!CanDispatch || car == null || !car.IsParked || car.AvailableSeats <= 0)
                 return false;
 
-            var route = owner.BuildExitRoute(this);
-            if (route == null || route.Count == 0)
-                return false;
-            if (!movement.TrySetRouteAndTarget(route, car))
-                return false;
             if (!car.TryReserveSeat(this))
-            {
-                movement.Stop();
                 return false;
-            }
+
             TargetCar = car;
-            isClear = true; 
+            isClear = true;
             gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
             DispatchFrame = Time.frameCount;
             ChangeState(RunState);
+
+            // Giao việc di chuyển NavMesh (Tắt Obstacle -> Chờ 2 frames -> Bật Agent) cho LocalMovement
+            movement.StartNavMeshRun(car.ApproachPosition);
             return true;
         }
+
         public bool IsSurroundClearForRoute()
         {
-            if (movement == null) return false;
-            var route = owner.BuildExitRoute(this);
-            if (route == null || route.Count == 0) return false;
-            return movement.IsSurroundClear(route[0]);
+            // Tùy chỉnh: Vì NavMeshAgent tự tìm đường, ta có thể mặc định trả về true
+            // hoặc giữ logic kiểm tra Grid nếu bạn muốn chúng bị khóa mồm khi không có ô trống
+            return true;
         }
+
         public void StopMovement()
         {
             CancelBoarding();
@@ -137,20 +134,16 @@ namespace BusPuzzle3D
             if (IsBoarding || HasBoarded) return;
             var magnet = TargetCar != null ? TargetCar.magnet : null;
             if (magnet != null && magnet.IsWithinRange(this) && magnet.TryAttract(this)) return;
-            if (movement != null && movement.MoveTowards(Time.fixedDeltaTime))
-            {
-                Arrive();
-            }
+
+            // Logic di chuyển đã được xử lý trong Update() của HumanLocalMovement
         }
 
         public void ChangeState(IHumanState state)
         {
             if (CurrentState == state) return;
-
             CurrentState?.Exit(this);
             CurrentState = state;
             CurrentState?.Enter(this);
-
             if (humanName != null) humanName.SetRunning(state == RunState && !HasBoarded);
         }
 
@@ -166,7 +159,9 @@ namespace BusPuzzle3D
                 magnet == null || TargetCar == null || magnet.Owner != TargetCar ||
                 !TargetCar.IsParked || !TargetCar.HasReservation(this)) return false;
 
-            ChangeState(IdleState); // Exit Run before locking the suction state.
+            movement?.Stop();
+
+            ChangeState(IdleState);
             boardingMagnet = magnet;
             boardingStart = transform.position;
             boardingScale = transform.localScale;
@@ -174,7 +169,6 @@ namespace BusPuzzle3D
             boardingHeight = height;
             boardingElapsed = 0f;
             IsBoarding = true;
-            movement?.SuspendForBoarding();
             boardingColliders = ComponentCache.Collect<Collider>(transform);
             colliderWasEnabled = new bool[boardingColliders.Length];
             for (int i = 0; i < boardingColliders.Length; i++)
@@ -210,7 +204,7 @@ namespace BusPuzzle3D
             owner.OnBoarded(this);
             TargetCar = null;
             SimplePool.DeSpawn(gameObject);
-            // Notify only after BOTH seat and human counters are committed.
+
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
 
@@ -226,12 +220,10 @@ namespace BusPuzzle3D
 
         void CancelBoarding()
         {
-            bool wasBoarding = IsBoarding;
             if (IsBoarding) transform.position = boardingStart;
             IsBoarding = false;
             boardingMagnet = null;
             RestoreBoardingBody();
-            if (wasBoarding) movement?.ResumeAfterBoardingCancelled();
         }
 
         void OnDisable()
@@ -243,14 +235,12 @@ namespace BusPuzzle3D
             CurrentState = null;
         }
 
-        // Movement endpoint is a fallback entry into the same effect, never an instant boarding.
         public void Arrive()
         {
             if (TargetCar == null || HasBoarded || IsBoarding) return;
             var magnet = TargetCar.magnet;
             if (magnet != null && magnet.IsWithinRange(this)) magnet.TryAttract(this);
         }
-
 
 #if UNITY_EDITOR
         public void SetEditorPreview(int gridX, int gridY, int colorIndex)
@@ -270,4 +260,3 @@ namespace BusPuzzle3D
 #endif
     }
 }
-

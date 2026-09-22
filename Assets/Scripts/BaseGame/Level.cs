@@ -33,45 +33,51 @@ namespace BusPuzzle3D
         {
             StopDispatch();
             initialized = false;
-
-            if (Humans == null || CarLines == null || WaitSlots == null)
-                throw new System.InvalidOperationException("Level needs authored containers.");
-
+            if (Humans == null || CarLines == null || WaitSlots == null) throw new System.InvalidOperationException("Level needs authored containers.");
             Size = data.size;
             Message = "Select a front car";
-
             candidates.Clear();
 
+            // 1 & 2. Tắt Agent/Obstacle cũ (xử lý ngầm trong ClearHumans) và dọn level
             Humans.ClearHumans();
             WaitSlots.OnInit(data.maxSlot);
             CarLines.ClearLines();
 
-            Humans.OnInit(data);
+            // 3. Gỡ dữ liệu NavMesh cũ
+            if (navigation == null) navigation = GetComponent<LevelNavMesh>();
+            if (navigation == null) navigation = gameObject.AddComponent<LevelNavMesh>();
+            navigation.Release();
 
+            // 4. Load dữ liệu mới, spawn người và xe (Human lúc này Agent/Obstacle đều ĐANG TẮT)
+            Humans.OnInit(data);
             foreach (var d in data.lines)
             {
-                if (d.cars.Length == 0)
-                    continue;
-                CarLine line = SimplePool.Spawn<CarLine>(
-                    GlobalPrefabConfig.Instance.CarLinePrefab,
-                    CarLines.transform.position,
-                    null
-                );
+                if (d.cars.Length == 0) continue;
+                CarLine line = SimplePool.Spawn<CarLine>(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform.position, null);
                 line.OnInit(d);
                 CarLines.Add(line);
             }
-            if (navigation == null)
-                navigation = GetComponent<LevelNavMesh>();
 
-            if (navigation == null)
-                navigation = gameObject.AddComponent<LevelNavMesh>();
-            SetHumanObstacles(false);
+            // 5. Build NavMesh trống cho level mới dựa trên tọa độ grid
             navigation.Build(this);
-            StartCoroutine(EnableHumanObstaclesNextFrame());
+
+            // 6. Chờ 1 frame để tọa độ Transform đồng bộ, sau đó bật Carving cho toàn bộ Human
+            StartCoroutine(DelayEnableCarvingRoutine());
+
             view = Camera.main;
             initialized = true;
         }
-
+        private IEnumerator DelayEnableCarvingRoutine()
+        {
+            yield return null; // Đồng bộ Transform vật lý
+            foreach (var human in Humans.Grid)
+            {
+                if (human != null && human.gameObject.activeInHierarchy)
+                {
+                    human.EnableObstacleAfterBake();
+                }
+            }
+        }
         private void SetHumanObstacles(bool value)
         {
             foreach (var human in Humans.Grid)
