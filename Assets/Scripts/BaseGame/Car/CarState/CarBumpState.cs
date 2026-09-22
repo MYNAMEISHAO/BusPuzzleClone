@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -29,6 +29,7 @@ namespace BusPuzzle3D
 
                 if (Vector3.Distance(car.transform.localPosition, bumpPos) < 0.01f)
                 {
+                    car.PlayBumpImpact();
                     currentPhase = Phase.Backward; // Đụng rồi thì nảy lại
                 }
             }

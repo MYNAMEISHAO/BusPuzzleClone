@@ -5,25 +5,23 @@ using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
-
 namespace BusPuzzle3D
 {
     [DefaultExecutionOrder(10000)]
     public class Level : MonoBehaviour
     {
-        // Singleton để gọi sự kiện từ các script khác (như Car)
         public static Level Instance { get; private set; }
-
-        readonly List<TileHuman> candidates = new List<TileHuman>();
-        [field: SerializeField] public TileHumanContainer Humans { get; private set; }
-        [field: SerializeField] public CarLineContainer CarLines { get; private set; }
-        [field: SerializeField] public WaitSlotContainer WaitSlots { get; private set; }
-
-        [SerializeField] private LevelNavMesh navigation;
-        bool initialized;
+        private readonly List<TileHuman> candidates = new List<TileHuman>();
+        [field: SerializeField]
+        public TileHumanContainer Humans { get; private set; }
+        [field: SerializeField]
+        public CarLineContainer CarLines { get; private set; }
+        [field: SerializeField]
+        public WaitSlotContainer WaitSlots { get; private set; }
         public string Message { get; private set; } = "Select a front car";
         public int Size { get; private set; }
-        Camera view;
+        private bool initialized;
+        private Camera view;
         private Coroutine dispatchCoroutine;
         private void Awake()
         {
@@ -33,100 +31,95 @@ namespace BusPuzzle3D
         {
             StopDispatch();
             initialized = false;
-            if (Humans == null || CarLines == null || WaitSlots == null) throw new System.InvalidOperationException("Level needs authored containers.");
+            if (Humans == null || CarLines == null || WaitSlots == null)
+            {
+                throw new System.InvalidOperationException("Level needs authored containers.");
+            }
             Size = data.size;
             Message = "Select a front car";
             candidates.Clear();
-
-            // 1 & 2. Tắt Agent/Obstacle cũ (xử lý ngầm trong ClearHumans) và dọn level
             Humans.ClearHumans();
             WaitSlots.OnInit(data.maxSlot);
             CarLines.ClearLines();
-
-            // 3. Gỡ dữ liệu NavMesh cũ
-            if (navigation == null) navigation = GetComponent<LevelNavMesh>();
-            if (navigation == null) navigation = gameObject.AddComponent<LevelNavMesh>();
-            navigation.Release();
-
-            // 4. Load dữ liệu mới, spawn người và xe (Human lúc này Agent/Obstacle đều ĐANG TẮT)
             Humans.OnInit(data);
-            foreach (var d in data.lines)
+            foreach (var lineData in data.lines)
             {
-                if (d.cars.Length == 0) continue;
+                if (lineData.cars.Length == 0)
+                {
+                    continue;
+                }
                 CarLine line = SimplePool.Spawn<CarLine>(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform.position, null);
-                line.OnInit(d);
+                line.OnInit(lineData);
                 CarLines.Add(line);
             }
-
-            // 5. Build NavMesh trống cho level mới dựa trên tọa độ grid
-            navigation.Build(this);
-
-            // 6. Chờ 1 frame để tọa độ Transform đồng bộ, sau đó bật Carving cho toàn bộ Human
-            StartCoroutine(DelayEnableCarvingRoutine());
-
             view = Camera.main;
             initialized = true;
         }
-        private IEnumerator DelayEnableCarvingRoutine()
+        private void Update()
         {
-            yield return null; // Đồng bộ Transform vật lý
-            foreach (var human in Humans.Grid)
+            if (!initialized)
             {
-                if (human != null && human.gameObject.activeInHierarchy)
-                {
-                    human.EnableObstacleAfterBake();
-                }
+                return;
             }
-        }
-        private void SetHumanObstacles(bool value)
-        {
-            foreach (var human in Humans.Grid)
+            if (!GameManager.Instance.IsState(GameState.Play))
             {
-                if (human == null || !human.gameObject.activeInHierarchy)
-                    continue;
-
-                var obstacle = human.GetComponent<UnityEngine.AI.NavMeshObstacle>();
-
-                if (obstacle != null)
-                    obstacle.enabled = value;
+                return;
             }
-        }
-
-        private IEnumerator EnableHumanObstaclesNextFrame()
-        {
-            // Cho Unity/NavMesh hoàn tất registration của NavMeshData cũ/mới.
-            yield return null;
-
-            SetHumanObstacles(true);
-        }
-        void Update()
-        {
-            if (!initialized || !GameManager.Instance.IsState(GameState.Play) || view == null) return;
-            Vector2 pos;
+            if (view == null)
+            {
+                return;
+            }
+            Vector2 position;
             bool clicked;
 #if ENABLE_INPUT_SYSTEM
             clicked = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
-            pos = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+            position = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
             if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
             {
                 clicked = true;
-                pos = Touchscreen.current.primaryTouch.position.ReadValue();
+                position = Touchscreen.current.primaryTouch.position.ReadValue();
             }
 #else
-            clicked = Input.GetMouseButtonDown(0); 
-            pos = Input.mousePosition;
+            clicked = Input.GetMouseButtonDown(0);
+            position = Input.mousePosition;
 #endif
-            if (!clicked) return;
-            if (Physics.Raycast(view.ScreenPointToRay(pos), out var hit, 500))
+            if (!clicked)
             {
-                foreach (var line in CarLines.Lines)
-                    foreach (var car in line.Cars)
-                        if (car.OwnsCollider(hit.collider)) { TrySelectCar(car); return; }
+                return;
+            }
+            Ray ray = view.ScreenPointToRay(position);
+            if (!Physics.Raycast(ray, out RaycastHit hit, 500f))
+            {
+                return;
+            }
+            foreach (CarLine line in CarLines.Lines)
+            {
+                foreach (Car car in line.Cars)
+                {
+                    if (!car.OwnsCollider(hit.collider))
+                    {
+                        continue;
+                    }
+                    TrySelectCar(car);
+                    return;
+                }
             }
         }
         public bool TrySelectCar(Car car)
         {
-            if (!initialized || !GameManager.Instance.IsState(GameState.Play) || car == null || car.Line == null)
+            if (!initialized)
+            {
+                return false;
+            }
+            if (!GameManager.Instance.IsState(GameState.Play))
+            {
+                return false;
+            }
+            if (car == null)
+            {
+                return false;
+            }
+            if (car.Line == null)
             {
                 return false;
             }
@@ -136,15 +129,15 @@ namespace BusPuzzle3D
                 car.RejectMove();
                 return true;
             }
-            var slot = WaitSlots.GetFree();
+            WaitSlot slot = WaitSlots.GetFree();
             if (slot == null)
             {
                 Message = "Waiting area is full";
                 return false;
             }
-            var line = car.Line;
+            CarLine line = car.Line;
             if (!line.RemoveFront(car))
-            {                
+            {
                 return false;
             }
             slot.Take(car);
@@ -154,85 +147,76 @@ namespace BusPuzzle3D
         }
         public void TriggerDispatchCheck()
         {
-            if (!initialized || Humans == null || !GameManager.Instance.IsState(GameState.Play))
-                return;
-            if (dispatchCoroutine == null)
+            if (!initialized)
             {
-                dispatchCoroutine = StartCoroutine(DispatchRoutine());
+                return;
             }
+            if (Humans == null)
+            {
+                return;
+            }
+            if (!GameManager.Instance.IsState(GameState.Play))
+            {
+                return;
+            }
+            if (dispatchCoroutine != null)
+            {
+                return;
+            }
+            dispatchCoroutine = StartCoroutine(DispatchRoutine());
         }
-
         private IEnumerator DispatchRoutine()
         {
             yield return null;
-            bool dispatchedInThisLoop;
-            List<KeyValuePair<TileHuman, Car>> currentWave = new List<KeyValuePair<TileHuman, Car>>();
+            bool dispatched;
             do
             {
-                dispatchedInThisLoop = false;
-                currentWave.Clear();
+                dispatched = false;
                 Humans.CollectEligible(candidates);
-                foreach (var slot in WaitSlots.Slots)
+                foreach (WaitSlot slot in WaitSlots.Slots)
                 {
-                    var car = slot.Car;
+                    Car car = slot.Car;
                     if (car == null || !car.IsParked || car.AvailableSeats <= 0) continue;
-                    int seatsToFill = car.AvailableSeats;
-                    foreach (var human in candidates)
+                    foreach (TileHuman human in candidates)
                     {
-                        if (seatsToFill <= 0) break; 
-                        if (human.color != car.color) continue; 
-
-                        bool alreadyInWave = false;
-                        foreach (var pair in currentWave)
-                        {
-                            if (pair.Key == human) { alreadyInWave = true; break; }
-                        }
-                        if (alreadyInWave) continue;
-                        if (human.IsSurroundClearForRoute())
-                        {
-                            currentWave.Add(new KeyValuePair<TileHuman, Car>(human, car));
-                            seatsToFill--;
-                        }
+                        if (car.AvailableSeats <= 0) break;
+                        if (human == null || human.color != car.color) continue;
+                        if (!human.BeginRun(car)) continue;
+                        dispatched = true;
                     }
                 }
-                if (currentWave.Count > 0)
-                {
-                    foreach (var pair in currentWave)
-                    {
-                        TileHuman human = pair.Key;
-                        Car targetCar = pair.Value;
-                        if (human.BeginRun(targetCar))
-                        {
-                            Humans.OnDispatched();
-                            dispatchedInThisLoop = true;
-                        }
-                    }
-                    yield return new WaitForSeconds(0.4f);
-                }
-
-            } while (dispatchedInThisLoop);
+                if (dispatched) yield return null;
+            }
+            while (dispatched && initialized && GameManager.Instance.IsState(GameState.Play));
             dispatchCoroutine = null;
             CheckGameState();
         }
-
         private void CheckGameState()
         {
-            if (!initialized || !GameManager.Instance.IsState(GameState.Play)) return;
+            if (!initialized)
+            {
+                return;
+            }
+            if (!GameManager.Instance.IsState(GameState.Play))
+            {
+                return;
+            }
             if (Humans.Remaining == 0 && WaitSlots.IsEmpty && CarLines.Lines.Count == 0)
             {
                 GameManager.Instance.WinGame();
+                return;
             }
-            else if (Humans.RunningCount == 0 && WaitSlots.GetFree() == null && WaitSlots.Slots.TrueForAll(s => s.Car == null || s.Car.IsParked))
+            if (Humans.RunningCount == 0 && WaitSlots.GetFree() == null && WaitSlots.Slots.TrueForAll(slot => slot.Car == null || slot.Car.IsParked))
             {
                 GameManager.Instance.LoseGame();
                 Message = "JAM - no matching human has an exit";
+                return;
             }
-            else if (Humans.RunningCount > 0)
+            if (Humans.RunningCount > 0)
             {
                 Message = Humans.RunningCount + " humans running to reserved seats";
             }
         }
-        // =========================================================================
         public void ClearLevel()
         {
             StopDispatch();
@@ -240,17 +224,20 @@ namespace BusPuzzle3D
             Humans?.ClearHumans();
             CarLines?.ClearLines();
             WaitSlots?.OnInit();
-            navigation?.Release();
         }
-
-        void StopDispatch()
+        private void StopDispatch()
         {
-            if (dispatchCoroutine != null) StopCoroutine(dispatchCoroutine);
+            if (dispatchCoroutine != null)
+            {
+                StopCoroutine(dispatchCoroutine);
+            }
             dispatchCoroutine = null;
         }
-
-        void OnDisable() { StopDispatch(); initialized = false; }
-
+        private void OnDisable()
+        {
+            StopDispatch();
+            initialized = false;
+        }
         public void StopGameplay()
         {
             StopDispatch();
@@ -258,4 +245,3 @@ namespace BusPuzzle3D
         }
     }
 }
-

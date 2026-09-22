@@ -1,24 +1,30 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
     public class CarInQueueState : ICarMoveState
     {
-        public void Enter(CarLocalMovement car) { }
+        private bool moved;
+
+        public void Enter(CarLocalMovement car) { moved = false; }
 
         public void UpdateState(CarLocalMovement car)
         {
             if (car.IsPathBlocked()) return;
 
+            Vector3 previousPosition = car.transform.localPosition;
             car.transform.localPosition = Vector3.MoveTowards(
                 car.transform.localPosition,
                 car.TargetLocalPosition,
                 car.queueSpeed * Time.deltaTime
             );
 
+            moved |= (car.transform.localPosition - previousPosition).sqrMagnitude > 0f;
+
             if (Vector3.Distance(car.transform.localPosition, car.TargetLocalPosition) < 0.001f)
             {
                 car.transform.localPosition = car.TargetLocalPosition;
+                if (moved) car.OwnerCar?.Visual?.Brake();
                 car.ChangeState(null); // Về trạng thái nghỉ (Idle)
             }
         }

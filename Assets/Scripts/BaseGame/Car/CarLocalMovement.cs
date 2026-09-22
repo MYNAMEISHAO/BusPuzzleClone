@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System;
 
 namespace BusPuzzle3D
@@ -37,6 +37,7 @@ namespace BusPuzzle3D
 
         public void Initialize(Car owner)
         {
+            ChangeState(null);
             OwnerCar = owner;
         }
 
@@ -70,6 +71,7 @@ namespace BusPuzzle3D
         }
         public void Bump()
         {
+            if (OwnerCar != null && OwnerCar.Visual != null && OwnerCar.Visual.IsBraking) return;
             if (currentState is CarBumpState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState) return;
 
             ChangeState(new CarBumpState());
@@ -77,6 +79,16 @@ namespace BusPuzzle3D
         private void Update()
         {
             currentState?.UpdateState(this);
+        }
+
+        // The rejected-move animation models an impact without physics collision callbacks.
+        public void PlayBumpImpact()
+        {
+            OwnerCar?.Visual?.Brake();
+            var line = OwnerCar != null ? OwnerCar.Line : null;
+            if (line == null) return;
+            int index = line.Cars.IndexOf(OwnerCar);
+            if (index > 0) line.Cars[index - 1].Visual?.Brake();
         }
 
         public bool IsPathBlocked()

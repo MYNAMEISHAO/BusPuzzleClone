@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -38,6 +38,11 @@ namespace BusPuzzle3D
         // Bạn có thể thêm nhiều loại Curve khác ở đây sau này (ví dụ: Curve nhảy lên xe, Curve xe chạy...)
         // [SerializeField] private AnimationCurve carAccelerationCurve;
 
+        [Header("Car Pull Out")]
+        [Tooltip("Normalized time to reverse arc progress. Keep a non-decreasing curve from (0, 0) to (1, 1).")]
+        [SerializeField] private AnimationCurve carPullOutCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+
+        public AnimationCurve CarPullOutCurve => carPullOutCurve;
         public AnimationCurve HumanTurnSpeedCurve => humanTurnSpeedCurve;
 
         // Reset cache khi vào Play, kể cả khi tắt Domain Reload.

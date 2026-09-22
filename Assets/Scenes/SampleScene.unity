@@ -976,8 +976,6 @@ GameObject:
   m_Component:
   - component: {fileID: 4314723078369869676}
   - component: {fileID: 3075911327579182313}
-  - component: {fileID: 4314723078369869677}
-  - component: {fileID: 4314723078369869678}
   m_Layer: 0
   m_Name: Level
   m_TagString: Untagged
@@ -1140,12 +1138,12 @@ BoxCollider:
     serializedVersion: 2
     m_Bits: 0
   m_LayerOverridePriority: 0
-  m_IsTrigger: 1
+  m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 2.4536424, y: 1, z: 1.2405092}
-  m_Center: {x: 0, y: 0, z: 0.0447727}
+  m_Size: {x: 1.5, y: 1, z: 1.5}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!33 &3004534556411928854
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -1169,7 +1167,6 @@ MonoBehaviour:
   <Humans>k__BackingField: {fileID: 6282393214028896038}
   <CarLines>k__BackingField: {fileID: 2830366649993960377}
   <WaitSlots>k__BackingField: {fileID: 741719644144840116}
-  navigation: {fileID: 4314723078369869678}
 --- !u!1 &3245988234778739771
 GameObject:
   m_ObjectHideFlags: 0
@@ -1239,52 +1236,6 @@ Transform:
   - {fileID: 194372205021301410}
   m_Father: {fileID: 9001491}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &4314723078369869677
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1189719599330880035}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
-  m_SerializedVersion: 0
-  m_AgentTypeID: 0
-  m_CollectObjects: 0
-  m_Size: {x: 10, y: 10, z: 10}
-  m_Center: {x: 0, y: 2, z: 0}
-  m_LayerMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_UseGeometry: 0
-  m_DefaultArea: 0
-  m_GenerateLinks: 0
-  m_IgnoreNavMeshAgent: 1
-  m_IgnoreNavMeshObstacle: 1
-  m_OverrideTileSize: 0
-  m_TileSize: 256
-  m_OverrideVoxelSize: 0
-  m_VoxelSize: 0.16666667
-  m_MinRegionArea: 2
-  m_NavMeshData: {fileID: 0}
-  m_BuildHeightMesh: 0
---- !u!114 &4314723078369869678
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1189719599330880035}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 72fc8b8ff18248ff979b5b10fff0de1d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.LevelNavMesh
-  edgePadding: 3
-  walls: []
 --- !u!4 &4775698198856900008
 Transform:
   m_ObjectHideFlags: 0
@@ -1416,7 +1367,7 @@ Transform:
   m_GameObject: {fileID: 2164044871773598452}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0.34}
+  m_LocalPosition: {x: 0, y: 0.33, z: 0.34}
   m_LocalScale: {x: 8.25, y: 0.25, z: 8.25}
   m_ConstrainProportionsScale: 0
   m_Children: []

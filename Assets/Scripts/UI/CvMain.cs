@@ -17,5 +17,9 @@ namespace BusPuzzle3D
         {
             GameManager.Instance.PlayGame();
         }
+        public void SettingButton()
+        {
+            UIManager.Instance.OpenUI<CvSetting>().SetState(this);
+        }
     }
 }

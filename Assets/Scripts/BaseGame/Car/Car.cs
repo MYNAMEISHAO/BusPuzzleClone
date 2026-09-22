@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using System.Collections.Generic;
 using System;
 using TW.Utility.DesignPattern;
@@ -8,6 +8,7 @@ namespace BusPuzzle3D
     [RequireComponent(typeof(CarLocalMovement))]
     public class Car : MonoBehaviour
     {
+        public CarVisual Visual { get; private set; }
         public int quantity { get; private set; }
         public int color { get; private set; }
         public int ColorIndex => color;
@@ -31,6 +32,7 @@ namespace BusPuzzle3D
         private void OnArrivalDone()
         {
             IsParked = true;
+            Visual?.Rumbling();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
 
@@ -69,6 +71,7 @@ namespace BusPuzzle3D
 
         public void OnInit(CarData data, CarLine line)
         {
+            if (Visual == null) Visual = GetComponentInChildren<CarVisual>(true);
             if (hitColliders == null) hitColliders = ComponentCache.Collect<Collider>(transform);
             if (hitColliders.Length == 0)
             {

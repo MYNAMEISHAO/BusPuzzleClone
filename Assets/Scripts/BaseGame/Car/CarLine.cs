@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 namespace BusPuzzle3D {
@@ -42,6 +42,15 @@ namespace BusPuzzle3D {
                 Cars[i].UpdateQueuePosition(targetLocal, instant);
             }
         }
+        public void SetCenterTarget(Vector3 target, bool animate)
+        {
+            if ((TargetPosition - target).sqrMagnitude < .000001f) return;
+            float shift = target.x - transform.localPosition.x;
+            TargetPosition = target;
+            if (!animate || Mathf.Abs(shift) < .001f) return;
+            foreach (var car in Cars) car.Visual?.Rumbling(shift < 0f);
+        }
+
         void Update()
         {
             transform.localPosition=Vector3.Lerp(transform.localPosition,TargetPosition,1-Mathf.Exp(-8*Time.deltaTime));

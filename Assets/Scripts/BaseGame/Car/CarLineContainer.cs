@@ -33,14 +33,15 @@ namespace BusPuzzle3D {
                     Lines.RemoveAt(i);
                     SimplePool.DeSpawn(line.gameObject);
                 }
-                Recenter();
+
             }
+            Recenter(true);
          }
-         void Recenter()
+         void Recenter(bool animate = false)
          {
             for(int i = 0; i < Lines.Count; i++)
             {
-                Lines[i].TargetPosition = new Vector3((i - (Lines.Count - 1) * .5f) * columnSpacing, 0, 0);
+                Lines[i].SetCenterTarget(new Vector3((i - (Lines.Count - 1) * .5f) * columnSpacing, 0, 0), animate);
             }
         }
     }
