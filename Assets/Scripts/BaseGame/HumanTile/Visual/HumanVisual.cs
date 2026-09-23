@@ -16,36 +16,22 @@ namespace BusPuzzle3D
 
         private void LateUpdate()
         {
-            if (human.enabled && !human.HasBoarded && human.CurrentState == human.RunState)
-                OnRun();
-            else
-                OnIdle();
+            if (human == null) return;
+            bool running = human.enabled && !human.HasBoarded && human.CurrentState == human.RunState;
+            ChangeAnim(running ? GlobalStringConfig.ANIM_RUN : GlobalStringConfig.ANIM_IDLE);
         }
 
-        public void OnRun() => ChangeAnim(GlobalStringConfig.ANIM_RUN);
-
-        public void OnIdle() => ChangeAnim(GlobalStringConfig.ANIM_IDLE);
-
-        public void ChangeAnim(string animName)
+        private void ChangeAnim(string animName)
         {
-            if (animator == null || !animator.isActiveAndEnabled ||
-                animator.runtimeAnimatorController == null || string.IsNullOrEmpty(animName))
-                return;
-
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return;
             if (currentController != animator.runtimeAnimatorController)
             {
                 currentController = animator.runtimeAnimatorController;
                 currentAnim = null;
             }
-
             if (currentAnim == animName) return;
-
-            // Clear pending triggers so the previous state cannot be entered later.
             animator.ResetTrigger(GlobalStringConfig.ANIM_RUN);
             animator.ResetTrigger(GlobalStringConfig.ANIM_IDLE);
-            if (!string.IsNullOrEmpty(currentAnim))
-                animator.ResetTrigger(currentAnim);
-
             animator.applyRootMotion = false;
             animator.SetTrigger(animName);
             currentAnim = animName;

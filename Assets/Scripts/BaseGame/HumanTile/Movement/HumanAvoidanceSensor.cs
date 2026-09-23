@@ -5,211 +5,92 @@ namespace BusPuzzle3D
     public sealed class HumanAvoidanceSensor
     {
         private readonly HumanMovementContext context;
-        private readonly Collider[] overlapBuffer = new Collider[32];
-        private readonly RaycastHit[] hitBuffer = new RaycastHit[32];
-
+        private readonly Collider[] overlapBuffer = new Collider[64];
+        private readonly RaycastHit[] hitBuffer = new RaycastHit[64];
         private int humanMask;
 
         public HumanAvoidanceSensor(HumanMovementContext context)
         {
             this.context = context;
-            RefreshMask();
         }
 
         public void RefreshMask()
         {
             humanMask = context.Config.humanMask.value;
-
             if (humanMask != 0) return;
-
             int layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_HUMAN);
-
-            if (layer >= 0)
-            {
-                humanMask = 1 << layer;
-            }
+            if (layer >= 0) humanMask = 1 << layer;
         }
 
         public Vector3 GetSeparation(out int neighborCount)
         {
             neighborCount = 0;
-
             Vector3 origin = context.Transform.position;
             Vector3 result = Vector3.zero;
-
-            int count = Physics.OverlapSphereNonAlloc(
-                origin,
-                context.Config.separationRadius,
-                overlapBuffer,
-                humanMask,
-                QueryTriggerInteraction.Ignore
-            );
-
+            int count = Physics.OverlapSphereNonAlloc(origin, context.Config.separationRadius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                TileHuman other = GetHuman(overlapBuffer[i]);
-
+                TileHuman other = overlapBuffer[i].GetComponentInParent<TileHuman>();
                 if (!CanAvoid(other)) continue;
-
                 Vector3 away = origin - other.transform.position;
-
                 away.y = 0f;
-
                 float distance = away.magnitude;
-
-                if (distance <= .001f) continue;
-                if (distance >= context.Config.separationRadius) continue;
-
-                float strength = 1f - distance / context.Config.separationRadius;
-
-                result += away.normalized * strength;
-
+                if (distance <= .001f || distance >= context.Config.separationRadius) continue;
+                result += away.normalized * (1f - distance / context.Config.separationRadius);
                 neighborCount++;
             }
-
-            if (result.sqrMagnitude > 1f)
-            {
-                result.Normalize();
-            }
-
-            return result;
+            return Vector3.ClampMagnitude(result, 1f);
         }
 
         public float GetCrowdScore(Vector3 direction)
         {
             Vector3 center = context.Transform.position + direction * context.Config.crowdProbeDistance;
-
-            int count = Physics.OverlapSphereNonAlloc(
-                center,
-                context.Config.crowdProbeRadius,
-                overlapBuffer,
-                humanMask,
-                QueryTriggerInteraction.Ignore
-            );
-
+            int count = Physics.OverlapSphereNonAlloc(center, context.Config.crowdProbeRadius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
             int humans = 0;
-
             for (int i = 0; i < count; i++)
             {
-                TileHuman other = GetHuman(overlapBuffer[i]);
-
-                if (CanAvoid(other))
-                {
-                    humans++;
-                }
+                if (CanAvoid(overlapBuffer[i].GetComponentInParent<TileHuman>())) humans++;
             }
-
             return 1f / (1f + humans);
         }
 
         public float GetClearance(Vector3 direction)
         {
-            Vector3 origin = context.Transform.position + Vector3.up * context.Config.probeHeight;
-
-            int count = Physics.SphereCastNonAlloc(
-                origin,
-                context.Config.probeRadius,
-                direction,
-                hitBuffer,
-                context.Config.lookAhead,
-                context.Config.obstacleMask,
-                QueryTriggerInteraction.Ignore
-            );
-
-            float closest = context.Config.lookAhead;
-            bool found = false;
-
-            for (int i = 0; i < count; i++)
-            {
-                RaycastHit hit = hitBuffer[i];
-
-                if (ShouldIgnoreObstacle(hit.collider)) continue;
-                if (hit.distance >= closest) continue;
-
-                closest = hit.distance;
-                found = true;
-            }
-
-            if (!found) return 1f;
-
-            return Mathf.Clamp01(closest / Mathf.Max(.01f, context.Config.lookAhead));
+            float distance = Mathf.Max(.01f, context.Config.lookAhead);
+            return Mathf.Clamp01(GetAllowedDistance(direction, distance) / distance);
         }
 
         public float GetAllowedDistance(Vector3 direction, float wantedDistance)
         {
-            Vector3 origin = context.Transform.position + Vector3.up * context.Config.probeHeight;
-            float castDistance = wantedDistance + context.Config.collisionSkin;
-
-            int count = Physics.SphereCastNonAlloc(
-                origin,
-                context.Config.probeRadius,
-                direction,
-                hitBuffer,
-                castDistance,
-                context.Config.obstacleMask,
-                QueryTriggerInteraction.Ignore
-            );
-
+            if (wantedDistance <= 0f) return 0f;
+            Vector3 position = context.Transform.position;
+            Vector3 origin = position + Vector3.up * context.Config.probeHeight;
+            float skin = context.Config.collisionSkin;
+            int count = Physics.SphereCastNonAlloc(origin, context.Config.probeRadius, direction, hitBuffer, wantedDistance + skin, context.Config.obstacleMask, QueryTriggerInteraction.Ignore);
+            if (count >= hitBuffer.Length) return 0f;
             float allowed = wantedDistance;
-
             for (int i = 0; i < count; i++)
             {
-                RaycastHit hit = hitBuffer[i];
-
-                if (ShouldIgnoreObstacle(hit.collider)) continue;
-
-                float distance = Mathf.Max(0f, hit.distance - context.Config.collisionSkin);
-
-                allowed = Mathf.Min(allowed, distance);
+                if (ShouldIgnoreObstacle(hitBuffer[i].collider)) continue;
+                allowed = Mathf.Min(allowed, Mathf.Max(0f, hitBuffer[i].distance - skin));
             }
-
+            HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
+            if (grid != null) allowed = Mathf.Min(allowed, grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
             return allowed;
-        }
-
-        private TileHuman GetHuman(Collider collider)
-        {
-            if (collider == null) return null;
-            return collider.GetComponentInParent<TileHuman>();
         }
 
         private bool CanAvoid(TileHuman other)
         {
-            if (other == null) return false;
-            if (other == context.Human) return false;
-            if (!other.gameObject.activeInHierarchy) return false;
-            if (other.HasBoarded) return false;
-            if (other.IsBoarding) return false;
-            if (other.CurrentState != other.RunState) return false;
-
-            return true;
+            return other != null && other != context.Human && other.isActiveAndEnabled && !other.HasBoarded && !other.IsBoarding && other.CurrentState == other.RunState;
         }
 
         private bool ShouldIgnoreObstacle(Collider collider)
         {
-            if (collider == null) return true;
-            if (collider.transform == context.Transform) return true;
-            if (collider.transform.IsChildOf(context.Transform)) return true;
-
+            if (collider == null || collider.transform == context.Transform || collider.transform.IsChildOf(context.Transform)) return true;
             TileHuman other = collider.GetComponentInParent<TileHuman>();
-
-            if (other != null)
-            {
-                if (other == context.Human) return true;
-                if (other.HasBoarded) return true;
-                if (other.IsBoarding) return true;
-                if (other.CurrentState == other.RunState) return true;
-
-                return false;
-            }
-
+            if (other != null) return other == context.Human || other.HasBoarded || other.IsBoarding || other.CurrentState == other.RunState;
             Car car = collider.GetComponentInParent<Car>();
-
-            if (car != null && car == context.Target)
-            {
-                return true;
-            }
-
-            return false;
+            return car != null && car == context.Target;
         }
     }
 }

@@ -5,90 +5,70 @@ namespace BusPuzzle3D
 {
     public sealed class HumanGridPathfinder
     {
-        private static readonly Vector2Int[] Directions =
-        {
-            Vector2Int.down,
-            Vector2Int.left,
-            Vector2Int.right,
-            Vector2Int.up
-        };
-
-        private readonly TileHumanContainer owner;
-        private readonly Queue<Vector2Int> queue = new Queue<Vector2Int>();
-        private readonly HashSet<Vector2Int> visited = new HashSet<Vector2Int>();
+        private static readonly Vector2Int[] Directions = { Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up };
+        private readonly HumanNavigationGrid grid;
+        private readonly SortedSet<(int score, int heuristic, int x, int y)> open = new SortedSet<(int, int, int, int)>();
+        private readonly Dictionary<Vector2Int, int> costs = new Dictionary<Vector2Int, int>();
         private readonly Dictionary<Vector2Int, Vector2Int> parents = new Dictionary<Vector2Int, Vector2Int>();
-        private readonly List<Vector2Int> reversePath = new List<Vector2Int>();
         private readonly List<Vector2Int> checkPath = new List<Vector2Int>();
 
-        public HumanGridPathfinder(TileHumanContainer owner)
+        public HumanGridPathfinder(HumanNavigationGrid grid)
         {
-            this.owner = owner;
+            this.grid = grid;
         }
 
-        public bool HasExit(TileHuman human, Vector2Int start)
+        public bool HasPath(TileHuman human, Vector3 target)
         {
-            return TryBuildExitPath(human, start, checkPath);
+            grid.Include(human.transform.position);
+            grid.Include(target);
+            return TryBuildPath(human, grid.WorldToCell(human.transform.position), grid.WorldToCell(target), checkPath);
         }
 
-        public bool TryBuildExitPath(TileHuman human, Vector2Int start, List<Vector2Int> result)
+        public bool TryBuildPath(TileHuman human, Vector2Int start, Vector2Int goal, List<Vector2Int> result)
         {
             result.Clear();
-
-            if (owner == null) return false;
-            if (owner.Grid == null) return false;
-            if (!owner.IsInside(start)) return false;
-
-            queue.Clear();
-            visited.Clear();
+            if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) return false;
+            open.Clear();
+            costs.Clear();
             parents.Clear();
-
-            queue.Enqueue(start);
-            visited.Add(start);
-
-            while (queue.Count > 0)
+            int heuristic = Distance(start, goal);
+            open.Add((heuristic, heuristic, start.x, start.y));
+            costs[start] = 0;
+            while (open.Count > 0)
             {
-                Vector2Int current = queue.Dequeue();
-
-                for (int i = 0; i < Directions.Length; i++)
+                var entry = open.Min;
+                open.Remove(entry);
+                Vector2Int current = new Vector2Int(entry.x, entry.y);
+                if (current == goal)
                 {
-                    Vector2Int next = current + Directions[i];
-
-                    if (!owner.IsRouteCell(next)) continue;
-                    if (visited.Contains(next)) continue;
-                    if (!owner.CanPathThrough(next, human)) continue;
-
-                    parents[next] = current;
-
-                    if (!owner.IsInside(next))
+                    while (current != start)
                     {
-                        BuildResult(start, next, result);
-                        return true;
+                        result.Add(current);
+                        current = parents[current];
                     }
-
-                    visited.Add(next);
-                    queue.Enqueue(next);
+                    result.Reverse();
+                    return true;
+                }
+                foreach (Vector2Int direction in Directions)
+                {
+                    Vector2Int next = current + direction;
+                    if (!grid.IsWalkable(next, human)) continue;
+                    int cost = costs[current] + 1;
+                    bool visited = costs.TryGetValue(next, out int previousCost);
+                    if (visited && previousCost <= cost) continue;
+                    heuristic = Distance(next, goal);
+                    if (visited) open.Remove((previousCost + heuristic, heuristic, next.x, next.y));
+                    costs[next] = cost;
+                    parents[next] = current;
+                    open.Add((cost + heuristic, heuristic, next.x, next.y));
                 }
             }
-
             return false;
         }
 
-        private void BuildResult(Vector2Int start, Vector2Int goal, List<Vector2Int> result)
+        private static int Distance(Vector2Int a, Vector2Int b)
         {
-            reversePath.Clear();
-
-            Vector2Int current = goal;
-
-            while (current != start)
-            {
-                reversePath.Add(current);
-                current = parents[current];
-            }
-
-            for (int i = reversePath.Count - 1; i >= 0; i--)
-            {
-                result.Add(reversePath[i]);
-            }
+            return Mathf.Abs(a.x - b.x) + Mathf.Abs(a.y - b.y);
         }
     }
 }

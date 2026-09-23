@@ -8,7 +8,7 @@ namespace BusPuzzle3D
         {
             Vector3 direction = to - from;
             direction.y = 0f;
-            return direction.sqrMagnitude > .001f ? direction.normalized : Vector3.zero;
+            return direction.sqrMagnitude > .000001f ? direction.normalized : Vector3.zero;
         }
 
         public static float FlatDistance(Vector3 a, Vector3 b)

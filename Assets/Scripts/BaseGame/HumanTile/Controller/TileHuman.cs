@@ -50,6 +50,7 @@ namespace BusPuzzle3D
             humanName.Initialize(namePoint);
             humanName.SetRunning(CurrentState == RunState && !HasBoarded);
         }
+
         private void CacheReferences()
         {
             if (cachedRenderers == null || cachedRenderers.Length == 0)
@@ -61,6 +62,7 @@ namespace BusPuzzle3D
                 cachedColliders = ComponentCache.Collect<Collider>(transform);
             }
         }
+
         public void OnInit(int gridX, int gridY, int colorIndex, TileHumanContainer humanOwner)
         {
             CancelBoarding(false);
@@ -105,6 +107,7 @@ namespace BusPuzzle3D
             movement.Initialize(this);
             ChangeState(IdleState);
         }
+
         public bool CanDispatchTo(Car car)
         {
             if (!CanDispatch) return false;
@@ -113,34 +116,29 @@ namespace BusPuzzle3D
             if (car.AvailableSeats <= 0) return false;
             if (owner == null) return false;
             if (owner.Pathfinder == null) return false;
-            Vector2Int start = new Vector2Int(x, y);
-            if (!owner.Pathfinder.HasExit(this, start))
-            {
-                return false;
-            }
-            return true;
+            if (car.magnet == null) return false;
+            return owner.Pathfinder.HasPath(this, car.ApproachPosition);
         }
+
         public bool BeginRun(Car car)
         {
-            if (!CanDispatch) return false;
-            if (car == null) return false;
-            if (!car.IsParked) return false;
-            if (car.AvailableSeats <= 0) return false;
+            if (!CanDispatchTo(car)) return false;
             if (!car.TryReserveSeat(this)) return false;
             TargetCar = car;
             isClear = true;
             DispatchFrame = Time.frameCount;
             ChangeState(RunState);
             owner.OnDispatched(this);
-            owner.NotifyGridChanged();
             return true;
         }
+
         public void StartMovement()
         {
             if (movement == null) return;
             if (TargetCar == null) return;
             movement.StartMove(TargetCar);
         }
+
         public void TickMovement()
         {
             if (IsBoarding) return;
@@ -149,22 +147,26 @@ namespace BusPuzzle3D
             if (movement == null) return;
             movement.Tick(Time.fixedDeltaTime);
         }
+
         public void StopMovement()
         {
             if (movement == null) return;
             movement.Stop();
         }
+
         public void ChangeState(IHumanState state)
         {
             if (CurrentState == state) return;
             CurrentState?.Exit(this);
             CurrentState = state;
+            owner?.UpdateNavigation(this);
             CurrentState?.Enter(this);
             if (humanName != null)
             {
                 humanName.SetRunning(state == RunState && !HasBoarded);
             }
         }
+
         private void FixedUpdate()
         {
             if (IsBoarding)
@@ -174,6 +176,7 @@ namespace BusPuzzle3D
             }
             CurrentState?.Tick(this);
         }
+
         public void SetIdleLayer()
         {
             SetHumanLayer(GlobalStringConfig.LAYER_WALL);
@@ -183,6 +186,7 @@ namespace BusPuzzle3D
         {
             SetHumanLayer(GlobalStringConfig.LAYER_HUMAN);
         }
+
         private void SetHumanLayer(string layerName)
         {
             int layer = LayerMask.NameToLayer(layerName);
@@ -210,8 +214,9 @@ namespace BusPuzzle3D
             if (!TargetCar.HasReservation(this)) return false;
             if (movement != null)
             {
-                movement.SuspendForBoarding();
+                movement.Stop();
             }
+            IsBoarding = true;
             ChangeState(IdleState);
             boardingMagnet = magnet;
             boardingStart = transform.position;
@@ -219,7 +224,6 @@ namespace BusPuzzle3D
             boardingDuration = duration;
             boardingHeight = height;
             boardingElapsed = 0f;
-            IsBoarding = true;
             CacheReferences();
             boardingColliders = cachedColliders;
             colliderWasEnabled = new bool[boardingColliders.Length];
@@ -232,6 +236,7 @@ namespace BusPuzzle3D
             }
             return true;
         }
+
         private void TickBoarding(float deltaTime)
         {
             if (!CanContinueBoarding())
@@ -243,17 +248,14 @@ namespace BusPuzzle3D
             float duration = Mathf.Max(.01f, boardingDuration);
             float t = Mathf.Clamp01(boardingElapsed / duration);
             float blend = Mathf.SmoothStep(0f, 1f, t);
-            Vector3 position = Vector3.Lerp(
-                boardingStart,
-                boardingMagnet.Destination,
-                blend
-            );
+            Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, blend);
             float height = Mathf.Sin(t * Mathf.PI) * boardingHeight;
             transform.position = position + Vector3.up * height;
             transform.localScale = Vector3.Lerp(boardingScale, Vector3.zero, blend);
             if (t < 1f) return;
             CompleteBoarding();
         }
+
         private bool CanContinueBoarding()
         {
             if (boardingMagnet == null) return false;
@@ -264,6 +266,7 @@ namespace BusPuzzle3D
             if (!TargetCar.HasReservation(this)) return false;
             return true;
         }
+
         private void CompleteBoarding()
         {
             Car car = TargetCar;
@@ -276,6 +279,7 @@ namespace BusPuzzle3D
             IsBoarding = false;
             boardingMagnet = null;
             RestoreBoardingBody();
+            owner?.UpdateNavigation(this);
             if (owner != null)
             {
                 owner.OnBoarded(this);
@@ -303,10 +307,10 @@ namespace BusPuzzle3D
             boardingMagnet = null;
             RestoreBoardingBody();
             if (!wasBoarding) return;
-            if (!resumeMovement) return;
-            if (!CanResumeMovement()) return;
-            ChangeState(RunState);
+            if (resumeMovement && CanResumeMovement()) ChangeState(RunState);
+            else owner?.UpdateNavigation(this);
         }
+
         private bool CanResumeMovement()
         {
             if (movement == null) return false;
@@ -330,19 +334,6 @@ namespace BusPuzzle3D
             colliderWasEnabled = null;
         }
 
-        public void Arrive()
-        {
-            if (TargetCar == null) return;
-            if (HasBoarded) return;
-            if (IsBoarding) return;
-            CarMagnet magnet = TargetCar.magnet;
-            if (magnet == null) return;
-
-            if (magnet.IsWithinRange(this))
-            {
-                magnet.TryAttract(this);
-            }
-        }
         private void OnDisable()
         {
             CancelBoarding(false);

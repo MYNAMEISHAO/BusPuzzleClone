@@ -51,7 +51,5 @@ namespace BusPuzzle3D
         public bool debugLogs = true;
         public bool debugSteeringSamples;
         public string debugHumanName;
-        [Min(.1f)] public float debugRayLength = 1f;
-        [Range(1f, 180f)] public float debugTurnWarningAngle = 60f;
     }
 }
