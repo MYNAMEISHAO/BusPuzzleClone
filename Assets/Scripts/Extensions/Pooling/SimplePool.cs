@@ -283,7 +283,7 @@ namespace TW.Utility.DesignPattern
         }
         public static T Spawn<T>(T prefab, Transform parent) where T : Component
         {
-            return Spawn(prefab, Vector3.zero, Quaternion.identity, parent);
+            return Spawn(prefab, Vector3.zero, parent);
         }
 
         public static T Spawn<T>(T prefab, Vector3 pos, Quaternion rot) where T : Component

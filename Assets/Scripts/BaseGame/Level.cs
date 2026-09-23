@@ -147,7 +147,8 @@ namespace BusPuzzle3D
         }
         public void TriggerDispatchCheck()
         {
-            if (!initialized)
+            // Child OnDisable callbacks can arrive before Level.OnDisable during teardown.
+            if (!isActiveAndEnabled || !initialized)
             {
                 return;
             }
