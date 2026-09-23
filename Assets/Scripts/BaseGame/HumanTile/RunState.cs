@@ -6,7 +6,7 @@ namespace BusPuzzle3D
     {
         public override void Enter(TileHuman human)
         {
-            human.gameObject.layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_HUMAN);
+            human.SetRunningLayer();
             human.StartMovement();
         }
 

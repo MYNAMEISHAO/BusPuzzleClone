@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -45,12 +45,22 @@ namespace BusPuzzle3D
 
             if (!CanMove())
             {
+                HumanMovementDebug.Warning(
+                    context,
+                    "CanMove = FALSE"
+                );
+
                 Stop();
                 return;
             }
 
             if (TryArrive())
             {
+                HumanMovementDebug.Log(
+                    context,
+                    "Arrive -> Magnet"
+                );
+
                 return;
             }
 
@@ -58,9 +68,28 @@ namespace BusPuzzle3D
 
             if (desired.sqrMagnitude <= .001f)
             {
+                HumanMovementDebug.Warning(
+                    context,
+                    "PathGuide trả Vector3.zero"
+                );
+
+                HumanMovementDebug.DrawBlocked(context);
+
                 context.Motor.Brake(deltaTime);
                 return;
             }
+
+            HumanMovementDebug.DrawDesired(
+                context,
+                desired
+            );
+
+            Vector3 previous = context.Motor.Direction;
+
+            HumanMovementDebug.DrawPrevious(
+                context,
+                previous
+            );
 
             Vector3 direction = context.Steering.FindBestDirection(
                 desired,
@@ -70,8 +99,39 @@ namespace BusPuzzle3D
 
             if (direction.sqrMagnitude <= .001f)
             {
+                HumanMovementDebug.Warning(
+                    context,
+                    $"Steering ZERO | desired={desired} | " +
+                    $"clearance={clearance:F2} | " +
+                    $"nearby={nearbyHumans}"
+                );
+
+                HumanMovementDebug.DrawBlocked(context);
+
                 context.Motor.Brake(deltaTime);
                 return;
+            }
+
+            HumanMovementDebug.DrawSteering(
+                context,
+                direction
+            );
+
+            float changeAngle = previous.sqrMagnitude > .001f
+                ? Vector3.Angle(previous, direction)
+                : 0f;
+
+            if (changeAngle >= context.Config.debugTurnWarningAngle)
+            {
+                HumanMovementDebug.Warning(
+                    context,
+                    $"ĐỔI HƯỚNG {changeAngle:F1}° | " +
+                    $"Desired={desired} | " +
+                    $"Previous={previous} | " +
+                    $"Steering={direction} | " +
+                    $"Clearance={clearance:F2} | " +
+                    $"Nearby={nearbyHumans}"
+                );
             }
 
             context.Motor.Move(

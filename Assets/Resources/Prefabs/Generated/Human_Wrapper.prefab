@@ -66,23 +66,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanLocalMovement
   config:
-    maxSpeed: 5
-    minSpeed: 1.2
+    maxSpeed: 4
+    minSpeed: 3
     acceleration: 10
     rotationSpeed: 720
-    arriveDistance: 0.25
-    directionSmooth: 8
-    sampleCount: 40
-    maxAngle: 180
-    lookAhead: 1.5
+    directionSmooth: 10
+    waypointReachDistance: 0.12
+    sampleCount: 25
+    maxAngle: 140
+    lookAhead: 1
     probeRadius: 0.2
-    probeHeight: 0.5
-    targetWeight: 4
-    clearanceWeight: 6
-    continuityWeight: 1.5
-    separationWeight: 6
-    crowdWeight: 3
-    sideBiasWeight: 0.2
+    probeHeight: 0.18
+    targetWeight: 6
+    clearanceWeight: 4
+    continuityWeight: 4
+    separationWeight: 3
+    crowdWeight: 2
+    sideBiasWeight: 0.1
     separationRadius: 0.7
     crowdProbeDistance: 1
     crowdProbeRadius: 0.4
@@ -93,12 +93,15 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 384
     collisionSkin: 0.03
-    viabilitySteps: 10
-    viabilityStepDistance: 1
-    minimumViableClearance: 0.08
     turnSlowAmount: 0.6
     obstacleSlowAmount: 0.5
     crowdSlowAmount: 0.6
+    debugMovement: 0
+    debugLogs: 1
+    debugSteeringSamples: 0
+    debugHumanName: 
+    debugRayLength: 1
+    debugTurnWarningAngle: 60
 --- !u!65 &1178269678389622173
 BoxCollider:
   m_ObjectHideFlags: 0
