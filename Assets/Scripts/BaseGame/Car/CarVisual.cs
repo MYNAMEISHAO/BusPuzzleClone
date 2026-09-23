@@ -45,7 +45,10 @@ public class CarVisual : MonoBehaviour
         animator.ResetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
         animator.SetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
     }
+    public void Jump()
+    {
 
+    }
     private bool CanAnimate()
     {
         return animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null;

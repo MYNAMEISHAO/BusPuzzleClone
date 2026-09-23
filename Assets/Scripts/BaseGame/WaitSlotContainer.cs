@@ -10,7 +10,6 @@ namespace BusPuzzle3D
         public int currentSlotCount = 5;
         public List<WaitSlot> Slots { get; } = new List<WaitSlot>();
 
-        [SerializeField] private GameObject waitSlotPrefab;
         [SerializeField] private float slotSpacing = 1.5f;
 
         public float SlotSpacing => slotSpacing;

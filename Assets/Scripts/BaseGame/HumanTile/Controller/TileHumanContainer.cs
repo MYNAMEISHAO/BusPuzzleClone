@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 
@@ -45,7 +45,7 @@ namespace BusPuzzle3D
                     TileHuman tile = SimplePool.Spawn<TileHuman>(GlobalPrefabConfig.Instance.HumanPrefab, transform);
                     tile.name = $"Human [{x}, {y}]";
                     tile.transform.localPosition = CellPosition(x, y);
-                    tile.transform.localScale = Vector3.one * (10f / Mathf.Max(1, size));
+                    tile.transform.localScale = Vector3.one * (8f / Mathf.Max(1, size));
                     tile.OnInit(x, y, data.colors[y * size + x], this);
                     Grid[x, y] = tile;
                     if (tile.isClear) continue;
@@ -85,9 +85,18 @@ namespace BusPuzzle3D
         {
             candidates.Clear();
             if (Grid == null) return;
-            foreach (TileHuman human in Grid)
+            int width = Grid.GetLength(0);
+            int height = Grid.GetLength(1);
+            for (int y = 0; y < height; y++)
             {
-                if (human != null && human.CanDispatch) candidates.Add(human);
+                for (int x = 0; x < width; x++)
+                {
+                    TileHuman human = Grid[x, y];
+                    if (human != null && human.CanDispatch)
+                    {
+                        candidates.Add(human);
+                    }
+                }
             }
         }
 
