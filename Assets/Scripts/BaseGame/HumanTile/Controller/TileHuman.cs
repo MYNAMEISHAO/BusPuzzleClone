@@ -79,7 +79,6 @@ namespace BusPuzzle3D
             CurrentState = null;
             TargetCar = null;
             DispatchFrame = -1;
-            gameObject.layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_HUMAN);
             if (isClear)
             {
                 gameObject.SetActive(false);
@@ -101,33 +100,48 @@ namespace BusPuzzle3D
         public bool CanDispatchTo(Car car)
         {
             if (!CanDispatch) return false;
-            if (car == null) return false;
+            if (car == null)
+            {
+                Debug.Log("Ko có xe");
+                return false;
+            }
             if (!car.IsParked) return false;
             if (car.AvailableSeats <= 0) return false;
             if (owner == null) return false;
-            if (!HasGridExit()) return false;
-            if (!movement.HasViablePath(car)) return false;
+            if (!HasGridExit())
+            {
+                return false;
+            }
             return true;
         }
 
         public bool BeginRun(Car car)
         {
-            if (!CanDispatchTo(car)) return false;
-            if (!car.TryReserveSeat(this)) return false;
-            TargetCar = car;
-            if (!movement.StartMove(car))
+            if (car == null) return false;
+            if (!car.IsParked) return false;
+            if (!CanDispatch) return false;
+
+            if (!car.TryReserveSeat(this))
             {
-                car.CancelReservation(this);
-                TargetCar = null;
                 return false;
             }
+
+            TargetCar = car;
             isClear = true;
             DispatchFrame = Time.frameCount;
-            gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+
             ChangeState(RunState);
+
             owner.OnDispatched(this);
             owner.NotifyGridChanged();
+
             return true;
+        }
+        public void StartMovement()
+        {
+            if (movement == null) return;
+            if (TargetCar == null) return;
+            movement.StartMove(TargetCar);
         }
 
         private bool HasGridExit()

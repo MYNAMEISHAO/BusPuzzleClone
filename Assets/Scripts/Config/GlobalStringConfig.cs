@@ -14,5 +14,6 @@ public class GlobalStringConfig
     public const string LAYER_HUMAN = "Human";
     public const string LAYER_CAR = "Car";
     public const string LAYER_IGNORE_RAYCAST = "Ignore Raycast";
+    public const string LAYER_WALL = "Wall";
 }
 

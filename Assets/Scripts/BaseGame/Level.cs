@@ -23,6 +23,9 @@ namespace BusPuzzle3D
         private bool initialized;
         private Camera view;
         private Coroutine dispatchCoroutine;
+        [SerializeField, Min(0f)] private float dispatchWaveDelay = 0.8f;
+        private readonly List<KeyValuePair<TileHuman, Car>> dispatchWave = new List<KeyValuePair<TileHuman, Car>>();
+        private readonly HashSet<TileHuman> waveHumans = new HashSet<TileHuman>();
         private void Awake()
         {
             Instance = this;
@@ -147,50 +150,69 @@ namespace BusPuzzle3D
         }
         public void TriggerDispatchCheck()
         {
-            // Child OnDisable callbacks can arrive before Level.OnDisable during teardown.
-            if (!isActiveAndEnabled || !initialized)
-            {
-                return;
-            }
-            if (Humans == null)
-            {
-                return;
-            }
-            if (!GameManager.Instance.IsState(GameState.Play))
-            {
-                return;
-            }
-            if (dispatchCoroutine != null)
-            {
-                return;
-            }
+            if (!isActiveAndEnabled) return;
+            if (!gameObject.activeInHierarchy) return;
+            if (!initialized) return;
+            if (Humans == null) return;
+            if (!GameManager.Instance.IsState(GameState.Play)) return;
+            if (dispatchCoroutine != null) return;
             dispatchCoroutine = StartCoroutine(DispatchRoutine());
         }
         private IEnumerator DispatchRoutine()
         {
             yield return null;
-            bool dispatched;
-            do
+            while (initialized && GameManager.Instance.IsState(GameState.Play))
             {
-                dispatched = false;
-                Humans.CollectEligible(candidates);
-                foreach (WaitSlot slot in WaitSlots.Slots)
+                CollectDispatchWave();
+                if (dispatchWave.Count == 0) break;
+                bool dispatched = false;
+                for (int i = 0; i < dispatchWave.Count; i++)
                 {
-                    Car car = slot.Car;
-                    if (car == null || !car.IsParked || car.AvailableSeats <= 0) continue;
-                    foreach (TileHuman human in candidates)
-                    {
-                        if (car.AvailableSeats <= 0) break;
-                        if (human == null || human.color != car.color) continue;
-                        if (!human.BeginRun(car)) continue;
-                        dispatched = true;
-                    }
+                    TileHuman human = dispatchWave[i].Key;
+                    Car car = dispatchWave[i].Value;
+                    if (human == null || car == null) continue;
+                    if (!human.BeginRun(car)) continue;
+                    dispatched = true;
                 }
-                if (dispatched) yield return null;
+                if (!dispatched) break;
+                if (dispatchWaveDelay > 0f)
+                {
+                    yield return new WaitForSeconds(dispatchWaveDelay);
+                }
+                else
+                {
+                    yield return null;
+                }
             }
-            while (dispatched && initialized && GameManager.Instance.IsState(GameState.Play));
             dispatchCoroutine = null;
             CheckGameState();
+        }
+        private void CollectDispatchWave()
+        {
+            dispatchWave.Clear();
+            waveHumans.Clear();
+            Humans.CollectEligible(candidates);
+
+            foreach (WaitSlot slot in WaitSlots.Slots)
+            {
+                Car car = slot.Car;
+                if (car == null) continue;
+                if (!car.IsParked) continue;
+                if (car.AvailableSeats <= 0) continue;
+                int availableSeats = car.AvailableSeats;
+                foreach (TileHuman human in candidates)
+                {
+                    if (availableSeats <= 0) break;
+                    if (human == null) continue;
+                    if (human.color != car.color) continue;
+                    if (waveHumans.Contains(human)) continue;
+                    if (!human.CanDispatchTo(car)) continue;
+
+                    dispatchWave.Add(new KeyValuePair<TileHuman, Car>(human, car));
+                    waveHumans.Add(human);
+                    availableSeats--;
+                }
+            }
         }
         private void CheckGameState()
         {

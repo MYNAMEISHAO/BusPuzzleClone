@@ -1,0 +1,49 @@
+using System;
+using UnityEngine;
+
+namespace BusPuzzle3D
+{
+    [Serializable]
+    public class HumanMovementConfig
+    {
+        [Header("Movement")]
+        [Min(.1f)] public float maxSpeed = 5f;
+        [Min(.1f)] public float minSpeed = .8f;
+        [Min(.1f)] public float acceleration = 8f;
+        [Min(1f)] public float rotationSpeed = 720f;
+        [Min(.1f)] public float directionSmooth = 12f;
+
+        [Header("Grid Guide")]
+        [Min(.01f)] public float waypointReachDistance = .12f;
+
+        [Header("Direction Search")]
+        [Min(5)] public int sampleCount = 25;
+        [Range(10f, 180f)] public float maxAngle = 170f;
+        [Min(.1f)] public float lookAhead = 1.2f;
+        [Min(.01f)] public float probeRadius = .18f;
+        [Min(0f)] public float probeHeight = .5f;
+
+        [Header("Score")]
+        [Min(0f)] public float targetWeight = 4f;
+        [Min(0f)] public float clearanceWeight = 6f;
+        [Min(0f)] public float continuityWeight = 1.5f;
+        [Min(0f)] public float separationWeight = 5f;
+        [Min(0f)] public float crowdWeight = 3f;
+        [Min(0f)] public float sideBiasWeight = .35f;
+
+        [Header("Human Avoidance")]
+        [Min(.1f)] public float separationRadius = .7f;
+        [Min(.1f)] public float crowdProbeDistance = .8f;
+        [Min(.1f)] public float crowdProbeRadius = .45f;
+        public LayerMask humanMask;
+
+        [Header("Hard Obstacles")]
+        public LayerMask obstacleMask;
+        [Min(0f)] public float collisionSkin = .03f;
+
+        [Header("Speed Reduction")]
+        [Range(0f, 1f)] public float turnSlowAmount = .6f;
+        [Range(0f, 1f)] public float obstacleSlowAmount = .8f;
+        [Range(0f, 1f)] public float crowdSlowAmount = .45f;
+    }
+}
