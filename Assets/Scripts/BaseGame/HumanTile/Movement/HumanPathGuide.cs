@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -79,6 +79,7 @@ namespace BusPuzzle3D
                     return Vector3.zero;
                 }
             }
+            SkipVisibleWaypoints();
             while (recoveryIndex < recovery.Count && DistanceTo(recovery[recoveryIndex]) <= ReachDistance)
             {
                 recoveryIndex++;
@@ -149,6 +150,68 @@ namespace BusPuzzle3D
         {
             bestDistance = float.MaxValue;
             lastProgressTime = Time.time;
+        }
+        private void SkipVisibleWaypoints()
+        {
+            Vector3 position = context.Transform.position;
+
+            // Nếu đã có đường thẳng thông thoáng tới xe, đi tới xe.
+            if (CanMoveDirectly(context.Target.ApproachPosition))
+            {
+                bool changed = pathIndex < path.Count || recovery.Count > 0;
+                pathIndex = path.Count;
+                recovery.Clear();
+                recoveryIndex = 0;
+                if (changed) ResetProgress();
+                return;
+            }
+
+            // Chọn waypoint xa nhất có thể đi thẳng tới trong 6 ô tiếp theo.
+            int lastIndex = Mathf.Min(pathIndex + 6, path.Count - 1);
+
+            for (int i = lastIndex; i >= pathIndex; i--)
+            {
+                Vector3 waypoint = Grid.CellWorld(path[i], position.y);
+                if (!CanMoveDirectly(waypoint)) continue;
+
+                bool changed = i != pathIndex || recovery.Count > 0;
+                pathIndex = i;
+                recovery.Clear();
+                recoveryIndex = 0;
+                if (changed) ResetProgress();
+                return;
+            }
+
+            // Nếu đang đi đường phục hồi, cũng cho phép bỏ qua điểm trung gian.
+            int lastRecoveryIndex = Mathf.Min(recoveryIndex + 6, recovery.Count - 1);
+
+            for (int i = lastRecoveryIndex; i > recoveryIndex; i--)
+            {
+                Vector3 waypoint = Grid.CellWorld(recovery[i], position.y);
+                if (!CanMoveDirectly(waypoint)) continue;
+
+                recoveryIndex = i;
+                ResetProgress();
+                return;
+            }
+        }
+
+        private bool CanMoveDirectly(Vector3 waypoint)
+        {
+            Vector3 position = context.Transform.position;
+            waypoint.y = position.y;
+
+            // Không đi xuyên ô đang bị chặn hoặc cắt chéo góc bị chắn.
+            if (!Grid.CanTraverse(position, waypoint, context.Human)) return false;
+
+            Vector3 delta = waypoint - position;
+            float distance = delta.magnitude;
+            if (distance <= .001f) return true;
+
+            // Kiểm tra thêm collider bằng bán kính dò của human.
+            Vector3 direction = delta / distance;
+            float allowed = context.Sensor.GetAllowedDistance(direction, distance);
+            return allowed >= distance - .0001f;
         }
     }
 }
