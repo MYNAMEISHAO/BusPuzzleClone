@@ -26,6 +26,8 @@ namespace BusPuzzle3D
         private Camera view;
         private Coroutine dispatchCoroutine;
         [SerializeField, Min(0f)] private float dispatchWaveDelay = 0.8f;
+        [SerializeField, Min(1)] private int maxHumanDispatchesPerFrame = 5;
+        [SerializeField, Min(1)] private int maxHumansPerDispatchWave = 20;
         private readonly List<KeyValuePair<TileHuman, Car>> dispatchWave = new List<KeyValuePair<TileHuman, Car>>();
         private readonly HashSet<TileHuman> waveHumans = new HashSet<TileHuman>();
         private void Awake()
@@ -209,15 +211,24 @@ namespace BusPuzzle3D
                 CollectDispatchWave();
                 if (dispatchWave.Count == 0) break;
                 bool dispatched = false;
+                int attemptsThisFrame = 0;
                 for (int i = 0; i < dispatchWave.Count; i++)
                 {
+                    // Failed attempts can also run pathfinding, so budget every entry.
+                    if (attemptsThisFrame >= Mathf.Max(1, maxHumanDispatchesPerFrame))
+                    {
+                        yield return null;
+                        attemptsThisFrame = 0;
+                    }
+                    if (!initialized || !GameManager.Instance.IsState(GameState.Play)) break;
+                    attemptsThisFrame++;
                     TileHuman human = dispatchWave[i].Key;
                     Car car = dispatchWave[i].Value;
                     if (human == null || car == null) continue;
                     if (!human.BeginRun(car)) continue;
                     dispatched = true;
                 }
-                if (!dispatched) break;
+                if (!dispatched || !initialized || !GameManager.Instance.IsState(GameState.Play)) break;
                 if (dispatchWaveDelay > 0f)
                 {
                     yield return new WaitForSeconds(dispatchWaveDelay);
@@ -235,6 +246,7 @@ namespace BusPuzzle3D
             dispatchWave.Clear();
             waveHumans.Clear();
             Humans.CollectEligible(candidates);
+            int waveLimit = Mathf.Max(1, maxHumansPerDispatchWave);
 
             foreach (WaitSlot slot in WaitSlots.Slots)
             {
@@ -254,6 +266,7 @@ namespace BusPuzzle3D
                     dispatchWave.Add(new KeyValuePair<TileHuman, Car>(human, car));
                     waveHumans.Add(human);
                     availableSeats--;
+                    if (dispatchWave.Count >= waveLimit) return;
                 }
             }
         }

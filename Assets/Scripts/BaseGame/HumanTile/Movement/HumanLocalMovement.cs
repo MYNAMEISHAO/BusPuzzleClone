@@ -60,13 +60,6 @@ namespace BusPuzzle3D
             context.Motor.Move(
                 direction, desired, clearance, nearbyHumans, deltaTime);
 
-            if (probe)
-            {
-                Debug.Log(context.Human.name + 
-                    $" [MoveProbe] deltaTime={deltaTime}, " +
-                    $"movedImmediately={Vector3.Distance(before, transform.position):F6}",
-                    this);
-            }
         }
 
         public void Stop()
