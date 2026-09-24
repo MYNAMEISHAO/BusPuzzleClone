@@ -33,6 +33,7 @@ namespace BusPuzzle3D
         private void OnArrivalDone()
         {
             IsParked = true;
+            AudioManager.Instance.PlayCarBrake();
             Visual?.Rumbling();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
@@ -138,8 +139,9 @@ namespace BusPuzzle3D
 
             if (Remaining != 0 || departureRequested) return;
             departureRequested = true;
+            AudioManager.Instance.PlayCarFull();
             IsParked = false;
-            EffectManager.Instance.PlaySlotComplete(transform.position);
+            Slot?.PlayCompleteEffect();
             if (Visual != null) Visual.Jump(LeaveSlot);
             else LeaveSlot();
         }

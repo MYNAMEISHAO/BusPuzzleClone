@@ -30,6 +30,7 @@ namespace BusPuzzle3D
             if (!isActiveAndEnabled || Owner == null || !Owner.isActiveAndEnabled || !Owner.IsParked) return false;
             if (human == null || human.TargetCar != Owner || !Owner.HasReservation(human)) return false;
             if (!human.BeginBoarding(this, Mathf.Max(.01f, suckDuration), Mathf.Max(0f, arcHeight))) return false;
+            AudioManager.Instance.PlayHumanBoard();
             Owner.Visual?.Tilted();
             return true;
         }

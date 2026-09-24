@@ -195,6 +195,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 9001491}
+  - {fileID: 1945810588}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &185355015
@@ -428,6 +429,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2f872c55f7147b6409606592fda3444a, type: 2}
   - {fileID: 11400000, guid: 74c1aacc10e4ae541a9fcc0783f5fc72, type: 2}
   loopLevels: 1
+  loseBlinkDuration: 2
 --- !u!4 &359477787
 Transform:
   m_ObjectHideFlags: 0
@@ -796,6 +798,7 @@ GameObject:
   - component: {fileID: 1109424284}
   - component: {fileID: 1109424283}
   - component: {fileID: 1109424282}
+  - component: {fileID: 1109424286}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -915,12 +918,27 @@ Transform:
   m_GameObject: {fileID: 1109424281}
   serializedVersion: 2
   m_LocalRotation: {x: 0.42261827, y: 0, z: 0, w: 0.9063079}
-  m_LocalPosition: {x: 0, y: 21.1, z: -20.5}
+  m_LocalPosition: {x: 0, y: 18.52, z: -16.4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 792194116}
   m_LocalEulerAnglesHint: {x: 50, y: 0, z: 0}
+--- !u!114 &1109424286
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1109424281}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3f9e09a9debe7340b229505a19b45c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraAutoFit
+  cameraBound: {fileID: 1945810589}
+  padding: 1
+  depthPadding: 0.5
 --- !u!1 &1528649332
 GameObject:
   m_ObjectHideFlags: 0
@@ -1079,6 +1097,54 @@ Transform:
   m_Children: []
   m_Father: {fileID: 792194116}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1945810587
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1945810588}
+  - component: {fileID: 1945810589}
+  m_Layer: 0
+  m_Name: CameraBound
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1945810588
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1945810587}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.14, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 97658745}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1945810589
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1945810587}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 56c29736a29e648438316f3d970ac96c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CameraBound
+  boundsSize: {x: 12, y: 0, z: 36}
+  boundsOffset: {x: 0, y: 0, z: 0}
+  gizmoColor: {r: 0, g: 1, b: 1, a: 1}
+  alwaysShowGizmo: 1
 --- !u!1 &2062262647
 GameObject:
   m_ObjectHideFlags: 0
@@ -1162,6 +1228,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AudioManager
   musicSource: {fileID: 562938757}
   soundSource: {fileID: 1041209997}
+  musicMainClip: {fileID: 8300000, guid: 78d7b7b4861dc734f9998c1f063cded8, type: 3}
+  musicGameClip: {fileID: 8300000, guid: 48afdcacf829aa341910cd4ca8e51e7c, type: 3}
+  humanBoardSfx: {fileID: 8300000, guid: 552bb4174068f644faa195314b7d8af1, type: 3}
+  carDriveSfx: {fileID: 0}
+  carBrakeSfx: {fileID: 0}
+  carFullSfx: {fileID: 0}
+  completeSfx: {fileID: 0}
+  loseSfx: {fileID: 0}
+  buttonClickSfx: {fileID: 0}
 --- !u!1 &8500100001
 GameObject:
   m_ObjectHideFlags: 0
@@ -1210,7 +1285,6 @@ MonoBehaviour:
   slotCompletePrefab: {fileID: 5301135568097020391, guid: c0b04c5eae8658748be33f1e56bd4b7c, type: 3}
   exhaustOffset: {x: 0, y: 0.25, z: -0.5}
   completeOffset: {x: 0, y: 0.3, z: 0}
-  slotCompleteDuration: 3
 --- !u!64 &94963139206721590
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -1603,7 +1677,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0.1, z: -1.47}
-  m_LocalScale: {x: 2.3, y: 3, z: 1}
+  m_LocalScale: {x: 2.7558, y: 3, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 194372205021301410}

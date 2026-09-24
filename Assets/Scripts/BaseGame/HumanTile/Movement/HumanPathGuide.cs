@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -65,8 +65,8 @@ namespace BusPuzzle3D
             }
             if (!hasPath)
             {
-                if (Time.time < nextRetryTime) return Vector3.zero;
-                nextRetryTime = Time.time + .5f;
+                if (GameSpeed.Time < nextRetryTime) return Vector3.zero;
+                nextRetryTime = GameSpeed.Time + .5f;
                 goal = targetCell;
                 hasPath = BuildPath(goal, path);
                 pathIndex = 0;
@@ -100,14 +100,14 @@ namespace BusPuzzle3D
             if (distance < bestDistance - .01f)
             {
                 bestDistance = distance;
-                lastProgressTime = Time.time;
+                lastProgressTime = GameSpeed.Time;
             }
             bool blocked = !Grid.CanTraverse(position, waypoint, context.Human);
-            bool stalled = Time.time - lastProgressTime > 1.5f;
+            bool stalled = GameSpeed.Time - lastProgressTime > 1.5f;
             if (blocked || stalled)
             {
-                if (Time.time < nextRetryTime) return Vector3.zero;
-                nextRetryTime = Time.time + .5f;
+                if (GameSpeed.Time < nextRetryTime) return Vector3.zero;
+                nextRetryTime = GameSpeed.Time + .5f;
                 Vector2Int waypointCell = pathIndex < path.Count ? path[pathIndex] : goal;
                 bool recovered = BuildPath(waypointCell, recovery);
                 recoveryIndex = 0;
@@ -149,7 +149,7 @@ namespace BusPuzzle3D
         private void ResetProgress()
         {
             bestDistance = float.MaxValue;
-            lastProgressTime = Time.time;
+            lastProgressTime = GameSpeed.Time;
         }
         private void SkipVisibleWaypoints()
         {

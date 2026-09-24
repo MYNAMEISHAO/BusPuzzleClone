@@ -12,9 +12,12 @@ namespace BusPuzzle3D
 
         [SerializeField] private float slotSpacing = 1.5f;
 
+        private bool loseWarning;
+
         public float SlotSpacing => slotSpacing;
         public void OnInit(int count = 5)
         {
+            loseWarning = false;
             currentSlotCount = Mathf.Max(1, count);
             foreach (var s in Slots)
             {
@@ -23,12 +26,41 @@ namespace BusPuzzle3D
                     SimplePool.DeSpawn(s.Car.gameObject);
                 }
             }
+            foreach (WaitSlot slot in Slots)
+            {
+                slot.SetBlinking(false);
+                slot.Release();
+                SimplePool.DeSpawn(slot.gameObject);
+            }
             Slots.Clear();
             for (int i = 0; i < currentSlotCount; i++)
             {
                 CreateNewSlot();
             }
             SortSlots();
+        }
+
+        public void SetLoseWarning(bool enabled)
+        {
+            loseWarning = enabled;
+            RefreshWarnings();
+        }
+
+        public void RefreshWarnings()
+        {
+            WaitSlot lastFree = null;
+            int freeCount = 0;
+            bool playing = GameManager.Instance.IsState(GameState.Play);
+            foreach (WaitSlot slot in Slots)
+            {
+                if (slot == null || slot.isTaken) continue;
+                freeCount++;
+                lastFree = slot;
+            }
+            foreach (WaitSlot slot in Slots)
+            {
+                if (slot != null) slot.SetBlinking(loseWarning || (playing && freeCount == 1 && slot == lastFree));
+            }
         }
 
         public WaitSlot GetFree()
@@ -48,6 +80,7 @@ namespace BusPuzzle3D
         {
             WaitSlot slot = SimplePool.Spawn<WaitSlot>(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
             Slots.Add(slot);
+            slot.OnInit(this);
         }
 
         private void SortSlots()

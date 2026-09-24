@@ -16,7 +16,7 @@ namespace BusPuzzle3D
             car.transform.localPosition = Vector3.MoveTowards(
                 car.transform.localPosition,
                 car.TargetLocalPosition,
-                car.queueSpeed * Time.deltaTime
+                car.queueSpeed * GameSpeed.DeltaTime
             );
 
             moved |= (car.transform.localPosition - previousPosition).sqrMagnitude > 0f;

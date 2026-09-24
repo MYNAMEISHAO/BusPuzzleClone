@@ -5,6 +5,7 @@ using UnityEngine;
 public class CarVisual : MonoBehaviour
 {
     [SerializeField] private Animator animator;
+    private float baseAnimatorSpeed = 1f;
     private bool brakeRequested;
     private bool jumpRequested;
     private Action jumpCompleted;
@@ -17,6 +18,11 @@ public class CarVisual : MonoBehaviour
     {
         int brakeHash = GlobalStringConfig.ANIM_BRAKE_HASH;
         return IsStateActive(brakeHash);
+    }
+
+    private void Update()
+    {
+        if (animator != null) animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
     }
 
     private void LateUpdate()
@@ -43,6 +49,7 @@ public class CarVisual : MonoBehaviour
     private void Awake()
     {
         if (animator == null) animator = GetComponentInChildren<Animator>(true);
+        if (animator != null) baseAnimatorSpeed = animator.speed;
     }
 
     public void Rumbling(bool reverse = false)

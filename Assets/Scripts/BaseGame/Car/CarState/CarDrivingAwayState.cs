@@ -36,7 +36,7 @@ namespace BusPuzzle3D
             {
                 // Distance is arc length; speed sets the duration before curve easing.
                 pullOutTime = pullOutDistance > 0f
-                    ? Mathf.Clamp01(pullOutTime + Mathf.Max(0f, car.pullOutSpeed) * Time.deltaTime / pullOutDistance)
+                    ? Mathf.Clamp01(pullOutTime + Mathf.Max(0f, car.pullOutSpeed) * GameSpeed.DeltaTime / pullOutDistance)
                     : 1f;
 
                 float progress = pullOutCurve != null && pullOutCurve.length > 0
@@ -75,9 +75,9 @@ namespace BusPuzzle3D
             }
             else if (currentPhase == Phase.DriveAway)
             {
-                car.transform.position += car.transform.forward * car.driveAwaySpeed * Time.deltaTime;
+                car.transform.position += car.transform.forward * car.driveAwaySpeed * GameSpeed.DeltaTime;
 
-                driveAwayTimer += Time.deltaTime;
+                driveAwayTimer += GameSpeed.DeltaTime;
                 if (driveAwayTimer >= 3f)
                 {
                     car.OnDriveAwayDone?.Invoke();

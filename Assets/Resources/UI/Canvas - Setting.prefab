@@ -46,6 +46,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4831846832677683792}
+  - component: {fileID: 8700010001}
+  - component: {fileID: 8600010001}
   - component: {fileID: 6268291129605378750}
   - component: {fileID: 7077658972884906051}
   - component: {fileID: 424929586856221845}
@@ -71,11 +73,45 @@ RectTransform:
   - {fileID: 5442392475370542094}
   m_Father: {fileID: 4709996962641023427}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 4.2517, y: -230.5575}
-  m_SizeDelta: {x: 657.23, y: 241.3032}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: -184}
+  m_SizeDelta: {x: -165.9848, y: 241.3032}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!95 &8700010001
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 560968137417221885}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e232a1984157d384fa9028aceb3977fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 1
+--- !u!114 &8600010001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 560968137417221885}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a5144df6c44d1e877607c30e5f00d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonPressScale
 --- !u!222 &6268291129605378750
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -106,7 +142,7 @@ MonoBehaviour:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: d7d8f22e275d201428a2adaec662ab35, type: 3}
   m_Type: 0
-  m_PreserveAspect: 1
+  m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -158,13 +194,13 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: 
-        m_MethodName: 
+      - m_Target: {fileID: 6188992904353796416}
+        m_TargetAssemblyTypeName: CvSetting, Assembly-CSharp
+        m_MethodName: OnRestart
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
           m_IntArgument: 0
           m_FloatArgument: 0
           m_StringArgument: 
@@ -534,8 +570,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 32.343384}
-  m_SizeDelta: {x: -226.4034, y: -554.7702}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: -91.5124, y: -219.6299}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1776335340884338899
 CanvasRenderer:
@@ -787,7 +823,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 50
   m_TargetDisplay: 0
 --- !u!114 &5904670987196620703
 MonoBehaviour:
@@ -801,7 +837,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.CanvasScaler
-  m_UiScaleMode: 0
+  m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
   m_ReferenceResolution: {x: 800, y: 600}
@@ -1071,6 +1107,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1405428146488013951}
+  - component: {fileID: 8700010002}
+  - component: {fileID: 8600010002}
   - component: {fileID: 8590429530365925052}
   - component: {fileID: 8401089341415885670}
   m_Layer: 5
@@ -1096,11 +1134,45 @@ RectTransform:
   - {fileID: 4889378294417337554}
   m_Father: {fileID: 7189678280761635238}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -218, y: -0.000002861023}
-  m_SizeDelta: {x: 190.2902, y: 186.5546}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 0, y: 0.5}
+  m_AnchoredPosition: {x: 110, y: -0.3269}
+  m_SizeDelta: {x: 182.3661, y: 145.806}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!95 &8700010002
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2879084439130327901}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e232a1984157d384fa9028aceb3977fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 1
+--- !u!114 &8600010002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2879084439130327901}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a5144df6c44d1e877607c30e5f00d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonPressScale
 --- !u!222 &8590429530365925052
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1499,8 +1571,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: -77}
-  m_SizeDelta: {x: 668.9785, y: 106.6008}
+  m_AnchoredPosition: {x: 0, y: -81}
+  m_SizeDelta: {x: 338.7964, y: 106.6008}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &8564410185566676421
 CanvasRenderer:
@@ -1611,6 +1683,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2717706858099142884}
+  - component: {fileID: 8700010003}
+  - component: {fileID: 8600010003}
   - component: {fileID: 4092244292228290451}
   - component: {fileID: 6281685809525837071}
   m_Layer: 5
@@ -1638,9 +1712,43 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -0.000002861023}
-  m_SizeDelta: {x: 190.2902, y: 186.5546}
+  m_AnchoredPosition: {x: -0.0000013113022, y: -0.00000333786}
+  m_SizeDelta: {x: 182.366, y: 145.806}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!95 &8700010003
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3958899152085137301}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e232a1984157d384fa9028aceb3977fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 1
+--- !u!114 &8600010003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3958899152085137301}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a5144df6c44d1e877607c30e5f00d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonPressScale
 --- !u!222 &4092244292228290451
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1714,6 +1822,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8325076331054026626}
+  - component: {fileID: 8700010004}
+  - component: {fileID: 8600010004}
   - component: {fileID: 6544125542292927790}
   - component: {fileID: 706238033100414189}
   m_Layer: 5
@@ -1739,11 +1849,45 @@ RectTransform:
   - {fileID: 625730142301818949}
   m_Father: {fileID: 7189678280761635238}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 218, y: -0.000002861023}
-  m_SizeDelta: {x: 190.2902, y: 186.5546}
+  m_AnchorMin: {x: 1, y: 0.5}
+  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchoredPosition: {x: -107, y: -2.3908}
+  m_SizeDelta: {x: 182.366, y: 145.806}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!95 &8700010004
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4325931623999802851}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e232a1984157d384fa9028aceb3977fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 1
+--- !u!114 &8600010004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4325931623999802851}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a5144df6c44d1e877607c30e5f00d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonPressScale
 --- !u!222 &6544125542292927790
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1929,6 +2073,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5041314454914228454}
+  - component: {fileID: 8700010005}
+  - component: {fileID: 8600010005}
   - component: {fileID: 3937619328728135205}
   - component: {fileID: 3623794946948737970}
   - component: {fileID: 7555110275302251428}
@@ -1954,11 +2100,45 @@ RectTransform:
   - {fileID: 1241566404305486313}
   m_Father: {fileID: 4709996962641023427}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0}
-  m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0.0000095367, y: 183.07077}
-  m_SizeDelta: {x: 648.7266, y: 213.4448}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 0}
+  m_AnchoredPosition: {x: 0, y: 169}
+  m_SizeDelta: {x: -148, y: 213.4448}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!95 &8700010005
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436819312903964811}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e232a1984157d384fa9028aceb3977fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 1
+--- !u!114 &8600010005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5436819312903964811}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a5144df6c44d1e877607c30e5f00d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonPressScale
 --- !u!222 &3937619328728135205
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2040,7 +2220,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 3623794946948737970}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 6188992904353796416}
+        m_TargetAssemblyTypeName: CvSetting, Assembly-CSharp
+        m_MethodName: OnQuit
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &5605191947609808880
 GameObject:
   m_ObjectHideFlags: 0
@@ -2639,10 +2831,10 @@ RectTransform:
   - {fileID: 8325076331054026626}
   m_Father: {fileID: 4709996962641023427}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -0.000015377998, y: 299.45264}
-  m_SizeDelta: {x: 684.5722, y: 322.3353}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 318}
+  m_SizeDelta: {x: -120.1564, y: 322.3353}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &378803814330942449
 CanvasRenderer:
@@ -2691,6 +2883,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9001080203077862175}
+  - component: {fileID: 8700010006}
+  - component: {fileID: 8600010006}
   - component: {fileID: 6924968160212935436}
   - component: {fileID: 2896752769784816233}
   - component: {fileID: 6260275793164765177}
@@ -2717,9 +2911,43 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -92, y: -70.3}
-  m_SizeDelta: {x: 107.0999, y: 120}
+  m_AnchoredPosition: {x: -75.477234, y: -87}
+  m_SizeDelta: {x: 150.9544, y: 106.6}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!95 &8700010006
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8740156963060961098}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: e232a1984157d384fa9028aceb3977fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 1
+--- !u!114 &8600010006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8740156963060961098}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a5144df6c44d1e877607c30e5f00d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ButtonPressScale
 --- !u!222 &6924968160212935436
 CanvasRenderer:
   m_ObjectHideFlags: 0

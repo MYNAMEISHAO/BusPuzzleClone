@@ -7,6 +7,7 @@ namespace BusPuzzle3D
 
         public void NextLevelButton()
         {
+            AudioManager.Instance.PlayButtonClick();
             GameManager.Instance.NextLevel();
         }
 

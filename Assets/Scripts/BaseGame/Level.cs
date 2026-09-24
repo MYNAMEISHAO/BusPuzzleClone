@@ -1,7 +1,9 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
+using UnityEngine.EventSystems;
+
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -89,6 +91,17 @@ namespace BusPuzzle3D
             if (!clicked)
             {
                 return;
+            }
+            if (EventSystem.current != null)
+            {
+                if (EventSystem.current.IsPointerOverGameObject())
+                {
+                    return; 
+                }
+                if (Input.touchCount > 0 && EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId))
+                {
+                    return;
+                }
             }
             Ray ray = view.ScreenPointToRay(position);
             if (!Physics.Raycast(ray, out RaycastHit hit, 500f))

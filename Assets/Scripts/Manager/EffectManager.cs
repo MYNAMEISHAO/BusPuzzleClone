@@ -1,4 +1,3 @@
-﻿using System.Collections;
 using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
@@ -8,70 +7,87 @@ public class EffectManager : Singleton<EffectManager>
     [Header("Prefabs")]
     [SerializeField] private ParticleSystem carSmokePrefab;
     [SerializeField] private ParticleSystem slotCompletePrefab;
-
-    [Header("Smoke Settings")]
+    [Header("Positions")]
     [SerializeField] private Vector3 exhaustOffset = new Vector3(0f, 0.25f, -1f);
-
-    [Header("Slot Complete Settings")]
     [SerializeField] private Vector3 completeOffset = new Vector3(0f, 0.3f, 0f);
-    [SerializeField, Min(0f)] private float slotCompleteDuration = 2.5f; // Tổng thời gian chạy effect để Despawn
 
     private readonly Dictionary<Transform, ParticleSystem> carSmoke = new Dictionary<Transform, ParticleSystem>();
+    private readonly List<ParticleSystem> activeEffects = new List<ParticleSystem>();
+
+    private void Awake()
+    {
+        if (carSmokePrefab == null) carSmokePrefab = Resources.Load<ParticleSystem>("Prefabs/Effect/Smoke");
+        if (slotCompletePrefab == null) slotCompletePrefab = Resources.Load<ParticleSystem>("Prefabs/Effect/SlotComplete");
+    }
+
+    private void Update()
+    {
+        for (int i = activeEffects.Count - 1; i >= 0; i--)
+        {
+            ParticleSystem effect = activeEffects[i];
+            if (effect != null && effect.IsAlive(true)) continue;
+            activeEffects.RemoveAt(i);
+            if (effect != null) SimplePool.DeSpawn(effect.gameObject);
+        }
+    }
+
+    public ParticleSystem SpawnEffect(ParticleSystem prefab, Vector3 position)
+    {
+        if (prefab == null) return null;
+        ParticleSystem effect = SimplePool.Spawn(prefab, position, prefab.transform.rotation, transform);
+        effect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        effect.Play(true);
+        activeEffects.Add(effect);
+        return effect;
+    }
+
+    public void StopEffect(ParticleSystem effect, bool immediate = false)
+    {
+        if (effect == null || !activeEffects.Contains(effect)) return;
+        effect.Stop(true, immediate ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting);
+        if (!immediate) return;
+        activeEffects.Remove(effect);
+        SimplePool.DeSpawn(effect.gameObject);
+    }
 
     public void SetCarMoving(Transform car, bool moving)
     {
         if (car == null) return;
-
-        if (!carSmoke.TryGetValue(car, out ParticleSystem smoke))
+        if (!moving)
         {
-            if (!moving || carSmokePrefab == null) return;
-
-            // Spawn từ SimplePool
-            smoke = SimplePool.Spawn<ParticleSystem>(carSmokePrefab);
-            carSmoke.Add(car, smoke);
+            StopCarSmoke(car);
+            return;
+        }
+        if (!carSmoke.TryGetValue(car, out ParticleSystem smoke) || smoke == null || !activeEffects.Contains(smoke))
+        {
+            smoke = SpawnEffect(carSmokePrefab, car.TransformPoint(exhaustOffset));
+            if (smoke == null) return;
+            carSmoke[car] = smoke;
         }
         smoke.transform.position = car.TransformPoint(exhaustOffset);
         smoke.transform.rotation = car.rotation;
-        if (moving && !smoke.isEmitting) smoke.Play();
-        if (!moving && smoke.isEmitting)
-        {
-            smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-        }
     }
 
-    public void ReleaseCar(Transform car)
+    public void StopCarSmoke(Transform car, bool immediate = false)
     {
         if (car == null || !carSmoke.TryGetValue(car, out ParticleSystem smoke)) return;
-
         carSmoke.Remove(car);
-        smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-
-        // Chờ 1 giây để khói tan hết rồi mới thu hồi vào Pool
-        StartCoroutine(DelayDespawn(smoke.gameObject, 1f));
+        StopEffect(smoke, immediate);
     }
 
     public void PlaySlotComplete(Vector3 position)
     {
-        if (slotCompletePrefab == null) return;
-
-        ParticleSystem squares = SimplePool.Spawn<ParticleSystem>(slotCompletePrefab);
-        squares.transform.SetParent(transform, true);
-        squares.transform.position = position + completeOffset;
-
-        // Xoay -90 độ trục X 
-        squares.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
-
-        squares.Play();
-
-        StartCoroutine(DelayDespawn(squares.gameObject, slotCompleteDuration));
+        ParticleSystem effect = SpawnEffect(slotCompletePrefab, position + completeOffset);
+        if (effect != null) effect.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
     }
 
-    private IEnumerator DelayDespawn(GameObject obj, float delay)
+    private void OnDisable()
     {
-        yield return new WaitForSeconds(delay);
-        if (obj != null && obj.activeInHierarchy)
+        for (int i = activeEffects.Count - 1; i >= 0; i--)
         {
-            SimplePool.DeSpawn(obj);
+            if (activeEffects[i] != null) StopEffect(activeEffects[i], true);
         }
+        activeEffects.Clear();
+        carSmoke.Clear();
     }
 }

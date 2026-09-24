@@ -5,6 +5,9 @@ public class GlobalStringConfig
     //Human
     public const string ANIM_RUN = "Run";
     public const string ANIM_IDLE = "Idle";
+    public const string ANIM_SLOT_BLINK = "Blink";
+    public static readonly int ANIM_SLOT_BLINK_HASH = Animator.StringToHash(ANIM_SLOT_BLINK);
+
     //Car
     public const string ANIM_RUMBLING = "Rumbling";
     public const string ANIM_BRAKE = "Brake";

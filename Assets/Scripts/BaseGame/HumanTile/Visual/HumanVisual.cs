@@ -6,12 +6,24 @@ namespace BusPuzzle3D
     {
         [SerializeField] private Animator animator;
         [SerializeField] private TileHuman human;
+        private float baseAnimatorSpeed = 1f;
         private string currentAnim;
         private RuntimeAnimatorController currentController;
+
+        private void Awake()
+        {
+            if (animator == null) animator = GetComponentInChildren<Animator>(true);
+            if (animator != null) baseAnimatorSpeed = animator.speed;
+        }
 
         private void OnEnable()
         {
             currentAnim = null;
+        }
+
+        private void Update()
+        {
+            if (animator != null) animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
         }
 
         private void LateUpdate()

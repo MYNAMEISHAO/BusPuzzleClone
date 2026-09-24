@@ -15,10 +15,12 @@ namespace BusPuzzle3D
 
         public void PlayButton()
         {
+            AudioManager.Instance.PlayButtonClick();
             GameManager.Instance.PlayGame();
         }
         public void SettingButton()
         {
+            AudioManager.Instance.PlayButtonClick();
             UIManager.Instance.OpenUI<CvSetting>().SetState(this);
         }
     }

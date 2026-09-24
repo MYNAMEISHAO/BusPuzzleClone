@@ -32,29 +32,32 @@ public class CvSetting : UICanvas
         base.Open();
         UpdateMusicVisual(AudioManager.Instance.IsMusicEnabled);
         UpdateSoundVisual(AudioManager.Instance.IsSoundEnabled);
-        UpdateSoundVisual(AudioManager.Instance.IsSoundEnabled);
-
+        UpdateShakeVisual(AudioManager.Instance.IsShakeEnabled);
     }
 
     public void ReturnButton()
     {
+        AudioManager.Instance.PlayButtonClick();
         Close(0);
     }
 
     public void OnMusicToggleChanged()
     {
+        AudioManager.Instance.PlayButtonClick();
         AudioManager.Instance.ToggleMusic();
         UpdateMusicVisual(AudioManager.Instance.IsMusicEnabled);
     }
 
     public void OnSFXToggleChanged()
     {
+        AudioManager.Instance.PlayButtonClick();
         AudioManager.Instance.ToggleSound();
         UpdateSoundVisual(AudioManager.Instance.IsSoundEnabled);
     }
     public void OnShakeToggleChanged()
     {
-        AudioManager.Instance.ToggleShake();
+        AudioManager.Instance.PlayButtonClick();
+        AudioManager.Instance.ToggleShake();   
         UpdateShakeVisual(AudioManager.Instance.IsShakeEnabled);
     }
     private void UpdateMusicVisual(bool isOn)
@@ -83,18 +86,21 @@ public class CvSetting : UICanvas
 
     public void OnRestart()
     {
+        AudioManager.Instance.PlayButtonClick();
         GameManager.Instance.RestartGame();
         Close(0);
     }
 
     public void OnQuit()
     {
+        AudioManager.Instance.PlayButtonClick();
         Close(0);
         Application.Quit();
     }
 
     public void OnClose()
     {
-        Close(1);
+        AudioManager.Instance.PlayButtonClick();
+        Close(0);
     }
 }

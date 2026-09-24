@@ -18,6 +18,8 @@ namespace BusPuzzle3D
 
         private bool enteredState;
         private Coroutine loadingRoutine;
+        private Coroutine loseRoutine;
+        [SerializeField, Min(0f)] private float loseBlinkDuration = 2f;
 
         private void Start()
         {
@@ -59,6 +61,7 @@ namespace BusPuzzle3D
                 return;
             }
 
+            CancelLoseWarning();
             GameState oldState = CurrentState;
 
             enteredState = true;
@@ -75,6 +78,7 @@ namespace BusPuzzle3D
             switch (state)
             {
                 case GameState.Main:
+                    AudioManager.Instance.PlayMainMusic();
                     LevelManager.Instance.CurrentLevel?.StopGameplay();
 
                     UIManager.Instance.OpenUI<CvMain>()
@@ -84,6 +88,7 @@ namespace BusPuzzle3D
                     break;
 
                 case GameState.Play:
+                    AudioManager.Instance.PlayGameplayMusic();
                     if (UIManager.Instance.HasPrefab<CvGameplay>())
                     {
                         UIManager.Instance.OpenUI<CvGameplay>()
@@ -92,6 +97,7 @@ namespace BusPuzzle3D
                     break;
 
                 case GameState.Win:
+                    AudioManager.Instance.PlayComplete();
                     LevelManager.Instance.CurrentLevel?.StopGameplay();
 
                     UIManager.Instance.OpenUI<CvVictory>()
@@ -99,18 +105,37 @@ namespace BusPuzzle3D
                     break;
 
                 case GameState.Lose:
+                    AudioManager.Instance.PlayLose();
                     LevelManager.Instance.CurrentLevel?.StopGameplay();
 
-                    UIManager.Instance.OpenUI<CvLose>()
-                        .SetSortingOrder(20);
+                    loseRoutine = StartCoroutine(ShowLoseAfterWarning());
                     break;
             }
+        }
+
+        private IEnumerator ShowLoseAfterWarning()
+        {
+            WaitSlotContainer slots = LevelManager.Instance.CurrentLevel?.WaitSlots;
+            if (slots != null) slots.SetLoseWarning(true);
+            yield return new WaitForSecondsRealtime(loseBlinkDuration);
+            if (slots != null) slots.SetLoseWarning(false);
+            loseRoutine = null;
+            if (CurrentState == GameState.Lose) UIManager.Instance.OpenUI<CvLose>().SetSortingOrder(20);
+        }
+
+        private void CancelLoseWarning()
+        {
+            if (loseRoutine == null) return;
+            StopCoroutine(loseRoutine);
+            loseRoutine = null;
+            LevelManager.Instance.CurrentLevel?.WaitSlots?.SetLoseWarning(false);
         }
 
         public void LoadGame(LevelData data = null)
         {
             if (!enabled || IsLoading || CurrentState != GameState.Main)
                 return;
+            GameSpeed.SetDoubleSpeed(false);
 
             if (data != null)
                 currentLevelData = data;
@@ -257,6 +282,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            CancelLoseWarning();
             if (loadingRoutine == null) return;
 
             StopCoroutine(loadingRoutine);

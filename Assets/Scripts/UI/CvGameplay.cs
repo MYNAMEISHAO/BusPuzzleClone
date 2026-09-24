@@ -5,6 +5,9 @@ using TMPro; // Gọi namespace này để có thể tìm thấy GameManager
 
 public class CvGameplay : UICanvas
 {
+    [SerializeField] private GameObject speedOn;
+    [SerializeField] private GameObject speedOff;
+
     [Header("Gameplay Elements")]
     [SerializeField] private TextMeshProUGUI txtMessage;
     [SerializeField] private Button btnSetting;
@@ -12,11 +15,23 @@ public class CvGameplay : UICanvas
     public override void Open()
     {
         base.Open();
+        UpdateSpeedVisual();
         int level = GameManager.Instance.currentLevelData.level;
         ShowLevel(level);
     }
 
-    
+    public void OnSpeedButton()
+    {
+        AudioManager.Instance.PlayButtonClick();
+        GameSpeed.Toggle();
+        UpdateSpeedVisual();
+    }
+
+    private void UpdateSpeedVisual()
+    {
+        if (speedOn != null) speedOn.SetActive(GameSpeed.IsDoubleSpeed);
+        if (speedOff != null) speedOff.SetActive(!GameSpeed.IsDoubleSpeed);
+    }
 
     public void ShowLevel(int level)
     {
@@ -27,6 +42,7 @@ public class CvGameplay : UICanvas
     }
    public void OnSettingButton()
    {
+        AudioManager.Instance.PlayButtonClick();
         UIManager.Instance.OpenUI<CvSetting>().SetState(this);
    }
 }

@@ -53,7 +53,7 @@ namespace BusPuzzle3D {
 
         void Update()
         {
-            transform.localPosition=Vector3.Lerp(transform.localPosition,TargetPosition,1-Mathf.Exp(-8*Time.deltaTime));
+            transform.localPosition=Vector3.Lerp(transform.localPosition,TargetPosition,1-Mathf.Exp(-8*GameSpeed.DeltaTime));
         }
     }
 }

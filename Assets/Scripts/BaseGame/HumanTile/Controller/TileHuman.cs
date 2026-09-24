@@ -145,7 +145,7 @@ namespace BusPuzzle3D
             if (HasBoarded) return;
             if (TargetCar == null) return;
             if (movement == null) return;
-            movement.Tick(Time.fixedDeltaTime);
+            movement.Tick(GameSpeed.FixedDeltaTime);
         }
 
         public void StopMovement()
@@ -171,7 +171,7 @@ namespace BusPuzzle3D
         {
             if (IsBoarding)
             {
-                TickBoarding(Time.fixedDeltaTime);
+                TickBoarding(GameSpeed.FixedDeltaTime);
                 return;
             }
             CurrentState?.Tick(this);

@@ -2,22 +2,56 @@ using UnityEngine;
 namespace BusPuzzle3D {
     public class WaitSlot : MonoBehaviour 
     {
+        private Animator animator;
+        private bool blinking;
+        public WaitSlotContainer container;
+
         public bool isTaken => Car != null; 
         public Car Car {get;private set;}
-        public void OnInit(int index)
+
+        private void OnEnable()
         {
+            blinking = false;
+            Car = null;
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+            animator.Rebind();
+            animator.Update(0f);
+        }
+
+        public void SetBlinking(bool enabled)
+        {
+            if (blinking == enabled) return;
+            blinking = enabled;
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return;
+            animator.ResetTrigger(GlobalStringConfig.ANIM_SLOT_BLINK_HASH);
+            if (enabled) animator.SetTrigger(GlobalStringConfig.ANIM_SLOT_BLINK_HASH);
+            else animator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
+        }
+
+        public void OnInit(WaitSlotContainer container)
+        {
+            animator = GetComponent<Animator>();
+            if (animator != null) animator.updateMode = AnimatorUpdateMode.UnscaledTime;
             CubeVisual.Cube("Parking pad",transform,new Vector3(0,-.1f,0),new Vector3(1.9f,.16f,1.3f),-1);
-            CubeVisual.Text(transform,"P"+(index+1),new Vector3(0,.02f,-.85f),.12f);
+            this.container = container;
         }
         public void Take(Car car)
         {
             Car=car;
             car.MoveToSlot(this);
+
+            container?.RefreshWarnings();
         }
+        public void PlayCompleteEffect()
+        {
+            EffectManager.Instance.PlaySlotComplete(transform.position);
+        }
+
         public void Release()
         {
             if(Car!=null) Car.Slot=null;
             Car=null;
+            container?.RefreshWarnings();
         }
     }
 }

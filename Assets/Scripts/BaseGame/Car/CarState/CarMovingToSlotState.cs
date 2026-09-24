@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -16,12 +16,12 @@ namespace BusPuzzle3D
             if (moveDir != Vector3.zero)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(moveDir);
-                car.transform.rotation = Quaternion.Slerp(car.transform.rotation, targetRotation, car.rotationSpeed * Time.deltaTime);
+                car.transform.rotation = Quaternion.Slerp(car.transform.rotation, targetRotation, car.rotationSpeed * GameSpeed.DeltaTime);
             }
 
             if (!car.IsPathBlocked())
             {
-                car.transform.position = Vector3.MoveTowards(car.transform.position, targetPos, car.parkingSpeed * Time.deltaTime);
+                car.transform.position = Vector3.MoveTowards(car.transform.position, targetPos, car.parkingSpeed * GameSpeed.DeltaTime);
                 if ((car.transform.position - targetPos).sqrMagnitude < .0001f)
                 {
                     car.transform.localPosition = Vector3.zero;
