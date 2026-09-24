@@ -57,9 +57,13 @@ namespace BusPuzzle3D
                 freeCount++;
                 lastFree = slot;
             }
+            // Only a confirmed jam may blink occupied slots; fullness alone is not a jam.
+            bool jamWarning = loseWarning && freeCount == 0;
             foreach (WaitSlot slot in Slots)
             {
-                if (slot != null) slot.SetBlinking(loseWarning || (playing && freeCount == 1 && slot == lastFree));
+                if (slot == null) continue;
+                bool shouldBlink = jamWarning || (playing && freeCount == 1 && slot == lastFree);
+                slot.SetBlinking(shouldBlink, allowOccupied: jamWarning);
             }
         }
 

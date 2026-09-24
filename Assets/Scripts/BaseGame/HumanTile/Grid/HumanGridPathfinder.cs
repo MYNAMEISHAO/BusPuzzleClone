@@ -17,6 +17,54 @@ namespace BusPuzzle3D
             this.grid = grid;
         }
 
+        private readonly Queue<Vector2Int> exitFrontier = new Queue<Vector2Int>();
+        private readonly HashSet<Vector2Int> exitReachable = new HashSet<Vector2Int>();
+        private readonly List<TileHuman> exitCandidates = new List<TileHuman>();
+
+        // One reverse flood checks all matching humans, instead of an A* per human.
+        public bool HasAnyExit(TileHuman[,] humans, int color, Vector3 target)
+        {
+            exitCandidates.Clear();
+            foreach (TileHuman human in humans)
+            {
+                if (human == null || !human.CanDispatch || human.color != color) continue;
+                exitCandidates.Add(human);
+                grid.Include(human.transform.position);
+            }
+            if (exitCandidates.Count == 0) return false;
+            grid.Include(target);
+            Vector2Int goal = grid.WorldToCell(target);
+            exitFrontier.Clear();
+            exitReachable.Clear();
+            if (grid.IsWalkable(goal, null))
+            {
+                exitReachable.Add(goal);
+                exitFrontier.Enqueue(goal);
+            }
+            while (exitFrontier.Count > 0)
+            {
+                Vector2Int current = exitFrontier.Dequeue();
+                foreach (Vector2Int direction in Directions)
+                {
+                    Vector2Int next = current + direction;
+                    if (!grid.IsWalkable(next, null) || !exitReachable.Add(next)) continue;
+                    exitFrontier.Enqueue(next);
+                }
+            }
+            foreach (TileHuman human in exitCandidates)
+            {
+                Vector2Int start = grid.WorldToCell(human.transform.position);
+                if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) continue;
+                if (start == goal || exitReachable.Contains(start)) return true;
+                // A human may leave its own occupied cell, but not cross another human.
+                foreach (Vector2Int direction in Directions)
+                {
+                    if (exitReachable.Contains(start + direction)) return true;
+                }
+            }
+            return false;
+        }
+
         public bool HasPath(TileHuman human, Vector3 target)
         {
             grid.Include(human.transform.position);

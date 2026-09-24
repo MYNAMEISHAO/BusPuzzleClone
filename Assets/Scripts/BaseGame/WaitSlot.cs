@@ -18,13 +18,14 @@ namespace BusPuzzle3D {
             animator.Update(0f);
         }
 
-        public void SetBlinking(bool enabled)
+        public void SetBlinking(bool enabled, bool allowOccupied = false)
         {
+            enabled = enabled && (!isTaken || allowOccupied);
             if (blinking == enabled) return;
             blinking = enabled;
             if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return;
             animator.ResetTrigger(GlobalStringConfig.ANIM_SLOT_BLINK_HASH);
-            if (enabled) animator.SetTrigger(GlobalStringConfig.ANIM_SLOT_BLINK_HASH);
+            if (enabled) animator.Play(GlobalStringConfig.ANIM_SLOT_BLINK, 0, 0f);
             else animator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
         }
 
