@@ -12,6 +12,12 @@
 /[Uu]ser[Ss]ettings/
 *.log
 
+# Thư mục chứa các bản build
+/[Bb]uild/
+/[Bb]uilds/
+/Builds/
+/Build/
+
 # MemoryCaptures can get excessive in size.
 # They also could contain extremely sensitive data
 /[Mm]emoryCaptures/
