@@ -4,12 +4,11 @@ using UnityEngine.UI;
 
 public class CvSetting : UICanvas
 {
-    [SerializeField] private Image MusicOFF;
-    [SerializeField] private Image SoundOFF;
+    [SerializeField] private GameObject MusicOFF;
+    [SerializeField] private GameObject SoundOFF;
+    [SerializeField] private GameObject ShakeOFF;
 
     [SerializeField] GameObject[] buttons;
-    private bool isSoundOn;
-    private bool isMusicOn;
 
     public void SetState(UICanvas canvas)
     {
@@ -31,64 +30,71 @@ public class CvSetting : UICanvas
     public override void Open()
     {
         base.Open();
-        //isMusicOn = DataManager.Instance.GetMusic();
-        //isSoundOn = DataManager.Instance.GetSound();
+        UpdateMusicVisual(AudioManager.Instance.IsMusicEnabled);
+        UpdateSoundVisual(AudioManager.Instance.IsSoundEnabled);
+        UpdateSoundVisual(AudioManager.Instance.IsSoundEnabled);
 
-        //UpdateMusicVisual(isMusicOn);
-        //UpdateSoundVisual(isSoundOn);
-        //AudioManager.Instance.ToggleBGM(isMusicOn);
-        //AudioManager.Instance.ToggleSFX(isSoundOn);
     }
+
     public void ReturnButton()
     {
-        //AudioManager.Instance.PlaySFX(CacheString.SFX_CLICK);
         Close(0);
     }
+
     public void OnMusicToggleChanged()
     {
-        isMusicOn = !isMusicOn;
-
-        //AudioManager.Instance.ToggleBGM(isMusicOn);
-        //UpdateMusicVisual(isMusicOn);
-
-        //DataManager.Instance.SetMusic(isMusicOn);
-        //AudioManager.Instance.PlaySFX(CacheString.SFX_CLICK);
+        AudioManager.Instance.ToggleMusic();
+        UpdateMusicVisual(AudioManager.Instance.IsMusicEnabled);
     }
 
     public void OnSFXToggleChanged()
     {
-        isSoundOn = !isSoundOn;
-        //AudioManager.Instance.ToggleSFX(isSoundOn);
-        //UpdateSoundVisual(isSoundOn);
-        //DataManager.Instance.SetSound(isSoundOn);
-        //AudioManager.Instance.PlaySFX(CacheString.SFX_CLICK);
+        AudioManager.Instance.ToggleSound();
+        UpdateSoundVisual(AudioManager.Instance.IsSoundEnabled);
     }
-
+    public void OnShakeToggleChanged()
+    {
+        AudioManager.Instance.ToggleShake();
+        UpdateShakeVisual(AudioManager.Instance.IsShakeEnabled);
+    }
     private void UpdateMusicVisual(bool isOn)
     {
         if (MusicOFF != null)
         {
-            MusicOFF.enabled = !isOn;
+            MusicOFF.SetActive(!isOn);
         }
     }
+
     private void UpdateSoundVisual(bool isOn)
     {
         if (SoundOFF != null)
         {
-            SoundOFF.enabled = !isOn;
+            SoundOFF.SetActive(!isOn);
         }
     }
+    private void UpdateShakeVisual(bool isOn)
+    {
+        if (ShakeOFF != null)
+        {
+            ShakeOFF.SetActive(!isOn);
+        }
+    }
+
+
     public void OnRestart()
     {
-        //AudioManager.Instance.PlaySFX(CacheString.SFX_CLICK);
         GameManager.Instance.RestartGame();
         Close(0);
     }
+
     public void OnQuit()
     {
-        //AudioManager.Instance.PlaySFX(CacheString.SFX_CLICK);
         Close(0);
         Application.Quit();
+    }
 
+    public void OnClose()
+    {
+        Close(1);
     }
 }

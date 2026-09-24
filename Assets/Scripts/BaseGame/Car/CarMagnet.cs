@@ -27,9 +27,11 @@ namespace BusPuzzle3D
 
         public bool TryAttract(TileHuman human)
         {
-            return isActiveAndEnabled && Owner != null && Owner.isActiveAndEnabled && Owner.IsParked &&
-                human != null && human.TargetCar == Owner && Owner.HasReservation(human) &&
-                human.BeginBoarding(this, Mathf.Max(.01f, suckDuration), Mathf.Max(0f, arcHeight));
+            if (!isActiveAndEnabled || Owner == null || !Owner.isActiveAndEnabled || !Owner.IsParked) return false;
+            if (human == null || human.TargetCar != Owner || !Owner.HasReservation(human)) return false;
+            if (!human.BeginBoarding(this, Mathf.Max(.01f, suckDuration), Mathf.Max(0f, arcHeight))) return false;
+            Owner.Visual?.Tilted();
+            return true;
         }
 
         void OnTriggerEnter(Collider other) => TryAttract(other.GetComponentInParent<TileHuman>());

@@ -19,6 +19,7 @@ namespace BusPuzzle3D
         [SerializeField] private MeshRenderer colorChanged;
         public bool IsParked { get; private set; }
         [SerializeField] private CarLocalMovement movement;
+        private bool departureRequested;
 
 
         public void MoveToSlot(WaitSlot slot)
@@ -72,6 +73,8 @@ namespace BusPuzzle3D
         public void OnInit(CarData data, CarLine line)
         {
             if (Visual == null) Visual = GetComponentInChildren<CarVisual>(true);
+            Visual?.ResetAnimations();
+            departureRequested = false;
             if (hitColliders == null) hitColliders = ComponentCache.Collect<Collider>(transform);
             if (hitColliders.Length == 0)
             {
@@ -133,16 +136,29 @@ namespace BusPuzzle3D
             Boarded++;
             if (number != null) number.UpdateNumber(Remaining);
 
-            if (Remaining == 0)
-            {
-                Slot.Release();
-                if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
-                movement.DriveAway(() =>
-                {
-                    SimplePool.DeSpawn(gameObject);
-                });
-            }
+            if (Remaining != 0 || departureRequested) return;
+            departureRequested = true;
+            IsParked = false;
+            EffectManager.Instance.PlaySlotComplete(transform.position);
+            if (Visual != null) Visual.Jump(LeaveSlot);
+            else LeaveSlot();
         }
+
+        private void LeaveSlot()
+        {
+            if (!departureRequested || !isActiveAndEnabled) return;
+            departureRequested = false;
+            if (Slot != null && Slot.Car == this) Slot.Release();
+            if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
+            movement.DriveAway(() => SimplePool.DeSpawn(gameObject));
+        }
+
+        private void OnDisable()
+        {
+            departureRequested = false;
+            Visual?.ResetAnimations();
+        }
+
         public void RejectMove()
         {
             movement.Bump();

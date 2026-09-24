@@ -26,7 +26,10 @@ namespace BusPuzzle3D
         [SerializeField] private float carWidth = 1.0f;
         [SerializeField] private LayerMask carLayer;
 
+        private EffectManager effects;
         private ICarMoveState currentState; // Trạng thái hiện tại
+        Vector3 previousPosition;
+
 
         // Thuộc tính để các State có thể truy cập
         public WaitSlot TargetSlot { get; set; }
@@ -39,6 +42,9 @@ namespace BusPuzzle3D
         {
             ChangeState(null);
             OwnerCar = owner;
+            effects = EffectManager.Instance;
+            effects.ReleaseCar(transform);
+            previousPosition = transform.position;
         }
 
         public void ChangeState(ICarMoveState newState)
@@ -79,6 +85,15 @@ namespace BusPuzzle3D
         private void Update()
         {
             currentState?.UpdateState(this);
+            bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
+            if (effects != null) effects.SetCarMoving(transform, isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > 0.0000001f);
+            previousPosition = transform.position;
+
+        }
+
+        private void OnDisable()
+        {
+            if (effects != null) effects.ReleaseCar(transform);
         }
 
         // The rejected-move animation models an impact without physics collision callbacks.
