@@ -21,16 +21,45 @@ namespace BusPuzzle3D
         {
             grid.Include(human.transform.position);
             grid.Include(target);
-            return TryBuildPath(human, grid.WorldToCell(human.transform.position), grid.WorldToCell(target), checkPath);
+
+            Vector2Int start = grid.WorldToCell(human.transform.position);
+            Vector2Int goal = grid.WorldToCell(target);
+
+            bool startOK = grid.IsWalkable(start, human);
+            bool goalOK = grid.IsWalkable(goal, human);
+            bool found = TryBuildPath(human, start, goal, checkPath);
+
+            if (!found)
+            {
+                string neighbors = "";
+
+                foreach (Vector2Int direction in Directions)
+                {
+                    Vector2Int cell = start + direction;
+                    neighbors += $" {cell}={grid.IsWalkable(cell, human)}";
+                }
+
+                Debug.LogWarning(
+                    $"[PathFail] {human.name} " +
+                    $"state={human.CurrentState?.GetType().Name}, " +
+                    $"start={start}, startOK={startOK}, " +
+                    $"goal={goal}, goalOK={goalOK}, " +
+                    $"bounds={grid.Bounds}, visited={costs.Count}, " +
+                    $"neighbors:{neighbors}",
+                    human);
+            }
+
+            return found;
         }
 
         public bool TryBuildPath(TileHuman human, Vector2Int start, Vector2Int goal, List<Vector2Int> result)
         {
             result.Clear();
-            if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) return false;
             open.Clear();
             costs.Clear();
             parents.Clear();
+            if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) return false;
+            
             int heuristic = Distance(start, goal);
             open.Add((heuristic, heuristic, start.x, start.y));
             costs[start] = 0;

@@ -117,7 +117,17 @@ namespace BusPuzzle3D
             if (owner == null) return false;
             if (owner.Pathfinder == null) return false;
             if (car.magnet == null) return false;
-            return owner.Pathfinder.HasPath(this, car.ApproachPosition);
+            //return owner.Pathfinder.HasPath(this, car.ApproachPosition);
+            bool hasPath = owner.Pathfinder.HasPath(this, car.ApproachPosition);
+
+            Debug.Log(
+                $"[Dispatch] {name}: hasPath={hasPath}, " +
+                $"start={owner.NavigationGrid.WorldToCell(transform.position)}, " +
+                $"goal={owner.NavigationGrid.WorldToCell(car.ApproachPosition)}, " +
+                $"cellSize={owner.NavigationGrid.WorldCellSize}",
+                this);
+
+            return hasPath;
         }
 
         public bool BeginRun(Car car)

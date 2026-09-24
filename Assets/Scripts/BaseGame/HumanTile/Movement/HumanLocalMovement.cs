@@ -23,6 +23,8 @@ namespace BusPuzzle3D
             context.PathGuide.Start();
             context.Motor.Start();
             isRunning = true;
+            if (context.Human.x == 6 && context.Human.y == 0)
+                Debug.Log("[MoveProbe] StartMove thành công", this);
             return true;
         }
 
@@ -39,6 +41,9 @@ namespace BusPuzzle3D
                 if (context.Target.magnet.TryAttract(context.Human)) return;
             }
             Vector3 desired = context.PathGuide.GetDesiredDirection();
+            bool probe = context.Human.x == 6
+          && context.Human.y == 0
+          && Time.frameCount % 60 == 0;
             if (desired.sqrMagnitude <= .000001f)
             {
                 context.Motor.Stop();
@@ -50,7 +55,18 @@ namespace BusPuzzle3D
                 context.Motor.Stop();
                 return;
             }
-            context.Motor.Move(direction, desired, clearance, nearbyHumans, deltaTime);
+            Vector3 before = transform.position;
+
+            context.Motor.Move(
+                direction, desired, clearance, nearbyHumans, deltaTime);
+
+            if (probe)
+            {
+                Debug.Log(context.Human.name + 
+                    $" [MoveProbe] deltaTime={deltaTime}, " +
+                    $"movedImmediately={Vector3.Distance(before, transform.position):F6}",
+                    this);
+            }
         }
 
         public void Stop()

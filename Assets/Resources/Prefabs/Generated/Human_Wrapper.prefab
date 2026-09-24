@@ -72,10 +72,10 @@ MonoBehaviour:
     rotationSpeed: 720
     directionSmooth: 10
     waypointReachDistance: 0.12
-    sampleCount: 25
+    sampleCount: 15
     maxAngle: 140
     lookAhead: 1
-    probeRadius: 0.2
+    probeRadius: 0.1
     probeHeight: 0.18
     targetWeight: 6
     clearanceWeight: 4
@@ -96,7 +96,7 @@ MonoBehaviour:
     turnSlowAmount: 0.6
     obstacleSlowAmount: 0.5
     crowdSlowAmount: 0.6
-    debugMovement: 0
+    debugMovement: 1
     debugLogs: 1
     debugSteeringSamples: 0
     debugHumanName: 

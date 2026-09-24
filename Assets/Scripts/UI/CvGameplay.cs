@@ -27,8 +27,17 @@ public class CvGameplay : UICanvas
         UpdateSpeedVisual();
     }
 
+    private bool displayedDoubleSpeed;
+
+    private void LateUpdate()
+    {
+        if (displayedDoubleSpeed != GameSpeed.IsDoubleSpeed)
+            UpdateSpeedVisual();
+    }
+
     private void UpdateSpeedVisual()
     {
+        displayedDoubleSpeed = GameSpeed.IsDoubleSpeed;
         if (speedOn != null) speedOn.SetActive(GameSpeed.IsDoubleSpeed);
         if (speedOff != null) speedOff.SetActive(!GameSpeed.IsDoubleSpeed);
     }

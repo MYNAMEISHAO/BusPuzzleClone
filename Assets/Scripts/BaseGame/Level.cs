@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
@@ -70,6 +70,7 @@ namespace BusPuzzle3D
             {
                 return;
             }
+            TryAutoParkRemainingCars();
             if (view == null)
             {
                 return;
@@ -119,6 +120,35 @@ namespace BusPuzzle3D
                     TrySelectCar(car);
                     return;
                 }
+            }
+        }
+        private void TryAutoParkRemainingCars()
+        {
+            int remainingCars = 0;
+            foreach (CarLine line in CarLines.Lines)
+            {
+                remainingCars += line.Cars.Count;
+            }
+            if (remainingCars == 0) return;
+
+            int freeSlots = 0;
+            foreach (WaitSlot slot in WaitSlots.Slots)
+            {
+                if (!slot.isTaken) freeSlots++;
+            }
+            if (freeSlots != remainingCars) return;
+
+            GameSpeed.SetDoubleSpeed(true);
+            // Selection removes empty lines, so fetch the next front car anew.
+            while (CarLines.Lines.Count > 0)
+            {
+                CarLine line = CarLines.Lines[0];
+                if (line.Cars.Count == 0)
+                {
+                    CarLines.RemoveEmpty();
+                    continue;
+                }
+                if (!TrySelectCar(line.Cars[0])) break;
             }
         }
         public bool TrySelectCar(Car car)
