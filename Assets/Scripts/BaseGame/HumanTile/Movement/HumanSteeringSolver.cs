@@ -21,7 +21,8 @@ namespace BusPuzzle3D
             bestClearance = 0f;
             int count = Mathf.Max(5, config.sampleCount);
             float distance = context.PathGuide.GetSteeringDistance();
-            float continuity = Mathf.Clamp01(distance / context.Human.Owner.NavigationGrid.WorldCellSize);
+            float continuity = context.PathGuide.IsLocalMode ? 1f
+                : Mathf.Clamp01(distance / context.Human.Owner.NavigationGrid.WorldCellSize);
             for (int i = 0; i < count; i++)
             {
                 float angle = i == 0 ? 0f : ((i + 1) / 2) * config.maxAngle / (count / 2) * (i % 2 == 1 ? 1f : -1f);

@@ -13,13 +13,14 @@ namespace BusPuzzle3D
         private int version = -1;
         private Vector2Int goal;
         private bool hasPath;
+        public bool IsLocalMode { get; private set; }
         private float nextRetryTime;
         private float bestDistance = float.MaxValue;
         private float lastProgressTime;
 
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
         private float ReachDistance => Mathf.Min(context.Config.waypointReachDistance, Grid.WorldCellSize * .2f);
-        public Vector2Int? TargetCell => hasPath ? pathIndex < path.Count ? path[pathIndex] : goal : (Vector2Int?)null;
+        public Vector2Int? TargetCell => !IsLocalMode && hasPath ? pathIndex < path.Count ? path[pathIndex] : goal : (Vector2Int?)null;
 
         public HumanPathGuide(HumanMovementContext context)
         {
@@ -33,6 +34,7 @@ namespace BusPuzzle3D
 
         public void Reset()
         {
+            IsLocalMode = false;
             path.Clear();
             recovery.Clear();
             pathIndex = 0;
@@ -48,6 +50,9 @@ namespace BusPuzzle3D
             if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
             Vector3 position = context.Transform.position;
             Vector3 target = context.Target.ApproachPosition;
+            UpdateMovementMode(position);
+            if (IsLocalMode)
+                return HumanMovementMath.FlatDirection(position, target);
             Grid.Include(position);
             Grid.Include(target);
             Vector2Int targetCell = Grid.WorldToCell(target);
@@ -120,8 +125,26 @@ namespace BusPuzzle3D
             return HumanMovementMath.FlatDirection(position, waypoint);
         }
 
+        private void UpdateMovementMode(Vector3 position)
+        {
+            TileHuman[,] humans = context.Human.Owner.Grid;
+            if (humans == null) return;
+            Vector2Int cell = Grid.WorldToCell(position);
+            int width = humans.GetLength(0);
+            int height = humans.GetLength(1);
+            bool inside = cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height;
+            bool beyondMargin = cell.x < -1 || cell.y < -1 || cell.x > width || cell.y > height;
+            bool useLocal = IsLocalMode ? !inside : beyondMargin;
+            if (useLocal == IsLocalMode) return;
+            // Discard stale grid paths on either transition. The next grid tick rebuilds.
+            Reset();
+            IsLocalMode = useLocal;
+        }
         public float GetSteeringDistance()
         {
+            if (IsLocalMode)
+                return context.Target != null
+                    ? HumanMovementMath.FlatDistance(context.Transform.position, context.Target.ApproachPosition) : 0f;
             if (!hasPath) return 0f;
             return HumanMovementMath.FlatDistance(context.Transform.position, GetWaypoint());
         }

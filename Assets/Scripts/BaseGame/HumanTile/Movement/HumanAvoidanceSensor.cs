@@ -75,7 +75,7 @@ namespace BusPuzzle3D
                 allowed = Mathf.Min(allowed, Mathf.Max(0f, hitBuffer[i].distance - skin));
             }
             HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
-            if (grid != null) allowed = Mathf.Min(allowed, grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
+            if (!context.PathGuide.IsLocalMode && grid != null) allowed = Mathf.Min(allowed, grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
             return allowed;
         }
 
@@ -106,7 +106,7 @@ namespace BusPuzzle3D
                 allowed = Mathf.Min(allowed, Mathf.Max(0f, hitBuffer[i].distance - skin));
             }
             HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
-            if (grid != null) allowed = Mathf.Min(allowed,
+            if (!context.PathGuide.IsLocalMode && grid != null) allowed = Mathf.Min(allowed,
                 grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
             return allowed;
         }

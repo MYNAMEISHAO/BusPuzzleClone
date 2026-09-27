@@ -53,9 +53,14 @@ namespace BusPuzzle3D
             float turnLimit = config.maxSpeed * Mathf.Lerp(1f, .1f, Mathf.InverseLerp(20f, 100f, turnAngle));
             float distance = context.PathGuide.GetSteeringDistance();
             float approachLimit = turnAngle > 15f ? distance * config.directionSmooth * .5f : config.maxSpeed;
-            float limit = Mathf.Min(turnLimit, approachLimit);
-            speed = Mathf.MoveTowards(speed, Mathf.Min(targetSpeed, limit), config.acceleration * deltaTime);
-            speed = Mathf.Min(speed, limit);
+            // Steering slowdown must not override the configured minimum speed.
+            // Move still caps actual displacement by the waypoint and collision probe.
+            float maxSpeed = Mathf.Max(.1f, config.maxSpeed);
+            float minSpeed = Mathf.Clamp(config.minSpeed, .1f, maxSpeed);
+            float limit = Mathf.Clamp(Mathf.Min(turnLimit, approachLimit), minSpeed, maxSpeed);
+            float goalSpeed = Mathf.Clamp(targetSpeed, minSpeed, limit);
+            speed = Mathf.Clamp(Mathf.MoveTowards(speed, goalSpeed,
+                Mathf.Max(0f, config.acceleration) * deltaTime), minSpeed, limit);
         }
 
         public Vector3 PreviewDirection(Vector3 target, float deltaTime)

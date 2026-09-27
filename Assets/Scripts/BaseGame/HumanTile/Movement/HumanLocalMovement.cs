@@ -53,7 +53,7 @@ namespace BusPuzzle3D
                 return;
             }
 
-            bool outside = IsOutsideHumanArea();
+            bool outside = context.PathGuide.IsLocalMode;
             retryRemaining = Mathf.Max(0f, retryRemaining - deltaTime);
             if (!outside)
             {
@@ -100,11 +100,11 @@ namespace BusPuzzle3D
                 blockedElapsed = 0f;
                 if (best.sqrMagnitude <= .000001f)
                 {
-                    // Brake without erasing the heading; retry is bounded outside the grid.
-                    context.Motor.Brake();
-                    return;
+                    // Keep moving along the current heading while waiting to retry steering.
+                    best = context.Motor.Direction.sqrMagnitude > .000001f
+                        ? context.Motor.Direction : desired;
                 }
-                if (outside)
+                else if (outside)
                 {
                     avoidanceDirection = best;
                     turning = true;
@@ -118,16 +118,6 @@ namespace BusPuzzle3D
 
             float clearance = Mathf.Clamp01(allowed / probeDistance);
             context.Motor.Move(best, desired, clearance, nearbyHumans, deltaTime, allowed);
-        }
-
-        private bool IsOutsideHumanArea()
-        {
-            var owner = context.Human.Owner;
-            if (owner == null || owner.Grid == null || owner.NavigationGrid == null) return false;
-            Vector2Int cell = owner.NavigationGrid.WorldToCell(transform.position);
-            // One-cell margin avoids toggling the commitment at the edge of the crowd.
-            return cell.x < -1 || cell.y < -1
-                || cell.x > owner.Grid.GetLength(0) || cell.y > owner.Grid.GetLength(1);
         }
 
         private void ResetAvoidance()
