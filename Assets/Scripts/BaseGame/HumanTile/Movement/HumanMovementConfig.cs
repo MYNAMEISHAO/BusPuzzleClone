@@ -23,6 +23,12 @@ namespace BusPuzzle3D
         [Min(.01f)] public float probeRadius = .18f;
         [Min(0f)] public float probeHeight = .5f;
 
+        [Header("Reactive Avoidance")]
+        [Min(0f)] public float forwardReactionTime = .15f;
+        [Min(0f)] public float avoidanceCooldown = .35f;
+        [Min(.05f)] public float avoidanceTurnTimeout = .4f;
+        [Min(1f)] public float returnTurnSpeed = 120f;
+        [Min(.05f)] public float blockedRetryDelay = .2f;
         [Header("Score")]
         [Min(0f)] public float targetWeight = 4f;
         [Min(0f)] public float clearanceWeight = 6f;

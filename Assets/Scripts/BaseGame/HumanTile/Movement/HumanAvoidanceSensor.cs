@@ -57,7 +57,7 @@ namespace BusPuzzle3D
         public float GetClearance(Vector3 direction)
         {
             float distance = Mathf.Max(.01f, context.Config.lookAhead);
-            return Mathf.Clamp01(GetAllowedDistance(direction, distance) / distance);
+            return Mathf.Clamp01(GetMovementAllowedDistance(direction, distance) / distance);
         }
 
         public float GetAllowedDistance(Vector3 direction, float wantedDistance)
@@ -76,6 +76,38 @@ namespace BusPuzzle3D
             }
             HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
             if (grid != null) allowed = Mathf.Min(allowed, grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
+            return allowed;
+        }
+
+        // Movement probes include running humans. Path-guide probes deliberately do not,
+        // so a moving neighbour does not invalidate the static route to the car.
+        public float GetMovementAllowedDistance(Vector3 direction, float wantedDistance)
+        {
+            if (wantedDistance <= 0f || direction.sqrMagnitude <= .000001f) return 0f;
+            Vector3 position = context.Transform.position;
+            Vector3 origin = position + Vector3.up * context.Config.probeHeight;
+            float skin = Mathf.Max(0f, context.Config.collisionSkin);
+            int mask = context.Config.obstacleMask.value | humanMask;
+            int count = Physics.SphereCastNonAlloc(origin, context.Config.probeRadius,
+                direction, hitBuffer, wantedDistance + skin, mask, QueryTriggerInteraction.Ignore);
+            if (count >= hitBuffer.Length) return 0f;
+            float allowed = wantedDistance;
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = hitBuffer[i].collider;
+                if (collider == null || collider.transform == context.Transform
+                    || collider.transform.IsChildOf(context.Transform)) continue;
+                TileHuman other = collider.GetComponentInParent<TileHuman>();
+                if (other != null)
+                {
+                    if (other == context.Human || !other.isActiveAndEnabled || other.HasBoarded || other.IsBoarding) continue;
+                }
+                else if (ShouldIgnoreObstacle(collider)) continue;
+                allowed = Mathf.Min(allowed, Mathf.Max(0f, hitBuffer[i].distance - skin));
+            }
+            HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
+            if (grid != null) allowed = Mathf.Min(allowed,
+                grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
             return allowed;
         }
 

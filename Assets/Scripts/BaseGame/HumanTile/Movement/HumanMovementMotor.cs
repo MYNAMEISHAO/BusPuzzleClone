@@ -9,6 +9,8 @@ namespace BusPuzzle3D
         private Vector3 direction;
 
         public Vector3 Direction => direction;
+        public float Speed => speed;
+        public void Brake() { speed = 0f; }
 
         public HumanMovementMotor(HumanMovementContext context)
         {
@@ -21,13 +23,13 @@ namespace BusPuzzle3D
             direction = context.PathGuide.GetDesiredDirection();
         }
 
-        public void Move(Vector3 best, Vector3 desired, float clearance, int nearbyHumans, float deltaTime)
+        public void Move(Vector3 best, Vector3 desired, float clearance, int nearbyHumans, float deltaTime, float allowedDistance)
         {
             if (deltaTime <= 0f) return;
-            UpdateDirection(best, deltaTime);
+            direction = PreviewDirection(best, deltaTime);
             UpdateSpeed(best, desired, clearance, nearbyHumans, deltaTime);
             float wanted = Mathf.Min(speed * deltaTime, context.PathGuide.GetSteeringDistance());
-            float allowed = context.Sensor.GetAllowedDistance(direction, wanted);
+            float allowed = Mathf.Min(wanted, Mathf.Max(0f, allowedDistance));
             if (allowed > .001f) context.Transform.position += direction * allowed;
             if (direction.sqrMagnitude <= .000001f) return;
             context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation, Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
@@ -56,13 +58,12 @@ namespace BusPuzzle3D
             speed = Mathf.Min(speed, limit);
         }
 
-        private void UpdateDirection(Vector3 target, float deltaTime)
+        public Vector3 PreviewDirection(Vector3 target, float deltaTime)
         {
             float blend = 1f - Mathf.Exp(-context.Config.directionSmooth * deltaTime);
-            direction = direction.sqrMagnitude <= .000001f ? target : Vector3.Slerp(direction, target, blend);
-            direction.y = 0f;
-            direction.Normalize();
-            if (context.Sensor.GetAllowedDistance(direction, .05f) <= .001f) direction = target;
+            Vector3 next = direction.sqrMagnitude <= .000001f ? target : Vector3.Slerp(direction, target, blend);
+            next.y = 0f;
+            return next.normalized;
         }
     }
 }

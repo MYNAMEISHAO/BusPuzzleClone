@@ -29,7 +29,7 @@ namespace BusPuzzle3D
                 float clearance = context.Sensor.GetClearance(direction);
                 if (config.debugSteeringSamples && HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(context.Transform.position, direction * config.lookAhead, clearance <= .001f ? Color.red : Color.gray);
                 if (clearance <= .001f) continue;
-                if (context.Sensor.GetAllowedDistance(direction, .05f) <= .001f) continue;
+                if (clearance * Mathf.Max(.01f, config.lookAhead) <= .001f) continue;
                 float score = HumanMovementMath.DotScore(direction, desired) * config.targetWeight;
                 score += clearance * config.clearanceWeight;
                 score += HumanMovementMath.DotScore(direction, previous) * config.continuityWeight * continuity;

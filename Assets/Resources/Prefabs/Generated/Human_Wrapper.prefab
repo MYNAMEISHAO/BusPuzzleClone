@@ -77,6 +77,13 @@ MonoBehaviour:
     lookAhead: 1
     probeRadius: 0.1
     probeHeight: 0.18
+    overlapRecoverySpeed: 0.4
+    overlapMaxStep: 0.03
+    forwardReactionTime: 0.15
+    avoidanceCooldown: 0.35
+    avoidanceTurnTimeout: 0.4
+    returnTurnSpeed: 120
+    blockedRetryDelay: 0.2
     targetWeight: 6
     clearanceWeight: 4
     continuityWeight: 4
