@@ -10,7 +10,6 @@ namespace BusPuzzle3D
 
         public Vector3 Direction => direction;
         public float Speed => speed;
-        public void Brake() { speed = 0f; }
 
         public HumanMovementMotor(HumanMovementContext context)
         {

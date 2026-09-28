@@ -37,6 +37,14 @@ namespace BusPuzzle3D
         [Min(0f)] public float crowdWeight = 3f;
         [Min(0f)] public float sideBiasWeight = .35f;
 
+        [Header("Overlap Recovery")]
+        [Tooltip("Maximum separation speed in world units per game second. Set to 0 to disable.")]
+        [Min(0f)] public float overlapRecoverySpeed = .4f;
+        [Tooltip("Total separation distance allowed per movement tick, shared by all neighbours.")]
+        [Min(0f)] public float overlapMaxStep = .03f;
+        [Tooltip("Maximum passes over overlapping colliders per movement tick.")]
+        [Range(1, 8)] public int overlapRecoveryIterations = 4;
+
         [Header("Human Avoidance")]
         [Min(.1f)] public float separationRadius = .7f;
         [Min(.1f)] public float crowdProbeDistance = .8f;

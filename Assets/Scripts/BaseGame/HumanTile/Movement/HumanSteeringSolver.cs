@@ -11,14 +11,13 @@ namespace BusPuzzle3D
             this.context = context;
         }
 
-        public Vector3 FindBestDirection(Vector3 desired, out float bestClearance, out int nearbyHumans)
+        public Vector3 FindBestDirection(Vector3 desired, out int nearbyHumans)
         {
             HumanMovementConfig config = context.Config;
             Vector3 separation = context.Sensor.GetSeparation(out nearbyHumans);
             Vector3 previous = context.Motor.Direction;
             Vector3 best = Vector3.zero;
             float bestScore = float.MinValue;
-            bestClearance = 0f;
             int count = Mathf.Max(5, config.sampleCount);
             float distance = context.PathGuide.GetSteeringDistance();
             float continuity = context.PathGuide.IsLocalMode ? 1f
@@ -40,7 +39,6 @@ namespace BusPuzzle3D
                 if (score <= bestScore) continue;
                 bestScore = score;
                 best = direction;
-                bestClearance = clearance;
             }
             return best;
         }

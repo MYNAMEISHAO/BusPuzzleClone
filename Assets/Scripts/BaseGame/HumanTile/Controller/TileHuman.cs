@@ -8,14 +8,10 @@ namespace BusPuzzle3D
         public int x { get; private set; }
         public int y { get; private set; }
         public int color { get; private set; }
-        public int ColorIndex => color;
         public bool isClear { get; private set; }
-        public bool IsReserved => TargetCar != null;
         public bool HasBoarded { get; private set; }
         public bool IsBoarding { get; private set; }
-        public bool IsYou => humanName != null;
         public bool CanDispatch => !isClear && !HasBoarded && !IsBoarding && CurrentState == IdleState && movement != null;
-        public int DispatchFrame { get; private set; } = -1;
         public Car TargetCar { get; private set; }
         public TileHumanContainer Owner => owner;
         public IHumanState CurrentState { get; private set; }
@@ -83,7 +79,6 @@ namespace BusPuzzle3D
             IsBoarding = false;
             CurrentState = null;
             TargetCar = null;
-            DispatchFrame = -1;
             if (isClear)
             {
                 gameObject.SetActive(false);
@@ -136,7 +131,6 @@ namespace BusPuzzle3D
             if (!car.TryReserveSeat(this)) return false;
             TargetCar = car;
             isClear = true;
-            DispatchFrame = Time.frameCount;
             ChangeState(RunState);
             owner.OnDispatched(this);
             return true;

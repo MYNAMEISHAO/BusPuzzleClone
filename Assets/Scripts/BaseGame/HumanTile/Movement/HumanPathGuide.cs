@@ -20,7 +20,6 @@ namespace BusPuzzle3D
 
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
         private float ReachDistance => Mathf.Min(context.Config.waypointReachDistance, Grid.WorldCellSize * .2f);
-        public Vector2Int? TargetCell => !IsLocalMode && hasPath ? pathIndex < path.Count ? path[pathIndex] : goal : (Vector2Int?)null;
 
         public HumanPathGuide(HumanMovementContext context)
         {

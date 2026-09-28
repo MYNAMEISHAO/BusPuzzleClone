@@ -81,25 +81,6 @@ namespace BusPuzzle3D
             return cachedGridCenter + new Vector3((x - half) * cellDistance, .1f, (y - half) * cellDistance);
         }
 
-        public void CollectEligible(List<TileHuman> candidates)
-        {
-            candidates.Clear();
-            if (Grid == null) return;
-            int width = Grid.GetLength(0);
-            int height = Grid.GetLength(1);
-            for (int y = 0; y < height; y++)
-            {
-                for (int x = 0; x < width; x++)
-                {
-                    TileHuman human = Grid[x, y];
-                    if (human != null && human.CanDispatch)
-                    {
-                        candidates.Add(human);
-                    }
-                }
-            }
-        }
-
         public void UpdateNavigation(TileHuman human)
         {
             if (NavigationGrid == null || isClearing) return;

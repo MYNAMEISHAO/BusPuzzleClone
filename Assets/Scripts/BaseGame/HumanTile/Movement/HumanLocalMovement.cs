@@ -95,14 +95,32 @@ namespace BusPuzzle3D
 
             if (danger && retryRemaining <= 0f && (!committed || emergencyRetry))
             {
-                best = context.Steering.FindBestDirection(desired, out _, out nearbyHumans);
+                best = context.Steering.FindBestDirection(desired, out nearbyHumans);
                 retryRemaining = outside ? Mathf.Max(.05f, config.blockedRetryDelay) : 0f;
                 blockedElapsed = 0f;
                 if (best.sqrMagnitude <= .000001f)
                 {
+                    // Only check overlaps after an obstacle blocks movement and steering finds no escape.
+                    if (context.Sensor.RecoverOverlaps(deltaTime))
+                    {
+                        ResetAvoidance();
+                        best = context.Steering.FindBestDirection(desired, out nearbyHumans);
+                        if (best.sqrMagnitude <= .000001f)
+                        {
+                            // Recovery could not open an escape route. Move straight for this tick,
+                            // ignoring running humans while retaining static obstacle/grid checks.
+                            float straightAllowed = context.Sensor.GetAllowedDistance(desired, probeDistance);
+                            context.Motor.Stop(); // Clear smoothing so movement matches the probed direction.
+                            context.Motor.Move(desired, desired, Mathf.Clamp01(straightAllowed / probeDistance),
+                                nearbyHumans, deltaTime, straightAllowed);
+                            return;
+                        }
+                    }
+
                     // Keep moving along the current heading while waiting to retry steering.
-                    best = context.Motor.Direction.sqrMagnitude > .000001f
-                        ? context.Motor.Direction : desired;
+                    if (best.sqrMagnitude <= .000001f)
+                        best = context.Motor.Direction.sqrMagnitude > .000001f
+                            ? context.Motor.Direction : desired;
                 }
                 else if (outside)
                 {

@@ -77,8 +77,6 @@ MonoBehaviour:
     lookAhead: 1
     probeRadius: 0.1
     probeHeight: 0.18
-    overlapRecoverySpeed: 0.4
-    overlapMaxStep: 0.03
     forwardReactionTime: 0.15
     avoidanceCooldown: 0.35
     avoidanceTurnTimeout: 0.4
@@ -90,6 +88,9 @@ MonoBehaviour:
     separationWeight: 3
     crowdWeight: 2
     sideBiasWeight: 0.1
+    overlapRecoverySpeed: 0.2
+    overlapMaxStep: 0.03
+    overlapRecoveryIterations: 4
     separationRadius: 2
     crowdProbeDistance: 1.3
     crowdProbeRadius: 0.5
