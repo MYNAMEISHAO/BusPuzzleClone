@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,9 +23,9 @@ namespace BusPuzzle3D
         private bool initialized;
         private Camera view;
         private Coroutine dispatchCoroutine;
-        [SerializeField, Min(1)] private int maxCandidateChecksPerFrame = 10;
-        private readonly List<KeyValuePair<TileHuman, Car>> dispatchWave = new List<KeyValuePair<TileHuman, Car>>();
-        private readonly HashSet<TileHuman> waveHumans = new HashSet<TileHuman>();
+        [SerializeField, Min(0f), Tooltip("Delay in game seconds between individual humans leaving for a car.")]
+        private float humanDispatchDelay = .02f;
+        private bool dispatchRequested;
         private void Awake()
         {
             Instance = this;
@@ -197,113 +196,66 @@ namespace BusPuzzle3D
             if (Humans == null) return;
             if (!GameManager.Instance.IsState(GameState.Play)) return;
             if (TryDetectImmediateJam()) return;
-            dispatchSearchDirty = true;
+            dispatchRequested = true;
             if (dispatchCoroutine != null) return;
             dispatchCoroutine = StartCoroutine(DispatchRoutine());
         }
         private IEnumerator DispatchRoutine()
         {
+            // Let StartCoroutine assign its handle before dispatch events can request another scan.
             yield return null;
-            while (initialized && GameManager.Instance.IsState(GameState.Play))
+            while (dispatchRequested && initialized && GameManager.Instance.IsState(GameState.Play))
             {
-                bool scanComplete = CollectDispatchWave();
-                if (dispatchWave.Count == 0 && scanComplete) break;
+                dispatchRequested = false;
+                TileHuman[,] grid = Humans.Grid;
+                if (grid == null) break;
 
-                // The collection budget also bounds the number of dispatch attempts.
-                for (int i = 0; i < dispatchWave.Count; i++)
+                for (int y = 0; y < grid.GetLength(1); y++)
                 {
-                    if (!initialized || !GameManager.Instance.IsState(GameState.Play)) break;
-                    TileHuman human = dispatchWave[i].Key;
-                    Car car = dispatchWave[i].Value;
-                    if (human == null || car == null) continue;
-                    human.BeginRun(car);
+                    for (int x = 0; x < grid.GetLength(0); x++)
+                    {
+                        if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                        {
+                            dispatchCoroutine = null;
+                            yield break;
+                        }
+                        TileHuman human = grid[x, y];
+                        if (human == null || !human.CanDispatch) continue;
+                        bool dispatched = false;
+                        foreach (WaitSlot slot in WaitSlots.Slots)
+                        {
+                            Car car = slot != null ? slot.Car : null;
+                            if (!CanSearchCar(car) || human.color != car.color) continue;
+                            // BeginRun checks the current route and reserves a seat immediately.
+                            if (!human.BeginRun(car)) continue;
+                            dispatched = true;
+                            break;
+                        }
+                        if (!dispatched) continue;
+
+                        // No batch limit or wave pause: only space out successful departures.
+                        float remaining = Mathf.Max(0f, humanDispatchDelay);
+                        while (remaining > 0f)
+                        {
+                            yield return null;
+                            if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                            {
+                                dispatchCoroutine = null;
+                                yield break;
+                            }
+                            remaining -= GameSpeed.DeltaTime;
+                        }
+                    }
                 }
-                // Continue partial/failed scans next frame, without a wave delay.
-                yield return null;
+                // Requests received during the scan (including newly opened routes) get a fresh pass.
             }
             dispatchCoroutine = null;
             CheckGameState();
         }
-        private sealed class DispatchSearch
-        {
-            public Car Car;
-            public int Cursor;
-            public int Remaining;
-            public int WaveSeats;
-        }
-
-        private readonly List<DispatchSearch> dispatchSearches = new List<DispatchSearch>();
-        private int nextDispatchSearch;
-        private bool dispatchSearchDirty;
 
         private static bool CanSearchCar(Car car)
         {
             return car != null && car.isActiveAndEnabled && car.IsParked && car.AvailableSeats > 0;
-        }
-
-        // Returns true only after every eligible car has completed a full scan.
-        private bool CollectDispatchWave()
-        {
-            dispatchWave.Clear();
-            waveHumans.Clear();
-            TileHuman[,] grid = Humans.Grid;
-            if (grid == null || grid.Length == 0) return true;
-
-            for (int i = dispatchSearches.Count - 1; i >= 0; i--)
-            {
-                Car car = dispatchSearches[i].Car;
-                if (!CanSearchCar(car) || !WaitSlots.Slots.Exists(slot => slot.Car == car))
-                    dispatchSearches.RemoveAt(i);
-            }
-            foreach (WaitSlot slot in WaitSlots.Slots)
-            {
-                Car car = slot.Car;
-                if (!CanSearchCar(car)) continue;
-                if (dispatchSearches.Exists(search => search.Car == car)) continue;
-                dispatchSearches.Add(new DispatchSearch { Car = car, Remaining = grid.Length });
-            }
-            foreach (DispatchSearch search in dispatchSearches)
-            {
-                // Recheck previously blocked cells after a navigation/slot change,
-                // but preserve the cursor so early cells cannot starve later ones.
-                if (dispatchSearchDirty) search.Remaining = grid.Length;
-                search.WaveSeats = search.Car.AvailableSeats;
-            }
-            dispatchSearchDirty = false;
-            if (dispatchSearches.Count == 0) return true;
-
-            int budget = Mathf.Max(1, maxCandidateChecksPerFrame);
-            int width = grid.GetLength(0);
-            int skippedSearches = 0;
-            while (budget > 0)
-            {
-                nextDispatchSearch %= dispatchSearches.Count;
-                DispatchSearch search = dispatchSearches[nextDispatchSearch];
-                nextDispatchSearch = (nextDispatchSearch + 1) % dispatchSearches.Count;
-                if (search.Remaining <= 0 || search.WaveSeats <= 0)
-                {
-                    if (++skippedSearches >= dispatchSearches.Count) break;
-                    continue;
-                }
-                skippedSearches = 0;
-                int cell = search.Cursor;
-                search.Cursor = (cell + 1) % grid.Length;
-                search.Remaining--;
-                budget--;
-
-                TileHuman human = grid[cell % width, cell / width];
-                if (human == null || !human.CanDispatch) continue;
-                if (human.color != search.Car.color || waveHumans.Contains(human)) continue;
-                if (!human.CanDispatchTo(search.Car)) continue;
-                dispatchWave.Add(new KeyValuePair<TileHuman, Car>(human, search.Car));
-                waveHumans.Add(human);
-                search.WaveSeats--;
-            }
-            foreach (DispatchSearch search in dispatchSearches)
-            {
-                if (search.Remaining > 0) return false;
-            }
-            return true;
         }
 
         private bool TryDetectImmediateJam()
@@ -359,9 +311,7 @@ namespace BusPuzzle3D
         }
         private void StopDispatch()
         {
-            dispatchSearches.Clear();
-            nextDispatchSearch = 0;
-            dispatchSearchDirty = false;
+            dispatchRequested = false;
             if (dispatchCoroutine != null)
             {
                 StopCoroutine(dispatchCoroutine);
