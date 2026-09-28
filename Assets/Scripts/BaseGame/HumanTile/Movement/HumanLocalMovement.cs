@@ -7,12 +7,9 @@ namespace BusPuzzle3D
         [SerializeField] private HumanMovementConfig config = new HumanMovementConfig();
         private HumanMovementContext context;
         private bool isRunning;
-        private bool turning;
         private Vector3 avoidanceDirection;
-        private float turnElapsed;
         private float cooldownRemaining;
-        private float blockedElapsed;
-        private float retryRemaining;
+        private float escapeRemaining;
 
         public void Initialize(TileHuman owner)
         {
@@ -45,6 +42,17 @@ namespace BusPuzzle3D
             if (context.Target.magnet != null && context.Target.magnet.IsWithinRange(context.Human)
                 && context.Target.magnet.TryAttract(context.Human)) return;
 
+            if (escapeRemaining > 0f)
+            {
+                Vector3 before = transform.position;
+                context.Motor.MoveEscape(avoidanceDirection, escapeRemaining, deltaTime);
+                float moved = Vector3.Distance(before, transform.position);
+                escapeRemaining = moved > .00001f ? Mathf.Max(0f, escapeRemaining - moved) : 0f;
+                // The simulated step is complete (or a new obstacle blocked it); resume normal routing.
+                if (escapeRemaining <= .001f) { escapeRemaining = 0f; cooldownRemaining = 0f; }
+                return;
+            }
+
             Vector3 desired = context.PathGuide.GetDesiredDirection();
             if (desired.sqrMagnitude <= .000001f)
             {
@@ -53,96 +61,62 @@ namespace BusPuzzle3D
                 return;
             }
 
-            bool outside = context.PathGuide.IsLocalMode;
-            retryRemaining = Mathf.Max(0f, retryRemaining - deltaTime);
-            if (!outside)
-            {
-                turning = false;
-                cooldownRemaining = 0f;
-                retryRemaining = 0f;
-            }
-            Vector3 best = desired;
-            if (turning)
-            {
-                turnElapsed += deltaTime;
-                best = avoidanceDirection;
-                if (Vector3.Angle(context.Motor.Direction, avoidanceDirection) <= 10f
-                    || turnElapsed >= Mathf.Max(.05f, config.avoidanceTurnTimeout))
-                {
-                    turning = false;
-                    cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
-                }
-            }
-            else if (cooldownRemaining > 0f)
-            {
-                cooldownRemaining = Mathf.Max(0f, cooldownRemaining - deltaTime);
-                avoidanceDirection = Vector3.RotateTowards(avoidanceDirection, desired,
-                    Mathf.Max(1f, config.returnTurnSpeed) * Mathf.Deg2Rad * deltaTime, 0f).normalized;
-                best = avoidanceDirection;
-            }
-
-            // Probe the exact smoothed direction that the motor will use this tick.
-            Vector3 travel = context.Motor.PreviewDirection(best, deltaTime);
             float nextStep = (context.Motor.Speed + Mathf.Max(0f, config.acceleration) * deltaTime) * deltaTime;
             float reactionDistance = Mathf.Max(nextStep, context.Motor.Speed * Mathf.Max(0f, config.forwardReactionTime));
             float probeDistance = Mathf.Max(.05f, Mathf.Max(config.lookAhead, reactionDistance));
-            float allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
-            bool danger = allowed < Mathf.Max(.02f, reactionDistance);
-            blockedElapsed = danger ? blockedElapsed + deltaTime : 0f;
-            bool committed = turning || cooldownRemaining > 0f;
-            bool emergencyRetry = blockedElapsed >= Mathf.Max(.05f, config.blockedRetryDelay);
-            int nearbyHumans = 0;
 
-            if (danger && retryRemaining <= 0f && (!committed || emergencyRetry))
+            if (cooldownRemaining > 0f)
             {
-                best = context.Steering.FindBestDirection(desired, out nearbyHumans);
-                retryRemaining = outside ? Mathf.Max(.05f, config.blockedRetryDelay) : 0f;
-                blockedElapsed = 0f;
-                if (best.sqrMagnitude <= .000001f)
-                {
-                    // Only check overlaps after an obstacle blocks movement and steering finds no escape.
-                    if (context.Sensor.RecoverOverlaps(deltaTime))
-                    {
-                        ResetAvoidance();
-                        best = context.Steering.FindBestDirection(desired, out nearbyHumans);
-                        if (best.sqrMagnitude <= .000001f)
-                        {
-                            // Recovery could not open an escape route. Move straight for this tick,
-                            // ignoring running humans while retaining static obstacle/grid checks.
-                            float straightAllowed = context.Sensor.GetAllowedDistance(desired, probeDistance);
-                            context.Motor.Stop(); // Clear smoothing so movement matches the probed direction.
-                            context.Motor.Move(desired, desired, Mathf.Clamp01(straightAllowed / probeDistance),
-                                nearbyHumans, deltaTime, straightAllowed);
-                            return;
-                        }
-                    }
-
-                    // Keep moving along the current heading while waiting to retry steering.
-                    if (best.sqrMagnitude <= .000001f)
-                        best = context.Motor.Direction.sqrMagnitude > .000001f
-                            ? context.Motor.Direction : desired;
-                }
-                else if (outside)
-                {
-                    avoidanceDirection = best;
-                    turning = true;
-                    turnElapsed = 0f;
-                    cooldownRemaining = 0f;
-                }
-                travel = context.Motor.PreviewDirection(best, deltaTime);
-                // The old result cannot be reused after choosing a different direction.
-                allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
+                cooldownRemaining = Mathf.Max(0f, cooldownRemaining - deltaTime);
+                MoveDuringCooldown(desired, probeDistance, deltaTime);
+                return;
             }
 
-            float clearance = Mathf.Clamp01(allowed / probeDistance);
-            context.Motor.Move(best, desired, clearance, nearbyHumans, deltaTime, allowed);
+            Vector3 travel = context.Motor.PreviewDirection(desired, deltaTime);
+            float allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
+            if (allowed >= Mathf.Max(.02f, reactionDistance))
+            {
+                context.Sensor.ResetOverlapWait();
+                context.Motor.Move(desired, desired, Mathf.Clamp01(allowed / probeDistance), 0, deltaTime, allowed);
+                return;
+            }
+
+            Vector3 best = context.Steering.FindBestDirection(desired, out _);
+            if (best.sqrMagnitude <= .000001f)
+            {
+                Vector3 current = context.Motor.Direction.sqrMagnitude > .000001f ? context.Motor.Direction : desired;
+                if (context.Sensor.TryFindOverlapStep(current, out Vector3 escape))
+                {
+                    avoidanceDirection = escape;
+                    escapeRemaining = Mathf.Max(.01f, config.overlapEscapeStep);
+                    cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
+                    return;
+                }
+                best = desired;
+            }
+            else context.Sensor.ResetOverlapWait();
+            avoidanceDirection = best;
+            // Both outcomes start the same cooldown immediately, including recovery with no overlap.
+            cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
+            MoveDuringCooldown(desired, probeDistance, deltaTime);
+        }
+
+        private void MoveDuringCooldown(Vector3 desired, float probeDistance, float deltaTime)
+        {
+            Vector3 travel = context.Motor.PreviewDirection(avoidanceDirection, deltaTime);
+            // Do not run crowd avoidance or overlap checks during cooldown.
+            // Keep static collision/grid checks so continuing cannot cross a wall.
+            float allowed = context.Sensor.GetAllowedDistance(travel, probeDistance);
+            context.Motor.Move(avoidanceDirection, desired, Mathf.Clamp01(allowed / probeDistance),
+                0, deltaTime, allowed);
         }
 
         private void ResetAvoidance()
         {
-            turning = false;
             avoidanceDirection = Vector3.zero;
-            turnElapsed = cooldownRemaining = blockedElapsed = retryRemaining = 0f;
+            cooldownRemaining = 0f;
+            escapeRemaining = 0f;
+            context?.Sensor.ResetOverlapWait();
         }
 
         public void Stop()

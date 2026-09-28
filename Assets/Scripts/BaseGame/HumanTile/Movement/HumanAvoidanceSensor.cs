@@ -8,9 +8,10 @@ namespace BusPuzzle3D
         private readonly Collider[] overlapBuffer = new Collider[64];
         private readonly RaycastHit[] hitBuffer = new RaycastHit[64];
         private int humanMask;
+        private int wallMask;
         private Collider[] bodyColliders;
         private Collider[] recoveryBuffer = new Collider[64];
-        private Collider[] recoveryCandidates = new Collider[64];
+        private float overlapStartedAt = -1f;
 
         public HumanAvoidanceSensor(HumanMovementContext context)
         {
@@ -19,6 +20,8 @@ namespace BusPuzzle3D
 
         public void RefreshMask()
         {
+            int wallLayer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_WALL);
+            wallMask = wallLayer >= 0 ? 1 << wallLayer : 0;
             bodyColliders = context.Transform.GetComponentsInChildren<Collider>();
             humanMask = context.Config.humanMask.value;
             if (humanMask != 0) return;
@@ -26,68 +29,51 @@ namespace BusPuzzle3D
             if (layer >= 0) humanMask = 1 << layer;
         }
 
-        // Returns true while overlapping, even when no safe correction is available.
-        // Ordinary steering must not immediately undo the recovery displacement.
-        public bool RecoverOverlaps(float deltaTime)
+        public void ResetOverlapWait() => overlapStartedAt = -1f;
+
+        public bool TryFindOverlapStep(Vector3 currentDirection, out Vector3 escapeDirection)
         {
-            float budget = Mathf.Min(Mathf.Max(0f, context.Config.overlapMaxStep),
-                Mathf.Max(0f, context.Config.overlapRecoverySpeed) * deltaTime);
-            if (budget <= 0f || bodyColliders == null) return false;
+            escapeDirection = Vector3.zero;
             Physics.SyncTransforms();
             bool overlapping = false;
-            for (int pass = 0; pass < Mathf.Clamp(context.Config.overlapRecoveryIterations, 1, 8); pass++)
+            foreach (Collider body in bodyColliders)
             {
-                bool moved = false;
-                foreach (Collider body in bodyColliders)
+                if (!IsRecoveryBody(body)) continue;
+                int count = CollectRecoveryNeighbours(body.bounds, 0f);
+                for (int i = 0; i < count; i++)
                 {
-                    if (!IsRecoveryBody(body)) continue;
-                    Bounds bounds = body.bounds;
-                    int count = CollectRecoveryNeighbours(bounds, budget);
-                    if (recoveryCandidates.Length < count) System.Array.Resize(ref recoveryCandidates, recoveryBuffer.Length);
-                    System.Array.Copy(recoveryBuffer, recoveryCandidates, count);
-                    for (int i = 0; i < count; i++)
-                    {
-                        Collider other = recoveryCandidates[i];
-                        if (IgnoreRecoveryCollider(other)) continue;
-                        TileHuman human = other.GetComponentInParent<TileHuman>();
-                        if (human == null) continue;
-                        if (!Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
-                            other, other.transform.position, other.transform.rotation, out Vector3 away, out float depth)) continue;
-                        if (depth <= .00001f) continue;
-                        overlapping = true;
-                        away.y = 0f;
-                        if (away.sqrMagnitude <= .000001f) continue;
-                        away.Normalize();
-                        Vector3 delta = body.bounds.center - other.bounds.center;
-                        delta.y = 0f;
-                        // Give coincident pairs opposite, stable escape directions.
-                        if (delta.sqrMagnitude <= .000001f)
-                            away = context.Human.GetInstanceID() < human.GetInstanceID() ? Vector3.left : Vector3.right;
-                        float step = Mathf.Min(depth + .0001f, budget);
-                        HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
-                        if (!context.PathGuide.IsLocalMode && grid != null)
-                            step = Mathf.Min(step, grid.GetAllowedDistance(context.Transform.position, away, step, context.Human));
-                        // Back off when another neighbour or a wall prevents the full correction.
-                        bool corrected = false;
-                        for (int attempt = 0; attempt < 6 && step > .00001f; attempt++, step *= .5f)
-                        {
-                            Vector3 offset = away * step;
-                            if (!IsSafeRecovery(offset)) continue;
-                            context.Transform.position += offset;
-                            budget -= step;
-                            Physics.SyncTransforms();
-                            moved = true;
-                            corrected = true;
-                            break;
-                        }
-                        // Refresh the overlap query after a successful correction.
-                        if (corrected) break;
-                    }
-                    if (budget <= .00001f) return overlapping;
+                    Collider other = recoveryBuffer[i];
+                    if (IgnoreRecoveryCollider(other) || other.GetComponentInParent<TileHuman>() == null) continue;
+                    if (Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
+                        other, other.transform.position, other.transform.rotation, out _, out float depth) && depth > .00001f)
+                    { overlapping = true; break; }
                 }
-                if (!moved) break;
+                if (overlapping) break;
             }
-            return overlapping;
+            if (!overlapping) { ResetOverlapWait(); return false; }
+            if (overlapStartedAt < 0f) overlapStartedAt = GameSpeed.Time;
+            if (GameSpeed.Time - overlapStartedAt < Mathf.Max(0f, context.Config.overlapWaitTime)) return false;
+
+            currentDirection.y = 0f;
+            if (currentDirection.sqrMagnitude < .000001f) currentDirection = context.Transform.forward;
+            currentDirection = currentDirection.normalized;
+            int countDirections = Mathf.Max(5, context.Config.sampleCount);
+            float step = Mathf.Max(.01f, context.Config.overlapEscapeStep);
+            // Same angular samples as avoidance, deliberately excluding the current heading.
+            for (int i = 1; i < countDirections; i++)
+            {
+                float angle = ((i + 1) / 2) * context.Config.maxAngle / (countDirections / 2)
+                    * (i % 2 == 1 ? context.SidePreference : -context.SidePreference);
+                Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * currentDirection;
+                HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
+                if (!context.PathGuide.IsLocalMode && grid != null
+                    && grid.GetAllowedDistance(context.Transform.position, direction, step, context.Human) < step - .0001f) continue;
+                if (!IsSafeRecovery(direction * step)) continue;
+                escapeDirection = direction;
+                ResetOverlapWait();
+                return true;
+            }
+            return false;
         }
 
         private int CollectRecoveryNeighbours(Bounds bounds, float padding)
@@ -116,7 +102,7 @@ namespace BusPuzzle3D
                         other, other.transform.position, other.transform.rotation, out _, out float before);
                     bool penetrates = Physics.ComputePenetration(body, body.transform.position + offset, body.transform.rotation,
                         other, other.transform.position, other.transform.rotation, out _, out float after);
-                    if (penetrates && after > before + .000001f) return false;
+                    if (penetrates && after > .00001f) return false;
                 }
                 // Sweep the body's enclosing box so even large user-configured steps cannot cross a thin wall.
                 int hits = Physics.BoxCastNonAlloc(bounds.center, bounds.extents, offset.normalized,
@@ -129,7 +115,7 @@ namespace BusPuzzle3D
                     if (IgnoreRecoveryCollider(other)) continue;
                     bool alreadyOverlapping = Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
                         other, other.transform.position, other.transform.rotation, out _, out _);
-                    if (!alreadyOverlapping) return false;
+                    if (!alreadyOverlapping || !CanAvoid(other.GetComponentInParent<TileHuman>())) return false;
                 }
             }
             return true;
@@ -149,6 +135,29 @@ namespace BusPuzzle3D
             if (human != null) return human == context.Human || !human.isActiveAndEnabled || human.HasBoarded || human.IsBoarding;
             Car car = collider.GetComponentInParent<Car>();
             return car != null && car == context.Target;
+        }
+
+        // Mode selection must not consult grid cells or moving humans.
+        public bool HasClearWallPath(Vector3 target)
+        {
+            if (wallMask == 0) return false;
+            Vector3 delta = target - context.Transform.position;
+            delta.y = 0f;
+            float distance = delta.magnitude;
+            if (distance <= .001f) return true;
+            Vector3 origin = context.Transform.position + Vector3.up * context.Config.probeHeight;
+            int overlaps = Physics.OverlapSphereNonAlloc(origin, context.Config.probeRadius,
+                overlapBuffer, wallMask, QueryTriggerInteraction.Ignore);
+            if (overlaps == overlapBuffer.Length) return false;
+            for (int i = 0; i < overlaps; i++)
+                if (!ShouldIgnoreObstacle(overlapBuffer[i])) return false;
+            int hits = Physics.SphereCastNonAlloc(origin, context.Config.probeRadius,
+                delta / distance, hitBuffer, distance + Mathf.Max(0f, context.Config.collisionSkin),
+                wallMask, QueryTriggerInteraction.Ignore);
+            if (hits == hitBuffer.Length) return false;
+            for (int i = 0; i < hits; i++)
+                if (!ShouldIgnoreObstacle(hitBuffer[i].collider)) return false;
+            return true;
         }
 
         public Vector3 GetSeparation(out int neighborCount)

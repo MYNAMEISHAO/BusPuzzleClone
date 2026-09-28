@@ -16,7 +16,7 @@ namespace BusPuzzle3D
             startPos = car.transform.localPosition;
 
             bumpPos = startPos + new Vector3(0, 0, car.bumpDistance);
-            Debug.Log("co tong");
+            { /* Logging disabled. */ }
         }
 
         public void UpdateState(CarLocalMovement car)

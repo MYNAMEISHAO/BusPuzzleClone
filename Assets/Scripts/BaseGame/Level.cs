@@ -25,6 +25,8 @@ namespace BusPuzzle3D
         private Coroutine dispatchCoroutine;
         [SerializeField, Min(0f), Tooltip("Delay in game seconds between individual humans leaving for a car.")]
         private float humanDispatchDelay = .02f;
+        [SerializeField, Min(.1f), Tooltip("Time budget for dispatch checks per frame in milliseconds; does not limit the number of departing humans.")]
+        private float dispatchCheckBudgetMs = 1f;
         private bool dispatchRequested;
         private void Awake()
         {
@@ -204,6 +206,7 @@ namespace BusPuzzle3D
         {
             // Let StartCoroutine assign its handle before dispatch events can request another scan.
             yield return null;
+            double sliceStarted = Time.realtimeSinceStartupAsDouble;
             while (dispatchRequested && initialized && GameManager.Instance.IsState(GameState.Play))
             {
                 dispatchRequested = false;
@@ -224,6 +227,16 @@ namespace BusPuzzle3D
                         bool dispatched = false;
                         foreach (WaitSlot slot in WaitSlots.Slots)
                         {
+                            if ((Time.realtimeSinceStartupAsDouble - sliceStarted) * 1000d >= Mathf.Max(.1f, dispatchCheckBudgetMs))
+                            {
+                                yield return null;
+                                sliceStarted = Time.realtimeSinceStartupAsDouble;
+                                if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                                {
+                                    dispatchCoroutine = null;
+                                    yield break;
+                                }
+                            }
                             Car car = slot != null ? slot.Car : null;
                             if (!CanSearchCar(car) || human.color != car.color) continue;
                             // BeginRun checks the current route and reserves a seat immediately.
@@ -244,6 +257,7 @@ namespace BusPuzzle3D
                                 yield break;
                             }
                             remaining -= GameSpeed.DeltaTime;
+                            sliceStarted = Time.realtimeSinceStartupAsDouble;
                         }
                     }
                 }

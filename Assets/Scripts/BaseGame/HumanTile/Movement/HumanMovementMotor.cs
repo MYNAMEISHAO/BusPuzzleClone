@@ -34,6 +34,20 @@ namespace BusPuzzle3D
             context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation, Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
         }
 
+        public void MoveEscape(Vector3 heading, float remaining, float deltaTime)
+        {
+            // Translate along the tested segment; only the visual rotation is smoothed.
+            direction = heading;
+            float maxSpeed = Mathf.Max(.1f, context.Config.maxSpeed);
+            speed = Mathf.MoveTowards(Mathf.Max(speed, Mathf.Clamp(context.Config.minSpeed, .1f, maxSpeed)),
+                maxSpeed, Mathf.Max(0f, context.Config.acceleration) * deltaTime);
+            float step = Mathf.Min(speed * deltaTime, remaining);
+            step = context.Sensor.GetAllowedDistance(direction, step);
+            if (step > .00001f) context.Transform.position += direction * step;
+            context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation,
+                Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
+        }
+
         public void Stop()
         {
             speed = 0f;

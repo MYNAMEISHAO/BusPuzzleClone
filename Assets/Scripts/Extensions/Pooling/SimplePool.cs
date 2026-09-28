@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using System.Collections.Generic;
 using Component = UnityEngine.Component;
@@ -325,7 +325,7 @@ namespace TW.Utility.DesignPattern
 
             if (p == null)
             {
-                Debug.LogFormat("Object '{0}' wasn't spawned from a pool. Destroying it instead.", obj.name);
+                { /* Logging disabled. */ }
                 Object.Destroy(obj);
             }
             else

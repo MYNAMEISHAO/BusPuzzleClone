@@ -10,7 +10,16 @@ namespace BusPuzzle3D
         private readonly SortedSet<(int score, int heuristic, int x, int y)> open = new SortedSet<(int, int, int, int)>();
         private readonly Dictionary<Vector2Int, int> costs = new Dictionary<Vector2Int, int>();
         private readonly Dictionary<Vector2Int, Vector2Int> parents = new Dictionary<Vector2Int, Vector2Int>();
-        private readonly List<Vector2Int> checkPath = new List<Vector2Int>();
+        private readonly Dictionary<Vector2Int, HashSet<Vector2Int>> reachableByGoal
+            = new Dictionary<Vector2Int, HashSet<Vector2Int>>();
+        private int reachableVersion = -1;
+        private RectInt reachableBounds;
+        // Include the human because its own occupied cell is walkable only for itself.
+        private readonly Dictionary<(TileHuman human, Vector2Int start, Vector2Int goal), Vector2Int[]> pathCache
+            = new Dictionary<(TileHuman, Vector2Int, Vector2Int), Vector2Int[]>();
+        private int cachedVersion = -1;
+        private RectInt cachedBounds;
+        private const int MaxCachedPaths = 256;
 
         public HumanGridPathfinder(HumanNavigationGrid grid)
         {
@@ -73,36 +82,67 @@ namespace BusPuzzle3D
             Vector2Int start = grid.WorldToCell(human.transform.position);
             Vector2Int goal = grid.WorldToCell(target);
 
-            bool startOK = grid.IsWalkable(start, human);
-            bool goalOK = grid.IsWalkable(goal, human);
-            bool found = TryBuildPath(human, start, goal, checkPath);
+            if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) return false;
+            if (start == goal) return true;
+            // A parked car shares one reachability search across all matching waiting humans.
+            // Fall back for an unusual occupied goal that only this human may traverse.
+            if (!grid.IsWalkable(goal, null))
+                return TryBuildPath(human, start, goal, new List<Vector2Int>());
+            HashSet<Vector2Int> reachable = GetReachableCells(goal);
+            if (reachable.Contains(start)) return true;
+            foreach (Vector2Int direction in Directions)
+                if (reachable.Contains(start + direction)) return true;
+            return false;
+        }
 
-            if (!found)
+        private HashSet<Vector2Int> GetReachableCells(Vector2Int goal)
+        {
+            if (reachableVersion != grid.Version || !reachableBounds.Equals(grid.Bounds))
             {
-                string neighbors = "";
-
+                reachableByGoal.Clear();
+                reachableVersion = grid.Version;
+                reachableBounds = grid.Bounds;
+            }
+            if (reachableByGoal.TryGetValue(goal, out HashSet<Vector2Int> reachable)) return reachable;
+            if (reachableByGoal.Count >= MaxCachedPaths) reachableByGoal.Clear();
+            reachable = new HashSet<Vector2Int>();
+            exitFrontier.Clear();
+            reachable.Add(goal);
+            exitFrontier.Enqueue(goal);
+            while (exitFrontier.Count > 0)
+            {
+                Vector2Int current = exitFrontier.Dequeue();
                 foreach (Vector2Int direction in Directions)
                 {
-                    Vector2Int cell = start + direction;
-                    neighbors += $" {cell}={grid.IsWalkable(cell, human)}";
+                    Vector2Int next = current + direction;
+                    if (!grid.IsWalkable(next, null) || !reachable.Add(next)) continue;
+                    exitFrontier.Enqueue(next);
                 }
-
-                Debug.LogWarning(
-                    $"[PathFail] {human.name} " +
-                    $"state={human.CurrentState?.GetType().Name}, " +
-                    $"start={start}, startOK={startOK}, " +
-                    $"goal={goal}, goalOK={goalOK}, " +
-                    $"bounds={grid.Bounds}, visited={costs.Count}, " +
-                    $"neighbors:{neighbors}",
-                    human);
             }
-
-            return found;
+            reachableByGoal.Add(goal, reachable);
+            return reachable;
         }
 
         public bool TryBuildPath(TileHuman human, Vector2Int start, Vector2Int goal, List<Vector2Int> result)
         {
             result.Clear();
+            // Bounds can expand without changing Version, which may open a route around a wall.
+            if (cachedVersion != grid.Version || !cachedBounds.Equals(grid.Bounds))
+            {
+                pathCache.Clear();
+                cachedVersion = grid.Version;
+                cachedBounds = grid.Bounds;
+            }
+            var key = (human, start, goal);
+            if (pathCache.TryGetValue(key, out Vector2Int[] cachedPath))
+            {
+                if (cachedPath == null) return false;
+                result.AddRange(cachedPath);
+                return true;
+            }
+            if (pathCache.Count >= MaxCachedPaths) pathCache.Clear();
+            // Cache failures too, so repeated dispatch checks do not repeat unsuccessful searches.
+            pathCache[key] = null;
             open.Clear();
             costs.Clear();
             parents.Clear();
@@ -124,6 +164,8 @@ namespace BusPuzzle3D
                         current = parents[current];
                     }
                     result.Reverse();
+                    // Copy the route: callers may insert recovery waypoints into their own list.
+                    pathCache[key] = result.ToArray();
                     return true;
                 }
                 foreach (Vector2Int direction in Directions)

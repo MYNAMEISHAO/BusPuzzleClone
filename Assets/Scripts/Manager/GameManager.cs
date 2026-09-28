@@ -30,9 +30,7 @@ namespace BusPuzzle3D
                 !UIManager.Instance.HasPrefab<CvVictory>() ||
                 !UIManager.Instance.HasPrefab<CvLose>())
             {
-                Debug.LogError(
-                    "Thiếu prefab CvMain, CvLoad, CvVictory hoặc CvLose " +
-                    "trong Resources/Prefabs/UI.", this);
+                { /* Logging disabled. */ }
 
                 enabled = false;
                 return;
@@ -166,7 +164,7 @@ namespace BusPuzzle3D
             }
             catch (Exception exception)
             {
-                Debug.LogException(exception, this);
+                { /* Logging disabled. */ }
 
                 // Lỗi dọn level không được làm kẹt trạng thái loading.
                 try
@@ -175,7 +173,7 @@ namespace BusPuzzle3D
                 }
                 catch (Exception cleanupException)
                 {
-                    Debug.LogException(cleanupException, this);
+                    { /* Logging disabled. */ }
                 }
             }
 
@@ -241,8 +239,7 @@ namespace BusPuzzle3D
 
             if (index < 0)
             {
-                Debug.LogError(
-                    "Level hiện tại chưa có trong danh sách Levels.", this);
+                { /* Logging disabled. */ }
                 return;
             }
 
@@ -252,7 +249,7 @@ namespace BusPuzzle3D
             {
                 if (!loopLevels)
                 {
-                    Debug.Log("Đã hoàn thành tất cả level.", this);
+                    { /* Logging disabled. */ }
                     return;
                 }
 
@@ -261,7 +258,7 @@ namespace BusPuzzle3D
 
             if (levels[nextIndex] == null)
             {
-                Debug.LogError("Level tiếp theo chưa được gán.", this);
+                { /* Logging disabled. */ }
                 return;
             }
 

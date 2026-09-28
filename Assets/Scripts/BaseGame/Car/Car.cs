@@ -164,7 +164,7 @@ namespace BusPuzzle3D
         public void RejectMove()
         {
             movement.Bump();
-            Debug.Log("bij toong");
+            { /* Logging disabled. */ }
         }
         public void UpdateQueuePosition(Vector3 localPos, bool instant)
         {

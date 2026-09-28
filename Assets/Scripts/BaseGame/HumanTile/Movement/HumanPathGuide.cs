@@ -49,7 +49,7 @@ namespace BusPuzzle3D
             if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
             Vector3 position = context.Transform.position;
             Vector3 target = context.Target.ApproachPosition;
-            UpdateMovementMode(position);
+            UpdateMovementMode(target);
             if (IsLocalMode)
                 return HumanMovementMath.FlatDirection(position, target);
             Grid.Include(position);
@@ -124,16 +124,9 @@ namespace BusPuzzle3D
             return HumanMovementMath.FlatDirection(position, waypoint);
         }
 
-        private void UpdateMovementMode(Vector3 position)
+        private void UpdateMovementMode(Vector3 target)
         {
-            TileHuman[,] humans = context.Human.Owner.Grid;
-            if (humans == null) return;
-            Vector2Int cell = Grid.WorldToCell(position);
-            int width = humans.GetLength(0);
-            int height = humans.GetLength(1);
-            bool inside = cell.x >= 0 && cell.y >= 0 && cell.x < width && cell.y < height;
-            bool beyondMargin = cell.x < -1 || cell.y < -1 || cell.x > width || cell.y > height;
-            bool useLocal = IsLocalMode ? !inside : beyondMargin;
+            bool useLocal = context.Sensor.HasClearWallPath(target);
             if (useLocal == IsLocalMode) return;
             // Discard stale grid paths on either transition. The next grid tick rebuilds.
             Reset();
@@ -176,17 +169,6 @@ namespace BusPuzzle3D
         private void SkipVisibleWaypoints()
         {
             Vector3 position = context.Transform.position;
-
-            // Nếu đã có đường thẳng thông thoáng tới xe, đi tới xe.
-            if (CanMoveDirectly(context.Target.ApproachPosition))
-            {
-                bool changed = pathIndex < path.Count || recovery.Count > 0;
-                pathIndex = path.Count;
-                recovery.Clear();
-                recoveryIndex = 0;
-                if (changed) ResetProgress();
-                return;
-            }
 
             // Chọn waypoint xa nhất có thể đi thẳng tới trong 6 ô tiếp theo.
             int lastIndex = Mathf.Min(pathIndex + 6, path.Count - 1);

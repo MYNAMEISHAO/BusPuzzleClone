@@ -12,7 +12,7 @@ namespace BusPuzzle3D
 
         public static void Warning(HumanMovementContext context, string message)
         {
-            if (IsEnabled(context) && context.Config.debugLogs) Debug.LogWarning($"[MOVE][{context.Human.name}] {message}", context.Human);
+            if (IsEnabled(context) && context.Config.debugLogs) { /* Logging disabled. */ }
         }
     }
 }

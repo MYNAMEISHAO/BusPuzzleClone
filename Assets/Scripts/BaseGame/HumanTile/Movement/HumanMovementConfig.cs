@@ -26,9 +26,6 @@ namespace BusPuzzle3D
         [Header("Reactive Avoidance")]
         [Min(0f)] public float forwardReactionTime = .15f;
         [Min(0f)] public float avoidanceCooldown = .35f;
-        [Min(.05f)] public float avoidanceTurnTimeout = .4f;
-        [Min(1f)] public float returnTurnSpeed = 120f;
-        [Min(.05f)] public float blockedRetryDelay = .2f;
         [Header("Score")]
         [Min(0f)] public float targetWeight = 4f;
         [Min(0f)] public float clearanceWeight = 6f;
@@ -37,13 +34,11 @@ namespace BusPuzzle3D
         [Min(0f)] public float crowdWeight = 3f;
         [Min(0f)] public float sideBiasWeight = .35f;
 
-        [Header("Overlap Recovery")]
-        [Tooltip("Maximum separation speed in world units per game second. Set to 0 to disable.")]
-        [Min(0f)] public float overlapRecoverySpeed = .4f;
-        [Tooltip("Total separation distance allowed per movement tick, shared by all neighbours.")]
-        [Min(0f)] public float overlapMaxStep = .03f;
-        [Tooltip("Maximum passes over overlapping colliders per movement tick.")]
-        [Range(1, 8)] public int overlapRecoveryIterations = 4;
+        [Header("Overlap Escape")]
+        [Tooltip("Wait in game seconds after overlap is first detected before testing escape steps.")]
+        [Min(0f)] public float overlapWaitTime = .2f;
+        [Tooltip("World-space distance of the simulated escape step. The human walks this distance normally.")]
+        [Min(.01f)] public float overlapEscapeStep = .5f;
 
         [Header("Human Avoidance")]
         [Min(.1f)] public float separationRadius = .7f;
