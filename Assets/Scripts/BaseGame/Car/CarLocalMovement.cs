@@ -24,7 +24,8 @@ namespace BusPuzzle3D
         public float turnAngle = -90f;
 
         [Header("Hiệu ứng Báo lỗi (Đâm xe)")]
-        public float bumpDistance = 0.8f; // Quãng đường nhích lên
+        [Min(0f), Tooltip("Quãng nhích lên cố định trước khi phanh và lùi, dùng khi xe bị từ chối đi.")]
+        public float bumpDistance = 0.8f;
         public float bumpSpeed = 20f;
 
         private EffectManager effects;

@@ -72,8 +72,8 @@ MonoBehaviour:
     rotationSpeed: 720
     directionSmooth: 10
     waypointReachDistance: 0.12
-    sampleCount: 10
-    maxAngle: 140
+    sampleCount: 20
+    maxAngle: 180
     lookAhead: 1
     probeRadius: 0.1
     probeHeight: 0.18

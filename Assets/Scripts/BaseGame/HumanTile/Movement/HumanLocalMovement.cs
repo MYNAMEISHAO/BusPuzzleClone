@@ -10,6 +10,7 @@ namespace BusPuzzle3D
         private Vector3 avoidanceDirection;
         private float cooldownRemaining;
         private float escapeRemaining;
+        private bool needsInitialAvoidance;
 
         public void Initialize(TileHuman owner)
         {
@@ -18,6 +19,7 @@ namespace BusPuzzle3D
             context.Initialize(owner);
             ResetAvoidance();
             isRunning = false;
+            needsInitialAvoidance = false;
         }
 
         public bool StartMove(Car car)
@@ -27,6 +29,8 @@ namespace BusPuzzle3D
             context.PathGuide.Start();
             context.Motor.Start();
             ResetAvoidance();
+            // Evaluate on the first movement tick, after every member of the wave has entered RunState.
+            needsInitialAvoidance = true;
             isRunning = true;
             return true;
         }
@@ -73,12 +77,17 @@ namespace BusPuzzle3D
             }
 
             Vector3 travel = context.Motor.PreviewDirection(desired, deltaTime);
-            float allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
-            if (allowed >= Mathf.Max(.02f, reactionDistance))
+            bool initialAvoidance = needsInitialAvoidance;
+            needsInitialAvoidance = false;
+            if (!initialAvoidance)
             {
-                context.Sensor.ResetOverlapWait();
-                context.Motor.Move(desired, desired, Mathf.Clamp01(allowed / probeDistance), 0, deltaTime, allowed);
-                return;
+                float allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
+                if (allowed >= Mathf.Max(.02f, reactionDistance))
+                {
+                    context.Sensor.ResetOverlapWait();
+                    context.Motor.Move(desired, desired, Mathf.Clamp01(allowed / probeDistance), 0, deltaTime, allowed);
+                    return;
+                }
             }
 
             Vector3 best = context.Steering.FindBestDirection(desired, out _);
@@ -122,6 +131,7 @@ namespace BusPuzzle3D
         public void Stop()
         {
             isRunning = false;
+            needsInitialAvoidance = false;
             ResetAvoidance();
             if (context == null) return;
             context.Motor.Stop();
@@ -131,6 +141,7 @@ namespace BusPuzzle3D
         public void Shutdown()
         {
             isRunning = false;
+            needsInitialAvoidance = false;
             ResetAvoidance();
             context?.Reset();
         }

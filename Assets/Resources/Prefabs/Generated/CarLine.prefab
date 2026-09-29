@@ -45,4 +45,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLine
   TargetPosition: {x: 0, y: 0, z: 0}
-  carSpacing: 5
+  carSpacing: 4.5

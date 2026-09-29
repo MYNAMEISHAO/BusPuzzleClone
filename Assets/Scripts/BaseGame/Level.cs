@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,8 +24,8 @@ namespace BusPuzzle3D
         private bool initialized;
         private Camera view;
         private Coroutine dispatchCoroutine;
-        [SerializeField, Min(0f), Tooltip("Delay in game seconds between individual humans leaving for a car.")]
-        private float humanDispatchDelay = .02f;
+        [SerializeField, Min(0f), Tooltip("Delay in game seconds between dispatch waves.")]
+        private float dispatchWaveDelay = .1f;
         [SerializeField, Min(.1f), Tooltip("Time budget for dispatch checks per frame in milliseconds; does not limit the number of departing humans.")]
         private float dispatchCheckBudgetMs = 1f;
         private bool dispatchRequested;
@@ -178,7 +179,7 @@ namespace BusPuzzle3D
             if (slot == null)
             {
                 Message = "Waiting area is full";
-                car.Visual?.Brake();
+                car.RejectMove();
                 return false;
             }
             CarLine line = car.Line;
@@ -205,30 +206,26 @@ namespace BusPuzzle3D
         }
         private IEnumerator DispatchRoutine()
         {
-            // Let StartCoroutine assign its handle before dispatch events can request another scan.
             yield return null;
-            double sliceStarted = Time.realtimeSinceStartupAsDouble;
+            var wave = new List<KeyValuePair<TileHuman, Car>>();
+            var seats = new Dictionary<Car, int>();
             while (dispatchRequested && initialized && GameManager.Instance.IsState(GameState.Play))
             {
                 dispatchRequested = false;
+                wave.Clear();
+                seats.Clear();
                 TileHuman[,] grid = Humans.Grid;
                 if (grid == null) break;
                 bool restartScan = false;
+                double sliceStarted = Time.realtimeSinceStartupAsDouble;
 
-                // Lowest row first, then leftmost column. Re-evaluate this priority
-                // after every departure instead of continuing past newly opened routes.
+                // Freeze eligibility before departures open new cells. Lower rows, then left.
                 for (int y = 0; y < grid.GetLength(1) && !restartScan; y++)
                 {
                     for (int x = 0; x < grid.GetLength(0) && !restartScan; x++)
                     {
-                        if (!initialized || !GameManager.Instance.IsState(GameState.Play))
-                        {
-                            dispatchCoroutine = null;
-                            yield break;
-                        }
                         TileHuman human = grid[x, y];
                         if (human == null || !human.CanDispatch) continue;
-                        bool dispatched = false;
                         foreach (WaitSlot slot in WaitSlots.Slots)
                         {
                             if ((Time.realtimeSinceStartupAsDouble - sliceStarted) * 1000d >= Mathf.Max(.1f, dispatchCheckBudgetMs))
@@ -240,41 +237,42 @@ namespace BusPuzzle3D
                                     dispatchCoroutine = null;
                                     yield break;
                                 }
-                                // A route or parked car may have changed while yielding.
-                                // Earlier cells must get priority before this candidate.
-                                if (dispatchRequested)
-                                {
-                                    restartScan = true;
-                                    break;
-                                }
+                                // Do not dispatch a stale snapshot after a slot/navigation change.
+                                if (dispatchRequested) { restartScan = true; break; }
                             }
                             Car car = slot != null ? slot.Car : null;
                             if (!CanSearchCar(car) || human.color != car.color) continue;
-                            // BeginRun checks the current route and reserves a seat immediately.
-                            if (!human.BeginRun(car)) continue;
-                            dispatched = true;
+                            if (!seats.TryGetValue(car, out int available)) available = car.AvailableSeats;
+                            if (available <= 0 || !human.CanDispatchTo(car)) continue;
+                            wave.Add(new KeyValuePair<TileHuman, Car>(human, car));
+                            seats[car] = available - 1;
                             break;
-                        }
-                        if (!dispatched) continue;
-                        restartScan = true;
-                        dispatchRequested = true;
-
-                        // No batch limit or wave pause: only space out successful departures.
-                        float remaining = Mathf.Max(0f, humanDispatchDelay);
-                        while (remaining > 0f)
-                        {
-                            yield return null;
-                            if (!initialized || !GameManager.Instance.IsState(GameState.Play))
-                            {
-                                dispatchCoroutine = null;
-                                yield break;
-                            }
-                            remaining -= GameSpeed.DeltaTime;
-                            sliceStarted = Time.realtimeSinceStartupAsDouble;
                         }
                     }
                 }
-                // Each successful departure starts a new priority scan after its delay.
+                if (restartScan) continue;
+
+                bool departed = false;
+                foreach (var candidate in wave)
+                {
+                    if (!initialized || !GameManager.Instance.IsState(GameState.Play)) break;
+                    if (candidate.Key == null || !CanSearchCar(candidate.Value)) continue;
+                    departed |= candidate.Key.BeginRun(candidate.Value);
+                }
+                if (!departed) break;
+                dispatchRequested = true;
+                float remaining = Mathf.Max(0f, dispatchWaveDelay);
+                // Always yield once, even when the configured delay is zero.
+                do
+                {
+                    yield return null;
+                    if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                    {
+                        dispatchCoroutine = null;
+                        yield break;
+                    }
+                    remaining -= GameSpeed.DeltaTime;
+                } while (remaining > 0f);
             }
             dispatchCoroutine = null;
             CheckGameState();

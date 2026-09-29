@@ -5,39 +5,23 @@ namespace BusPuzzle3D
 {
     public class CarNumber : MonoBehaviour
     {
-        [SerializeField] private TextMeshProUGUI textMesh;
-        [SerializeField] private Transform followPoint;
-        private Camera mainCam;
-        private bool textCached;
+        [SerializeField] private TextMeshPro textMesh;
+
         private void Awake()
         {
-            mainCam = Camera.main;
             CacheText();
         }
+
         private void CacheText()
         {
-            if (textMesh == null)
-            {
-                var texts = ComponentCache.Collect<TextMeshProUGUI>(transform);
-                if (texts.Length > 0) textMesh = texts[0];
-            }
+            if (textMesh == null) textMesh = GetComponentInChildren<TextMeshPro>(true);
+            if (textMesh != null) textMesh.raycastTarget = false;
         }
+
         public void UpdateNumber(int num)
         {
             CacheText();
-            if (textMesh != null)
-            {
-                textMesh.text = num.ToString();
-            }
-        }
-        private void LateUpdate()
-        {
-            if (mainCam != null)
-            {
-                transform.rotation = mainCam.transform.rotation;
-                if (followPoint != null) transform.position = followPoint.position;
-            }
+            if (textMesh != null) textMesh.text = num.ToString();
         }
     }
 }
-
