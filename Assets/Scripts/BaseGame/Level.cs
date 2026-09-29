@@ -52,7 +52,7 @@ namespace BusPuzzle3D
                 {
                     continue;
                 }
-                CarLine line = SimplePool.Spawn<CarLine>(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform.position, null);
+                CarLine line = SimplePool.Spawn<CarLine>(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform);
                 line.OnInit(lineData);
                 CarLines.Add(line);
             }
@@ -178,6 +178,7 @@ namespace BusPuzzle3D
             if (slot == null)
             {
                 Message = "Waiting area is full";
+                car.Visual?.Brake();
                 return false;
             }
             CarLine line = car.Line;
@@ -212,10 +213,13 @@ namespace BusPuzzle3D
                 dispatchRequested = false;
                 TileHuman[,] grid = Humans.Grid;
                 if (grid == null) break;
+                bool restartScan = false;
 
-                for (int y = 0; y < grid.GetLength(1); y++)
+                // Lowest row first, then leftmost column. Re-evaluate this priority
+                // after every departure instead of continuing past newly opened routes.
+                for (int y = 0; y < grid.GetLength(1) && !restartScan; y++)
                 {
-                    for (int x = 0; x < grid.GetLength(0); x++)
+                    for (int x = 0; x < grid.GetLength(0) && !restartScan; x++)
                     {
                         if (!initialized || !GameManager.Instance.IsState(GameState.Play))
                         {
@@ -236,6 +240,13 @@ namespace BusPuzzle3D
                                     dispatchCoroutine = null;
                                     yield break;
                                 }
+                                // A route or parked car may have changed while yielding.
+                                // Earlier cells must get priority before this candidate.
+                                if (dispatchRequested)
+                                {
+                                    restartScan = true;
+                                    break;
+                                }
                             }
                             Car car = slot != null ? slot.Car : null;
                             if (!CanSearchCar(car) || human.color != car.color) continue;
@@ -245,6 +256,8 @@ namespace BusPuzzle3D
                             break;
                         }
                         if (!dispatched) continue;
+                        restartScan = true;
+                        dispatchRequested = true;
 
                         // No batch limit or wave pause: only space out successful departures.
                         float remaining = Mathf.Max(0f, humanDispatchDelay);
@@ -261,7 +274,7 @@ namespace BusPuzzle3D
                         }
                     }
                 }
-                // Requests received during the scan (including newly opened routes) get a fresh pass.
+                // Each successful departure starts a new priority scan after its delay.
             }
             dispatchCoroutine = null;
             CheckGameState();

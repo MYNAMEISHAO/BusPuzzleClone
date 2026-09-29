@@ -16,7 +16,7 @@ namespace BusPuzzle3D
         public int Boarded { get; private set; }
         public CarMagnet magnet;
         public Vector3 ApproachPosition => magnet.transform.position;
-        [SerializeField] private MeshRenderer colorChanged;
+        [SerializeField] private MeshRenderer[] colorChanged;
         public bool IsParked { get; private set; }
         [SerializeField] private CarLocalMovement movement;
         private bool departureRequested;
@@ -34,7 +34,6 @@ namespace BusPuzzle3D
         {
             IsParked = true;
             AudioManager.Instance.PlayCarBrake();
-            Visual?.Rumbling();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
 
@@ -120,14 +119,17 @@ namespace BusPuzzle3D
         private void ApplyColor()
         {
             if (colorChanged == null) return;
-            Material[] materials = colorChanged.sharedMaterials;
-            if (materials.Length == 0) return;
-
-            for (int index = 0; index < materials.Length; index++)
+            Material carMaterial = GlobalColorConfig.Instance.Get(color).carMaterial;
+            if (carMaterial == null) return;
+            foreach (var mesh in colorChanged)
             {
-                materials[index] = GlobalColorConfig.Instance.Get(color).carMaterial;
+                if (mesh == null) continue;
+                Material[] materials = mesh.sharedMaterials;
+                if (materials.Length == 0) continue;
+                // Slot 0 is the painted surface; preserve glass, trim and other material slots.
+                materials[0] = carMaterial;
+                mesh.sharedMaterials = materials;
             }
-            colorChanged.sharedMaterials = materials;
         }
 
         public void Board(TileHuman human)
@@ -142,8 +144,7 @@ namespace BusPuzzle3D
             AudioManager.Instance.PlayCarFull();
             IsParked = false;
             Slot?.PlayCompleteEffect();
-            if (Visual != null) Visual.Jump(LeaveSlot);
-            else LeaveSlot();
+            LeaveSlot();
         }
 
         private void LeaveSlot()

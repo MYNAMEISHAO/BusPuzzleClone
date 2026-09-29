@@ -10,6 +10,12 @@ namespace BusPuzzle3D
         public float parkingSpeed = 8f;
         public float rotationSpeed = 10f;
 
+        [Header("Đường cong vào bãi")]
+        [Min(.1f), Tooltip("Độ dài tay lái của đường cong, theo tỷ lệ khoảng cách tới bãi.")]
+        public float parkingCurveBend = .4f;
+        [Min(0f), Tooltip("Khoảng đi thẳng theo hướng slot trước khi dừng, tính bằng world unit.")]
+        public float parkingStraightDistance = 1.5f;
+
         [Header("Hiệu ứng Rời đi (Drive Away)")]
         public float pullOutDistance = 2.5f;
         public float pullOutSpeed = 8f;
@@ -20,11 +26,6 @@ namespace BusPuzzle3D
         [Header("Hiệu ứng Báo lỗi (Đâm xe)")]
         public float bumpDistance = 0.8f; // Quãng đường nhích lên
         public float bumpSpeed = 20f;
-
-        [Header("Cảm biến chống đè xe")]
-        [SerializeField] private float brakeDistance = 2.5f;
-        [SerializeField] private float carWidth = 1.0f;
-        [SerializeField] private LayerMask carLayer;
 
         private EffectManager effects;
         private bool wasMoving;
@@ -84,8 +85,10 @@ namespace BusPuzzle3D
         }
         private void Update()
         {
+            Vector3 previousForward = transform.forward;
             currentState?.UpdateState(this);
             bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
+            OwnerCar?.Visual?.UpdateTurnLean(Vector3.SignedAngle(previousForward, transform.forward, Vector3.up), driving);
             bool moving = isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > 0.0000001f;
             if (moving && !wasMoving) AudioManager.Instance.PlayCarDrive();
             wasMoving = moving;
@@ -103,49 +106,40 @@ namespace BusPuzzle3D
         public void PlayBumpImpact()
         {
             OwnerCar?.Visual?.Brake();
-            var line = OwnerCar != null ? OwnerCar.Line : null;
-            if (line == null) return;
+        }
+
+        // Only cars still belonging to the same queue constrain forward movement.
+        public Vector3 LimitQueuePosition(Vector3 wanted)
+        {
+            CarLine line = OwnerCar != null ? OwnerCar.Line : null;
+            if (line == null || wanted.z <= transform.localPosition.z) return wanted;
             int index = line.Cars.IndexOf(OwnerCar);
-            if (index > 0) line.Cars[index - 1].Visual?.Brake();
-        }
-
-        public bool IsPathBlocked()
-        {
-            float scaledDistance = brakeDistance * transform.lossyScale.z;
-            float scaledWidth = carWidth * transform.lossyScale.x;
-
-            Vector3 sensorOrigin = transform.position + Vector3.up * 0.5f;
-            Vector3 halfExtents = new Vector3(scaledWidth / 2f, 0.5f, 0.1f);
-
-            if (Physics.BoxCast(sensorOrigin, halfExtents, transform.forward, out RaycastHit hit, transform.rotation, scaledDistance, carLayer))
+            if (index <= 0) return wanted;
+            Car ahead = line.Cars[index - 1];
+            if (ahead == null || ahead.Line != line) return wanted;
+            BoxCollider ownBody = GetComponent<BoxCollider>();
+            BoxCollider frontBody = ahead.GetComponent<BoxCollider>();
+            float limit;
+            if (ownBody != null && frontBody != null)
             {
-                Car carAhead = hit.collider.GetComponentInParent<Car>();
-                if (carAhead != null && carAhead != OwnerCar && !carAhead.IsParked)
-                {
-                    return true;
-                }
+                float ownFront = ProjectBoxEdge(ownBody, line.transform, true) - transform.localPosition.z;
+                float frontRear = ProjectBoxEdge(frontBody, line.transform, false);
+                limit = frontRear - ownFront - .01f;
             }
-            return false;
+            else limit = ahead.transform.localPosition.z - line.CarSpacing;
+            // Never move backwards to repair an existing overlap during a forward step.
+            wanted.z = Mathf.Min(wanted.z, Mathf.Max(transform.localPosition.z, limit));
+            return wanted;
         }
 
-#if UNITY_EDITOR
-        private void OnDrawGizmosSelected()
+        private static float ProjectBoxEdge(BoxCollider box, Transform line, bool front)
         {
-            if (currentState == null || currentState is CarDrivingAwayState) return;
-
-            float scaledDistance = brakeDistance * transform.lossyScale.z;
-            float scaledWidth = carWidth * transform.lossyScale.x;
-
-            Vector3 sensorOrigin = transform.position + Vector3.up * 0.5f;
-            Vector3 center = sensorOrigin + transform.forward * (scaledDistance / 2f);
-            Vector3 size = new Vector3(scaledWidth, 1f, scaledDistance);
-
-            Gizmos.color = new Color(1, 0, 0, 0.3f);
-            Matrix4x4 oldMatrix = Gizmos.matrix;
-            Gizmos.matrix = Matrix4x4.TRS(center, transform.rotation, Vector3.one);
-            Gizmos.DrawWireCube(Vector3.zero, size);
-            Gizmos.matrix = oldMatrix;
+            Vector3 half = box.size * .5f;
+            float center = line.InverseTransformPoint(box.transform.TransformPoint(box.center)).z;
+            float radius = Mathf.Abs(line.InverseTransformVector(box.transform.TransformVector(Vector3.right * half.x)).z)
+                + Mathf.Abs(line.InverseTransformVector(box.transform.TransformVector(Vector3.up * half.y)).z)
+                + Mathf.Abs(line.InverseTransformVector(box.transform.TransformVector(Vector3.forward * half.z)).z);
+            return center + (front ? radius : -radius);
         }
-#endif
     }
 }

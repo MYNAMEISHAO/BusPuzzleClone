@@ -25,9 +25,12 @@ namespace BusPuzzle3D
             if (currentPhase == Phase.Forward)
             {
                 // Giật mạnh lên trước
-                car.transform.localPosition = Vector3.MoveTowards(car.transform.localPosition, bumpPos, car.bumpSpeed * GameSpeed.DeltaTime);
+                Vector3 wanted = Vector3.MoveTowards(car.transform.localPosition, bumpPos, car.bumpSpeed * GameSpeed.DeltaTime);
+                Vector3 allowed = car.LimitQueuePosition(wanted);
+                bool hitFrontCar = allowed.z < wanted.z - .00001f;
+                car.transform.localPosition = allowed;
 
-                if (Vector3.Distance(car.transform.localPosition, bumpPos) < 0.01f)
+                if (hitFrontCar || Vector3.Distance(car.transform.localPosition, bumpPos) < 0.01f)
                 {
                     car.PlayBumpImpact();
                     currentPhase = Phase.Backward; // Đụng rồi thì nảy lại

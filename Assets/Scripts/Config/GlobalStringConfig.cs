@@ -9,16 +9,14 @@ public class GlobalStringConfig
     public static readonly int ANIM_SLOT_BLINK_HASH = Animator.StringToHash(ANIM_SLOT_BLINK);
 
     //Car
+    public const string ANIM_PARKING = "Parking";
+    public const string ANIM_PARKING_REVERSE = "ParkingReverse";
+    public static readonly int ANIM_PARKING_HASH = Animator.StringToHash(ANIM_PARKING);
+    public static readonly int ANIM_PARKING_REVERSE_HASH = Animator.StringToHash(ANIM_PARKING_REVERSE);
     public const string ANIM_RUMBLING = "Rumbling";
     public const string ANIM_BRAKE = "Brake";
-    public const string ANIM_RUMBLING_REVERSE = "RumblingReverse";
-    public const string ANIM_JUMP = "Jump";
-    public const string ANIM_TILTED = "Tilted";
     public static readonly int ANIM_RUMBLING_HASH = Animator.StringToHash(ANIM_RUMBLING);
     public static readonly int ANIM_BRAKE_HASH = Animator.StringToHash(ANIM_BRAKE);
-    public static readonly int ANIM_RUMBLING_REVERSE_HASH = Animator.StringToHash(ANIM_RUMBLING_REVERSE);
-    public static readonly int ANIM_JUMP_HASH = Animator.StringToHash(ANIM_JUMP);
-    public static readonly int ANIM_TILTED_HASH = Animator.StringToHash(ANIM_TILTED);
 
     public const string LAYER_HUMAN = "Human";
     public const string LAYER_CAR = "Car";

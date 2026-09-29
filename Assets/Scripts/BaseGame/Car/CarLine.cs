@@ -44,11 +44,9 @@ namespace BusPuzzle3D {
         }
         public void SetCenterTarget(Vector3 target, bool animate)
         {
-            if ((TargetPosition - target).sqrMagnitude < .000001f) return;
-            float shift = target.x - transform.localPosition.x;
             TargetPosition = target;
-            if (!animate || Mathf.Abs(shift) < .001f) return;
-            foreach (var car in Cars) car.Visual?.Rumbling(shift < 0f);
+            // Initial layout must be anchored immediately, including reused pooled lines.
+            if (!animate) transform.localPosition = target;
         }
 
         void Update()

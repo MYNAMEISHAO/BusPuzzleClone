@@ -69,7 +69,6 @@ namespace BusPuzzle3D
 
                 if (pullOutTime >= 1f)
                 {
-                    car.OwnerCar?.Visual?.Rumbling();
                     currentPhase = Phase.DriveAway;
                 }
             }

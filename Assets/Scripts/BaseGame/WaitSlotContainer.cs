@@ -83,6 +83,7 @@ namespace BusPuzzle3D
         private void CreateNewSlot()
         {
             WaitSlot slot = SimplePool.Spawn<WaitSlot>(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
+            slot.transform.localRotation = GlobalPrefabConfig.Instance.WaitSlotPrefab.transform.localRotation;
             Slots.Add(slot);
             slot.OnInit(this);
         }

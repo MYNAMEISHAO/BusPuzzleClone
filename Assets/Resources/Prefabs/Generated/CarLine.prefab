@@ -44,6 +44,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c81b6b6ac00daf54e8a4fc80d262dae1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLine
-  poolType: 3
   TargetPosition: {x: 0, y: 0, z: 0}
-  carSpacing: 3
+  carSpacing: 5

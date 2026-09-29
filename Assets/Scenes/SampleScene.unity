@@ -1316,7 +1316,7 @@ Transform:
   m_GameObject: {fileID: 2667149031468008339}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -5.67}
+  m_LocalPosition: {x: 0, y: 0, z: -3.69}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1336,7 +1336,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.WaitSlotContainer
   currentSlotCount: 5
-  slotSpacing: 1.8
+  slotSpacing: 3
 --- !u!212 &1187943731583242133
 SpriteRenderer:
   serializedVersion: 2
@@ -1552,7 +1552,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb79f0e316e2c32469c9dc90c783370f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLineContainer
-  columnSpacing: 1.5
+  columnSpacing: 2.5
 --- !u!65 &2854681598041620211
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1642,7 +1642,7 @@ Transform:
   m_GameObject: {fileID: 2496586180474021829}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -11.7}
+  m_LocalPosition: {x: 0, y: 0, z: -14.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1711,7 +1711,7 @@ Transform:
   m_GameObject: {fileID: 3245988234778739771}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.1, z: 0}
+  m_LocalPosition: {x: 0, y: 0.1, z: 2.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1865,8 +1865,8 @@ Transform:
   m_GameObject: {fileID: 8176935789132070464}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.1, z: -19}
-  m_LocalScale: {x: 30, y: 49.7, z: 20}
+  m_LocalPosition: {x: 0, y: 0.1, z: -17.4}
+  m_LocalScale: {x: 30, y: 55, z: 20}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4123636968226377953}

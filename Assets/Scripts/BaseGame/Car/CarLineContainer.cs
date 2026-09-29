@@ -20,6 +20,8 @@ namespace BusPuzzle3D {
          public void Add(CarLine line)
          {
             line.transform.SetParent(transform,false);
+            line.transform.localPosition = Vector3.zero;
+            line.transform.localRotation = Quaternion.identity;
             Lines.Add(line);
             Recenter();
          }

@@ -4,33 +4,92 @@ namespace BusPuzzle3D
 {
     public class CarMovingToSlotState : ICarMoveState
     {
-        public void Enter(CarLocalMovement car) { }
+        private const int Samples = 64;
+        private readonly float[] lengths = new float[Samples + 1];
+        private Vector3 start, control1, control2, entry, destination;
+        private Quaternion destinationRotation;
+        private float curveLength, straightLength, travelled;
+
+        public void Enter(CarLocalMovement car)
+        {
+            if (car.TargetSlot == null) return;
+            car.OwnerCar?.Visual?.BeginParkingApproach();
+            BuildRoute(car);
+        }
+
+        private void BuildRoute(CarLocalMovement car)
+        {
+            start = car.transform.position;
+            destination = car.TargetSlot.transform.position;
+            destinationRotation = car.TargetSlot.transform.rotation;
+            Vector3 forward = Vector3.ProjectOnPlane(car.transform.forward, Vector3.up).normalized;
+            Vector3 slotForward = Vector3.ProjectOnPlane(car.TargetSlot.transform.forward, Vector3.up).normalized;
+            float distance = Vector3.Distance(start, destination);
+            straightLength = Mathf.Min(Mathf.Max(0f, car.parkingStraightDistance), distance * .4f);
+            entry = destination - slotForward * straightLength;
+            float handle = Mathf.Max(.01f, Vector3.Distance(start, entry) * Mathf.Clamp(car.parkingCurveBend, .1f, 1f));
+            control1 = start + forward * handle;
+            control2 = entry - slotForward * handle;
+            lengths[0] = 0f;
+            Vector3 previous = start;
+            for (int i = 1; i <= Samples; i++)
+            {
+                Vector3 point = Position((float)i / Samples);
+                lengths[i] = lengths[i - 1] + Vector3.Distance(previous, point);
+                previous = point;
+            }
+            curveLength = lengths[Samples];
+            travelled = 0f;
+        }
 
         public void UpdateState(CarLocalMovement car)
         {
             if (car.TargetSlot == null) return;
+            // Slots may be rearranged while a car is approaching. Preserve the current heading.
+            if ((car.TargetSlot.transform.position - destination).sqrMagnitude > .0001f
+                || Quaternion.Angle(car.TargetSlot.transform.rotation, destinationRotation) > .1f)
+                BuildRoute(car);
 
-            Vector3 targetPos = car.TargetSlot.transform.position;
-            Vector3 moveDir = (targetPos - car.transform.position).normalized;
-
-            if (moveDir != Vector3.zero)
+            float total = curveLength + straightLength;
+            travelled = Mathf.Min(total, travelled + Mathf.Max(0f, car.parkingSpeed) * GameSpeed.DeltaTime);
+            Vector3 previousForward = car.transform.forward;
+            if (travelled < curveLength)
             {
-                Quaternion targetRotation = Quaternion.LookRotation(moveDir);
-                car.transform.rotation = Quaternion.Slerp(car.transform.rotation, targetRotation, car.rotationSpeed * GameSpeed.DeltaTime);
+                int sample = 1;
+                while (sample < Samples && lengths[sample] < travelled) sample++;
+                float fraction = Mathf.InverseLerp(lengths[sample - 1], lengths[sample], travelled);
+                float t = (sample - 1 + fraction) / Samples;
+                Vector3 heading = Tangent(t);
+                heading.y = 0f;
+                car.transform.position = Position(t);
+                // Head follows the curve tangent; independent rotation smoothing would cause sliding.
+                if (heading.sqrMagnitude > .000001f) car.transform.rotation = Quaternion.LookRotation(heading);
             }
-
-            if (!car.IsPathBlocked())
+            else
             {
-                car.transform.position = Vector3.MoveTowards(car.transform.position, targetPos, car.parkingSpeed * GameSpeed.DeltaTime);
-                if ((car.transform.position - targetPos).sqrMagnitude < .0001f)
-                {
-                    car.transform.localPosition = Vector3.zero;
-                    car.transform.localRotation = Quaternion.identity;
-
-                    car.OnArrivalCallback?.Invoke();
-                    car.ChangeState(null); // Đỗ xong -> Idle
-                }
+                float t = straightLength > .00001f ? (travelled - curveLength) / straightLength : 1f;
+                car.transform.SetPositionAndRotation(Vector3.Lerp(entry, destination, t), destinationRotation);
             }
+            car.OwnerCar?.Visual?.UpdateTurnLean(Vector3.SignedAngle(previousForward, car.transform.forward, Vector3.up), true);
+            if (travelled < total) return;
+            car.transform.SetPositionAndRotation(destination, destinationRotation);
+            car.ChangeState(null);
+            car.OwnerCar?.Visual?.Parking();
+            car.OnArrivalCallback?.Invoke();
+        }
+
+        private Vector3 Position(float t)
+        {
+            float u = 1f - t;
+            return u * u * u * start + 3f * u * u * t * control1
+                + 3f * u * t * t * control2 + t * t * t * entry;
+        }
+
+        private Vector3 Tangent(float t)
+        {
+            float u = 1f - t;
+            return 3f * u * u * (control1 - start) + 6f * u * t * (control2 - control1)
+                + 3f * t * t * (entry - control2);
         }
 
         public void Exit(CarLocalMovement car) { }
