@@ -1,10 +1,12 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 public class AudioManager : Singleton<AudioManager>
 {
     private const string MusicKey = "BusPuzzleClone.Audio.MusicEnabled";
     private const string SoundKey = "BusPuzzleClone.Audio.SoundEnabled";
     private const string ShakeKey = "BusPuzzleClone.Audio.ShakeEnabled";
+    private readonly HashSet<AudioSource> carDriveSources = new HashSet<AudioSource>();
 
     [SerializeField] private AudioSource musicSource;
     [SerializeField] private AudioSource soundSource;
@@ -16,9 +18,11 @@ public class AudioManager : Singleton<AudioManager>
     [Header("SFX")]
     [SerializeField] private AudioClip humanBoardSfx;
     [SerializeField] private AudioClip carDriveSfx;
+    [SerializeField] private AudioClip carLeaveSfx;
     [SerializeField] private AudioClip carBrakeSfx;
+    [SerializeField] private AudioClip carCrashSfx;
     [SerializeField] private AudioClip carFullSfx;
-    [SerializeField] private AudioClip completeSfx;
+    [SerializeField] private AudioClip winSfx;
     [SerializeField] private AudioClip loseSfx;
     [SerializeField] private AudioClip buttonClickSfx;
 
@@ -51,6 +55,8 @@ public class AudioManager : Singleton<AudioManager>
     {
         IsSoundEnabled = enabled;
         soundSource.mute = !enabled;
+        carDriveSources.RemoveWhere(source => source == null);
+        foreach (var source in carDriveSources) source.mute = !enabled;
         PlayerPrefs.SetInt(SoundKey, enabled ? 1 : 0);
         PlayerPrefs.Save();
     }
@@ -102,10 +108,33 @@ public class AudioManager : Singleton<AudioManager>
         PlaySfx(humanBoardSfx);
     }
 
-    public void PlayCarDrive()
+    public void PlayCarDrive(AudioSource source)
     {
-        PlaySfx(carDriveSfx);
+        if (source == null || carDriveSfx == null) return;
+        source.clip = carDriveSfx;
+        source.loop = true;
+        source.playOnAwake = false;
+        source.spatialBlend = 0f;
+        if (soundSource != null)
+        {
+            source.outputAudioMixerGroup = soundSource.outputAudioMixerGroup;
+            source.volume = soundSource.volume;
+        }
+        source.mute = !IsSoundEnabled;
+        carDriveSources.Add(source);
+        source.Play();
     }
+
+    public void StopCarDrive(AudioSource source)
+    {
+        if (source == null) return;
+        source.Stop();
+        source.clip = null;
+        carDriveSources.Remove(source);
+    }
+
+    public void PlayCarCrash() => PlaySfx(carCrashSfx);
+    public void PlayCarLeave() => PlaySfx(carLeaveSfx);
 
     public void PlayCarBrake()
     {
@@ -119,7 +148,7 @@ public class AudioManager : Singleton<AudioManager>
 
     public void PlayComplete()
     {
-        PlaySfx(completeSfx);
+        PlaySfx(winSfx);
     }
 
     public void PlayLose()

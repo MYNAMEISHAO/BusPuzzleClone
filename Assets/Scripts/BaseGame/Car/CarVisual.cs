@@ -13,6 +13,11 @@ public class CarVisual : MonoBehaviour
     [SerializeField] private float distanceMultiplier = 1f;
     private static readonly int BlockHash = Animator.StringToHash("Block");
     private Vector3 bodyRestPosition;
+    private BusPuzzle3D.Car ownerCar;
+    private BusPuzzle3D.Car blockImpactTarget;
+    private bool blockImpactPending;
+    // Peak forward displacement in the Block clip (frame 14 at 60 fps).
+    private const float BlockImpactTime = 14f / 60f;
     [Header("Parking sway")]
     [Tooltip("Small: peak turn speed below this threshold, in degrees per game second.")]
     [SerializeField, Min(0f)] private float smallSwingAngle = 30f;
@@ -37,6 +42,7 @@ public class CarVisual : MonoBehaviour
 
     private void Awake()
     {
+        ownerCar = GetComponentInParent<BusPuzzle3D.Car>();
         if (carAnimator == null) carAnimator = GetComponentInChildren<Animator>(true);
         if (carAnimator != null) baseAnimatorSpeed = carAnimator.speed;
         if (carAnimator != null)
@@ -57,6 +63,28 @@ public class CarVisual : MonoBehaviour
     }
     private void LateUpdate()
     {
+        if (blockImpactPending && CanAnimate())
+        {
+            AnimatorStateInfo state = carAnimator.GetCurrentAnimatorStateInfo(0);
+            if (state.shortNameHash == BlockHash && state.normalizedTime * state.length >= BlockImpactTime)
+            {
+                blockImpactPending = false;
+                var line = ownerCar != null ? ownerCar.Line : null;
+                int index = line != null ? line.Cars.IndexOf(ownerCar) : -1;
+                if (distanceMultiplier > 0f && index > 0 && blockImpactTarget != null
+                    && blockImpactTarget.isActiveAndEnabled && blockImpactTarget.Line == line
+                    && line.Cars[index - 1] == blockImpactTarget)
+                {
+                    blockImpactTarget.Visual?.Brake(true);
+                    AudioManager.Instance.PlayCarCrash();
+                }
+                else if (index == 0 && blockImpactTarget == null)
+                {
+                    AudioManager.Instance.PlayCarCrash();
+                }
+                blockImpactTarget = null;
+            }
+        }
         if (brakeRequested && CanAnimate() && IsStateActive(GlobalStringConfig.ANIM_BRAKE_HASH)) brakeRequested = false;
         if (leanPivot != null)
         {
@@ -143,19 +171,26 @@ public class CarVisual : MonoBehaviour
         brakeRequested = false;
         targetLean = 0f;
         ResetTriggers();
+        var line = ownerCar != null ? ownerCar.Line : null;
+        int index = line != null ? line.Cars.IndexOf(ownerCar) : -1;
+        blockImpactTarget = index > 0 ? line.Cars[index - 1] : null;
+        blockImpactPending = index >= 0;
         carAnimator.Play(BlockHash, 0, 0f);
     }
 
-    public void Brake()
+    public void Brake(bool restart = false)
     {
-        if (!CanAnimate() || IsBraking) return;
+        if (!CanAnimate() || (!restart && IsBraking)) return;
         scaleParkingSway = false;
         brakeRequested = true;
         ResetTriggers();
-        carAnimator.SetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
+        if (restart) carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
+        else carAnimator.SetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
     }
     public void ResetAnimations()
     {
+        blockImpactPending = false;
+        blockImpactTarget = null;
         trackingParkingTurn = scaleParkingSway = false;
         peakParkingTurnSpeed = 0f;
         selectedParkingMultiplier = Vector3.one;
@@ -182,6 +217,8 @@ public class CarVisual : MonoBehaviour
     }
     private void ResetTriggers()
     {
+        blockImpactPending = false;
+        blockImpactTarget = null;
         carAnimator.ResetTrigger(BlockHash);
         carAnimator.ResetTrigger(GlobalStringConfig.ANIM_RUMBLING_HASH);
         carAnimator.ResetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);

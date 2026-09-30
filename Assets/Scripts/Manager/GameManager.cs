@@ -95,7 +95,6 @@ namespace BusPuzzle3D
                     break;
 
                 case GameState.Win:
-                    AudioManager.Instance.PlayComplete();
                     LevelManager.Instance.CurrentLevel?.StopGameplay();
 
                     UIManager.Instance.OpenUI<CvVictory>()
@@ -103,7 +102,6 @@ namespace BusPuzzle3D
                     break;
 
                 case GameState.Lose:
-                    AudioManager.Instance.PlayLose();
                     LevelManager.Instance.CurrentLevel?.StopGameplay();
 
                     loseRoutine = StartCoroutine(ShowLoseAfterWarning());

@@ -21,6 +21,8 @@ namespace BusPuzzle3D
         public bool IsParked { get; private set; }
         [SerializeField] private CarLocalMovement movement;
         private bool departureRequested;
+        private AudioSource driveSource;
+        private AudioManager driveAudioManager;
 
 
         public void MoveToSlot(WaitSlot slot)
@@ -28,14 +30,21 @@ namespace BusPuzzle3D
             Slot = slot;
             IsParked = false;
             transform.SetParent(slot.transform, true);
+            if (driveSource == null)
+            {
+                driveSource = gameObject.AddComponent<AudioSource>();
+                driveSource.playOnAwake = false;
+            }
+            driveAudioManager = AudioManager.Instance;
+            driveAudioManager.PlayCarDrive(driveSource);
             movement.MoveTo(slot, OnArrivalDone);
         }
 
         private void OnArrivalDone()
         {
+            StopDriveSound();
             IsParked = true;
             doorVisual?.Open();
-            AudioManager.Instance.PlayCarBrake();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
 
@@ -154,6 +163,7 @@ namespace BusPuzzle3D
         private void LeaveSlot()
         {
             if (!departureRequested || !isActiveAndEnabled) return;
+            AudioManager.Instance.PlayCarLeave();
             doorVisual?.Close();
             departureRequested = false;
             if (Slot != null && Slot.Car == this) Slot.Release();
@@ -163,8 +173,15 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            StopDriveSound();
             departureRequested = false;
             Visual?.ResetAnimations();
+        }
+
+        private void StopDriveSound()
+        {
+            if (driveAudioManager != null) driveAudioManager.StopCarDrive(driveSource);
+            else if (driveSource != null) driveSource.Stop();
         }
 
         public void RejectMove()

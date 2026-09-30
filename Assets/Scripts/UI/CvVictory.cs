@@ -4,6 +4,11 @@ namespace BusPuzzle3D
 {
     public class CvVictory : UICanvas
     {
+        public override void Open()
+        {
+            base.Open();
+            AudioManager.Instance.PlayComplete();
+        }
 
         public void NextLevelButton()
         {

@@ -15,6 +15,8 @@ namespace BusPuzzle3D
         public float parkingCurveBend = .4f;
         [Min(0f), Tooltip("Khoảng đi thẳng theo hướng slot trước khi dừng, tính bằng world unit.")]
         public float parkingStraightDistance = 1.5f;
+        [Min(0f), Tooltip("Phát tiếng phanh khi quãng đường còn lại tới điểm đỗ nhỏ hơn khoảng này (world unit).")]
+        public float parkingBrakeSoundDistance = 2f;
 
         [Header("Hiệu ứng Rời đi (Drive Away)")]
         public float pullOutDistance = 2.5f;
@@ -29,7 +31,6 @@ namespace BusPuzzle3D
         public float bumpSpeed = 20f;
 
         private EffectManager effects;
-        private bool wasMoving;
         private Vector3 previousPosition;
         private ICarMoveState currentState; // Trạng thái hiện tại
 
@@ -44,7 +45,6 @@ namespace BusPuzzle3D
         {
             ChangeState(null);
             OwnerCar = owner;
-            wasMoving = false;
             effects = EffectManager.Instance;
             effects.StopCarSmoke(transform);
         }
@@ -89,15 +89,12 @@ namespace BusPuzzle3D
             bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
             OwnerCar?.Visual?.UpdateTurnLean(Vector3.SignedAngle(previousForward, transform.forward, Vector3.up), driving);
             bool moving = isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > 0.0000001f;
-            if (moving && !wasMoving) AudioManager.Instance.PlayCarDrive();
-            wasMoving = moving;
             if (effects != null) effects.SetCarMoving(transform, moving);
             previousPosition = transform.position;
         }
 
         private void OnDisable()
         {
-            wasMoving = false;
             if (effects != null) effects.StopCarSmoke(transform);
         }
 

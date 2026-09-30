@@ -21,7 +21,7 @@ namespace BusPuzzle3D
         public void UpdateNumber(int num)
         {
             CacheText();
-            if (textMesh != null) textMesh.text = num.ToString();
+            if (textMesh != null) textMesh.text = num > 0 ? num.ToString() : string.Empty;
         }
     }
 }

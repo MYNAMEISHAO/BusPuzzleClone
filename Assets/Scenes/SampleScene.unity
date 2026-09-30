@@ -1321,12 +1321,14 @@ MonoBehaviour:
   musicMainClip: {fileID: 8300000, guid: 78d7b7b4861dc734f9998c1f063cded8, type: 3}
   musicGameClip: {fileID: 8300000, guid: 48afdcacf829aa341910cd4ca8e51e7c, type: 3}
   humanBoardSfx: {fileID: 8300000, guid: 552bb4174068f644faa195314b7d8af1, type: 3}
-  carDriveSfx: {fileID: 0}
-  carBrakeSfx: {fileID: 0}
-  carFullSfx: {fileID: 0}
-  completeSfx: {fileID: 0}
-  loseSfx: {fileID: 0}
-  buttonClickSfx: {fileID: 0}
+  carDriveSfx: {fileID: 8300000, guid: 79e366b386b081e4695aa2cb385f8883, type: 3}
+  carLeaveSfx: {fileID: 8300000, guid: 79e366b386b081e4695aa2cb385f8883, type: 3}
+  carBrakeSfx: {fileID: 8300000, guid: 7af6beed20add4e4ba4151d77cabf881, type: 3}
+  carCrashSfx: {fileID: 8300000, guid: 65c40f6ce6b9c1342abb4192db02ac9c, type: 3}
+  carFullSfx: {fileID: 8300000, guid: 52320e590bf774734a288886eba557ba, type: 3}
+  winSfx: {fileID: 8300000, guid: 2667a0a008b044e218b63df62e2be749, type: 3}
+  loseSfx: {fileID: 8300000, guid: a0ca8964c08d54c5dbebf245bdc474ca, type: 3}
+  buttonClickSfx: {fileID: 8300000, guid: ffb159a21c8a04135a5616979c828fab, type: 3}
 --- !u!1 &8500100001
 GameObject:
   m_ObjectHideFlags: 0

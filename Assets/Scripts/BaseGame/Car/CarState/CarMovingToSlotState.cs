@@ -9,9 +9,11 @@ namespace BusPuzzle3D
         private Vector3 start, control1, control2, entry, destination;
         private Quaternion destinationRotation;
         private float curveLength, straightLength, travelled;
+        private bool brakeSoundPlayed;
 
         public void Enter(CarLocalMovement car)
         {
+            brakeSoundPlayed = false;
             if (car.TargetSlot == null) return;
             car.OwnerCar?.Visual?.BeginParkingApproach();
             BuildRoute(car);
@@ -71,6 +73,11 @@ namespace BusPuzzle3D
                 car.transform.SetPositionAndRotation(Vector3.Lerp(entry, destination, t), destinationRotation);
             }
             car.OwnerCar?.Visual?.UpdateTurnLean(Vector3.SignedAngle(previousForward, car.transform.forward, Vector3.up), true);
+            if (!brakeSoundPlayed && total - travelled <= Mathf.Max(0f, car.parkingBrakeSoundDistance))
+            {
+                brakeSoundPlayed = true;
+                AudioManager.Instance.PlayCarBrake();
+            }
             if (travelled < total) return;
             car.transform.SetPositionAndRotation(destination, destinationRotation);
             car.ChangeState(null);

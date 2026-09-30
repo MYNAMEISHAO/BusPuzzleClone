@@ -1033,7 +1033,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff4787e6394f0184aab95efc4b947416, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  carAnimator: {fileID: 0}
+  carAnimator: {fileID: 3846453226062905648}
   turnLeanAngle: 15
   turnLeanSpeed: 15
   distanceMultiplier: 1.5
@@ -1042,7 +1042,7 @@ MonoBehaviour:
   bigSwingAngle: 1000
   smallSwingParkingMultiplier: {x: 1, y: 0, z: 0}
   normalSwingParkingMultiplier: {x: 1, y: 1, z: 1}
-  bigSwingParkingMultiplier: {x: 1.75, y: 1.75, z: 1.75}
+  bigSwingParkingMultiplier: {x: 1.5, y: 1.5, z: 1.5}
 --- !u!1 &7420947772646865063
 GameObject:
   m_ObjectHideFlags: 0
