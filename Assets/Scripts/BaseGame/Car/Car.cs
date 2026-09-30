@@ -9,6 +9,7 @@ namespace BusPuzzle3D
     public class Car : MonoBehaviour
     {
         public CarVisual Visual { get; private set; }
+        private DoorVisual doorVisual;
         public int quantity { get; private set; }
         public int color { get; private set; }
         public int ColorIndex => color;
@@ -33,6 +34,7 @@ namespace BusPuzzle3D
         private void OnArrivalDone()
         {
             IsParked = true;
+            doorVisual?.Open();
             AudioManager.Instance.PlayCarBrake();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
         }
@@ -74,6 +76,8 @@ namespace BusPuzzle3D
         {
             if (Visual == null) Visual = GetComponentInChildren<CarVisual>(true);
             Visual?.ResetAnimations();
+            if (doorVisual == null) doorVisual = GetComponentInChildren<DoorVisual>(true);
+            doorVisual?.ResetClosed();
             departureRequested = false;
             if (hitColliders == null) hitColliders = ComponentCache.Collect<Collider>(transform);
             if (hitColliders.Length == 0)
@@ -150,6 +154,7 @@ namespace BusPuzzle3D
         private void LeaveSlot()
         {
             if (!departureRequested || !isActiveAndEnabled) return;
+            doorVisual?.Close();
             departureRequested = false;
             if (Slot != null && Slot.Car == this) Slot.Release();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();

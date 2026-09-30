@@ -500,14 +500,44 @@ MeshRenderer:
   m_CastShadows: 0
   m_ReceiveShadows: 0
   m_DynamicOccludee: 0
+  m_StaticShadowCaster: 0
   m_MotionVectors: 0
   m_LightProbeUsage: 0
   m_ReflectionProbeUsage: 0
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
+  m_RendererPriority: 0
   m_Materials:
   - {fileID: 914672783429123891, guid: 2a583dada87f38f468ce421d09f9c2bc, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
+  m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!114 &8128083744247321144
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -597,9 +627,12 @@ MonoBehaviour:
   m_margin: {x: 0, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
+  _SortingLayer: 0
+  _SortingLayerID: 0
+  _SortingOrder: 0
   m_hasFontAssetChanged: 0
-  m_baseMaterial: {fileID: 0}
-  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+  m_renderer: {fileID: 1216334836236918780}
+  m_maskType: 0
 --- !u!1 &2359360061374987926
 GameObject:
   m_ObjectHideFlags: 0
@@ -624,6 +657,7 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2359360061374987926}
+  serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -696,8 +730,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 5.8181252, y: 1.5773666, z: 7.9636335}
-  m_Center: {x: 0.023179749, y: 1.0574394, z: -0.13135672}
+  m_Size: {x: 5.0947437, y: 1.5773666, z: 7.420061}
+  m_Center: {x: 0.000084730294, y: 1.0574394, z: -0.40314293}
 --- !u!1 &3074466414991033585
 GameObject:
   m_ObjectHideFlags: 0
@@ -999,9 +1033,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff4787e6394f0184aab95efc4b947416, type: 3}
   m_Name: 
   m_EditorClassIdentifier: '::'
-  animator: {fileID: 3846453226062905648}
-  turnLeanAngle: 7
+  carAnimator: {fileID: 0}
+  turnLeanAngle: 15
   turnLeanSpeed: 15
+  distanceMultiplier: 1.5
+  smallSwingAngle: 150
+  normalSwingAngle: 300
+  bigSwingAngle: 1000
+  smallSwingParkingMultiplier: {x: 1, y: 0, z: 0}
+  normalSwingParkingMultiplier: {x: 1, y: 1, z: 1}
+  bigSwingParkingMultiplier: {x: 1.75, y: 1.75, z: 1.75}
 --- !u!1 &7420947772646865063
 GameObject:
   m_ObjectHideFlags: 0
@@ -1013,6 +1054,8 @@ GameObject:
   - component: {fileID: 8567686061660255339}
   - component: {fileID: 6820761832016981837}
   - component: {fileID: 5478270149577620522}
+  - component: {fileID: 991972594886840761}
+  - component: {fileID: 7194038720364901123}
   m_Layer: 7
   m_Name: door_br
   m_TagString: Untagged
@@ -1093,6 +1136,41 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!95 &991972594886840761
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7420947772646865063}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: f27c568aa97613a4aa2f14e32f4620dd, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7194038720364901123
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7420947772646865063}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e7a2f08e7b594cf6b8913788a01f46c2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DoorVisual
+  animator: {fileID: 991972594886840761}
 --- !u!1 &7583841124434922728
 GameObject:
   m_ObjectHideFlags: 0
@@ -1119,7 +1197,7 @@ Transform:
   m_GameObject: {fileID: 7583841124434922728}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 3.14}
+  m_LocalPosition: {x: 0, y: 0, z: 3.7}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

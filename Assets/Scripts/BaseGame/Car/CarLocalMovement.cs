@@ -79,10 +79,8 @@ namespace BusPuzzle3D
         }
         public void Bump()
         {
-            if (OwnerCar != null && OwnerCar.Visual != null && OwnerCar.Visual.IsBraking) return;
-            if (currentState is CarBumpState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState) return;
-
-            ChangeState(new CarBumpState());
+            if (currentState is CarMovingToSlotState || currentState is CarDrivingAwayState) return;
+            OwnerCar?.Visual?.Block();
         }
         private void Update()
         {
