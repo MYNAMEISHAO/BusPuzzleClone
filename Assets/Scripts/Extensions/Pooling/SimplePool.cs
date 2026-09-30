@@ -325,7 +325,6 @@ namespace TW.Utility.DesignPattern
 
             if (p == null)
             {
-                { /* Logging disabled. */ }
                 Object.Destroy(obj);
             }
             else

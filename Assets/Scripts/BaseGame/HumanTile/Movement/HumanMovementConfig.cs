@@ -53,11 +53,9 @@ namespace BusPuzzle3D
         [Header("Speed Reduction")]
         [Range(0f, 1f)] public float turnSlowAmount = .6f;
         [Range(0f, 1f)] public float obstacleSlowAmount = .8f;
-        [Range(0f, 1f)] public float crowdSlowAmount = .45f;
 
         [Header("Debug")]
         public bool debugMovement;
-        public bool debugLogs = true;
         public bool debugSteeringSamples;
         public string debugHumanName;
     }

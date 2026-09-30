@@ -8,17 +8,27 @@ namespace BusPuzzle3D {
         public Vector3 TargetPosition;
         [SerializeField, Min(.1f)] private float carSpacing = 3f;
         public float CarSpacing => carSpacing;
-        private Car carPrefab;
         public void OnInit(CarLineData data)
         {
+            ClearCars();
+            Car carPrefab = GlobalPrefabConfig.Instance.CarPrefab;
             foreach(var d in data.cars)
             {
-                carPrefab = GlobalPrefabConfig.Instance.CarPrefab;
                 Car car = SimplePool.Spawn<Car>(carPrefab, transform);
                 car.OnInit(d,this);
                 Cars.Add(car);
             }
             Rearrange(true);
+        }
+        public void ClearCars()
+        {
+            foreach (Car car in Cars)
+            {
+                if (car == null) continue;
+                car.Line = null;
+                SimplePool.DeSpawn(car.gameObject);
+            }
+            Cars.Clear();
         }
         public bool RemoveFront(Car car)
         {

@@ -153,8 +153,6 @@ public class CarVisual : MonoBehaviour
         float turnSpeed = Mathf.Min(peakParkingTurnSpeed, Mathf.Max(normalLimit, bigSwingAngle));
         selectedParkingMultiplier = turnSpeed < smallLimit ? smallSwingParkingMultiplier
             : turnSpeed < normalLimit ? normalSwingParkingMultiplier : bigSwingParkingMultiplier;
-        string swingLevel = turnSpeed < smallLimit ? "Small" : turnSpeed < normalLimit ? "Normal" : "Big";
-        Debug.Log($"[Parking Swing] {name} (ID: {GetInstanceID()}) | {swingLevel} | Peak turn speed: {peakParkingTurnSpeed:F1} deg/s | Multiplier: {selectedParkingMultiplier}", this);
         scaleParkingSway = true;
         targetLean = 0f;
         if (!CanAnimate()) return;

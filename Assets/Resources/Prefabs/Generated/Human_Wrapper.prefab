@@ -99,9 +99,7 @@ MonoBehaviour:
     collisionSkin: 0.03
     turnSlowAmount: 0.6
     obstacleSlowAmount: 0.5
-    crowdSlowAmount: 0.6
     debugMovement: 1
-    debugLogs: 1
     debugSteeringSamples: 0
     debugHumanName: 
 --- !u!65 &1178269678389622173

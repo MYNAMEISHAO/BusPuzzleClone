@@ -11,10 +11,10 @@ namespace BusPuzzle3D
             this.context = context;
         }
 
-        public Vector3 FindBestDirection(Vector3 desired, out int nearbyHumans)
+        public Vector3 FindBestDirection(Vector3 desired)
         {
             HumanMovementConfig config = context.Config;
-            Vector3 separation = context.Sensor.GetSeparation(out nearbyHumans);
+            Vector3 separation = context.Sensor.GetSeparation();
             Vector3 previous = context.Motor.Direction;
             Vector3 best = Vector3.zero;
             float bestScore = float.MinValue;

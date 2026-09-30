@@ -12,7 +12,6 @@ namespace BusPuzzle3D
         private DoorVisual doorVisual;
         public int quantity { get; private set; }
         public int color { get; private set; }
-        public int ColorIndex => color;
         public bool isFirstRow = false;
         public int Boarded { get; private set; }
         public CarMagnet magnet;
@@ -187,7 +186,6 @@ namespace BusPuzzle3D
         public void RejectMove()
         {
             movement.Bump();
-            { /* Logging disabled. */ }
         }
         public void UpdateQueuePosition(Vector3 localPos, bool instant)
         {

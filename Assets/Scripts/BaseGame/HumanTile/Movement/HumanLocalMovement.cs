@@ -26,7 +26,7 @@ namespace BusPuzzle3D
         {
             if (context == null || context.Human == null || car == null || car.magnet == null || !car.IsParked) return false;
             context.SetTarget(car);
-            context.PathGuide.Start();
+            context.PathGuide.Reset();
             context.Motor.Start();
             ResetAvoidance();
             // Evaluate on the first movement tick, after every member of the wave has entered RunState.
@@ -85,12 +85,12 @@ namespace BusPuzzle3D
                 if (allowed >= Mathf.Max(.02f, reactionDistance))
                 {
                     context.Sensor.ResetOverlapWait();
-                    context.Motor.Move(desired, desired, Mathf.Clamp01(allowed / probeDistance), 0, deltaTime, allowed);
+                    context.Motor.Move(desired, desired, Mathf.Clamp01(allowed / probeDistance), deltaTime, allowed);
                     return;
                 }
             }
 
-            Vector3 best = context.Steering.FindBestDirection(desired, out _);
+            Vector3 best = context.Steering.FindBestDirection(desired);
             if (best.sqrMagnitude <= .000001f)
             {
                 Vector3 current = context.Motor.Direction.sqrMagnitude > .000001f ? context.Motor.Direction : desired;
@@ -117,7 +117,7 @@ namespace BusPuzzle3D
             // Keep static collision/grid checks so continuing cannot cross a wall.
             float allowed = context.Sensor.GetAllowedDistance(travel, probeDistance);
             context.Motor.Move(avoidanceDirection, desired, Mathf.Clamp01(allowed / probeDistance),
-                0, deltaTime, allowed);
+                deltaTime, allowed);
         }
 
         private void ResetAvoidance()

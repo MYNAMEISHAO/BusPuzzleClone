@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
 using BusPuzzle3D;
 using TMPro; // Gọi namespace này để có thể tìm thấy GameManager
 
@@ -10,7 +9,6 @@ public class CvGameplay : UICanvas
 
     [Header("Gameplay Elements")]
     [SerializeField] private TextMeshProUGUI txtMessage;
-    [SerializeField] private Button btnSetting;
 
     public override void Open()
     {

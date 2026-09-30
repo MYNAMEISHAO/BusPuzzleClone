@@ -8,7 +8,6 @@ namespace BusPuzzle3D
         [Header("Tốc độ các trạng thái")]
         public float queueSpeed = 10f;
         public float parkingSpeed = 8f;
-        public float rotationSpeed = 10f;
 
         [Header("Đường cong vào bãi")]
         [Min(.1f), Tooltip("Độ dài tay lái của đường cong, theo tỷ lệ khoảng cách tới bãi.")]
@@ -25,11 +24,6 @@ namespace BusPuzzle3D
         [Tooltip("90 = Rẽ Phải, -90 = Rẽ Trái")]
         public float turnAngle = -90f;
 
-        [Header("Hiệu ứng Báo lỗi (Đâm xe)")]
-        [Min(0f), Tooltip("Quãng nhích lên cố định trước khi phanh và lùi, dùng khi xe bị từ chối đi.")]
-        public float bumpDistance = 0.8f;
-        public float bumpSpeed = 20f;
-
         private EffectManager effects;
         private Vector3 previousPosition;
         private ICarMoveState currentState; // Trạng thái hiện tại
@@ -45,6 +39,10 @@ namespace BusPuzzle3D
         {
             ChangeState(null);
             OwnerCar = owner;
+            TargetSlot = null;
+            OnArrivalCallback = null;
+            OnDriveAwayDone = null;
+            previousPosition = transform.position;
             effects = EffectManager.Instance;
             effects.StopCarSmoke(transform);
         }
@@ -96,12 +94,6 @@ namespace BusPuzzle3D
         private void OnDisable()
         {
             if (effects != null) effects.StopCarSmoke(transform);
-        }
-
-        // The rejected-move animation models an impact without physics collision callbacks.
-        public void PlayBumpImpact()
-        {
-            OwnerCar?.Visual?.Brake();
         }
 
         // Only cars still belonging to the same queue constrain forward movement.

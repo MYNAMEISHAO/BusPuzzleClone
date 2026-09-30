@@ -6,8 +6,6 @@ namespace BusPuzzle3D
 {
     public class WaitSlotContainer : MonoBehaviour
     {
-        public int maxSlotCount { get; private set; }
-        public int currentSlotCount = 5;
         public List<WaitSlot> Slots { get; } = new List<WaitSlot>();
 
         [SerializeField] private float slotSpacing = 1.5f;
@@ -18,7 +16,7 @@ namespace BusPuzzle3D
         public void OnInit(int count = 5)
         {
             loseWarning = false;
-            currentSlotCount = Mathf.Max(1, count);
+            int slotCount = Mathf.Max(1, count);
             foreach (var s in Slots)
             {
                 if (s.Car != null)
@@ -33,7 +31,7 @@ namespace BusPuzzle3D
                 SimplePool.DeSpawn(slot.gameObject);
             }
             Slots.Clear();
-            for (int i = 0; i < currentSlotCount; i++)
+            for (int i = 0; i < slotCount; i++)
             {
                 CreateNewSlot();
             }
@@ -74,12 +72,6 @@ namespace BusPuzzle3D
 
         public bool IsEmpty => Slots.TrueForAll(s => !s.isTaken);
 
-        public void AddSlot()
-        {
-            currentSlotCount++;
-            CreateNewSlot();
-            SortSlots();
-        }
         private void CreateNewSlot()
         {
             WaitSlot slot = SimplePool.Spawn<WaitSlot>(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);

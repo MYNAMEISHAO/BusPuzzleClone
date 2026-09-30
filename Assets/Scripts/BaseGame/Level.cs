@@ -19,8 +19,6 @@ namespace BusPuzzle3D
         public CarLineContainer CarLines { get; private set; }
         [field: SerializeField]
         public WaitSlotContainer WaitSlots { get; private set; }
-        public string Message { get; private set; } = "Select a front car";
-        public int Size { get; private set; }
         private bool initialized;
         private Camera view;
         private Coroutine dispatchCoroutine;
@@ -41,8 +39,6 @@ namespace BusPuzzle3D
             {
                 throw new System.InvalidOperationException("Level needs authored containers.");
             }
-            Size = data.size;
-            Message = "Select a front car";
             Humans.ClearHumans();
             WaitSlots.OnInit(data.maxSlot);
             CarLines.ClearLines();
@@ -171,14 +167,12 @@ namespace BusPuzzle3D
             }
             if (!car.isFirstRow)
             {
-                Message = "Only the front car can move";
                 car.RejectMove();
                 return true;
             }
             WaitSlot slot = WaitSlots.GetFree();
             if (slot == null)
             {
-                Message = "Waiting area is full";
                 car.RejectMove();
                 return false;
             }
@@ -189,7 +183,6 @@ namespace BusPuzzle3D
             }
             slot.Take(car);
             CarLines.RemoveEmpty();
-            Message = "Collecting matching humans";
             return true;
         }
         public void TriggerDispatchCheck()
@@ -299,7 +292,6 @@ namespace BusPuzzle3D
                 if (Humans.Pathfinder.HasAnyExit(Humans.Grid, slot.Car.color, slot.Car.ApproachPosition))
                     return false;
             }
-            Message = "JAM - no matching human has an exit";
             // LoseGame starts the all-slot blink immediately; only the lose UI is delayed.
             GameManager.Instance.LoseGame();
             return true;
@@ -320,11 +312,7 @@ namespace BusPuzzle3D
                 GameManager.Instance.WinGame();
                 return;
             }
-            if (TryDetectImmediateJam()) return;
-            if (Humans.RunningCount > 0)
-            {
-                Message = Humans.RunningCount + " humans running to reserved seats";
-            }
+            TryDetectImmediateJam();
         }
         public void ClearLevel()
         {

@@ -904,15 +904,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLocalMovement
   queueSpeed: 10
   parkingSpeed: 20
-  rotationSpeed: 10
   parkingCurveBend: 0.4
   parkingStraightDistance: 1.5
   pullOutDistance: 7
   pullOutSpeed: 10
   driveAwaySpeed: 20
   turnAngle: -67
-  bumpDistance: 0.8
-  bumpSpeed: 20
 --- !u!114 &4863966902366171326
 MonoBehaviour:
   m_ObjectHideFlags: 0

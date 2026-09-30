@@ -22,11 +22,11 @@ namespace BusPuzzle3D
             direction = context.PathGuide.GetDesiredDirection();
         }
 
-        public void Move(Vector3 best, Vector3 desired, float clearance, int nearbyHumans, float deltaTime, float allowedDistance)
+        public void Move(Vector3 best, Vector3 desired, float clearance, float deltaTime, float allowedDistance)
         {
             if (deltaTime <= 0f) return;
             direction = PreviewDirection(best, deltaTime);
-            UpdateSpeed(best, desired, clearance, nearbyHumans, deltaTime);
+            UpdateSpeed(best, desired, clearance, deltaTime);
             float wanted = Mathf.Min(speed * deltaTime, context.PathGuide.GetSteeringDistance());
             float allowed = Mathf.Min(wanted, Mathf.Max(0f, allowedDistance));
             if (allowed > .001f) context.Transform.position += direction * allowed;
@@ -54,13 +54,12 @@ namespace BusPuzzle3D
             direction = Vector3.zero;
         }
 
-        private void UpdateSpeed(Vector3 best, Vector3 desired, float clearance, int nearbyHumans, float deltaTime)
+        private void UpdateSpeed(Vector3 best, Vector3 desired, float clearance, float deltaTime)
         {
             HumanMovementConfig config = context.Config;
             float avoidanceTurn = Mathf.Clamp01(Vector3.Angle(desired, best) / Mathf.Max(1f, config.maxAngle));
             float obstacleSlow = (1f - clearance) * config.obstacleSlowAmount;
-            float crowdSlow = Mathf.Clamp01(nearbyHumans / 5f) * config.crowdSlowAmount;
-            float slow = Mathf.Max(avoidanceTurn * config.turnSlowAmount, Mathf.Max(obstacleSlow, crowdSlow));
+            float slow = Mathf.Max(avoidanceTurn * config.turnSlowAmount, obstacleSlow);
             float targetSpeed = Mathf.Lerp(config.maxSpeed, Mathf.Min(config.minSpeed, config.maxSpeed), Mathf.Clamp01(slow));
             float turnAngle = Vector3.Angle(direction, desired);
             float turnLimit = config.maxSpeed * Mathf.Lerp(1f, .1f, Mathf.InverseLerp(20f, 100f, turnAngle));

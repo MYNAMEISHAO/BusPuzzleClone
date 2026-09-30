@@ -42,6 +42,7 @@ namespace BusPuzzle3D
             {
                 for (int x = 0; x < size; x++)
                 {
+                    if (data.colors[y * size + x] < 0) continue;
                     TileHuman tile = SimplePool.Spawn<TileHuman>(GlobalPrefabConfig.Instance.HumanPrefab, transform);
                     tile.name = $"Human [{x}, {y}]";
                     tile.transform.localPosition = CellPosition(x, y);

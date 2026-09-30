@@ -4,6 +4,7 @@ namespace BusPuzzle3D {
     {
         private Animator animator;
         private bool blinking;
+        private GameObject parkingPad;
         public WaitSlotContainer container;
 
         public bool isTaken => Car != null; 
@@ -33,7 +34,8 @@ namespace BusPuzzle3D {
         {
             animator = GetComponent<Animator>();
             if (animator != null) animator.updateMode = AnimatorUpdateMode.UnscaledTime;
-            CubeVisual.Cube("Parking pad",transform,new Vector3(0,-.1f,0),new Vector3(1.9f,.16f,1.3f),-1);
+            if (parkingPad == null)
+                parkingPad = CubeVisual.Cube("Parking pad",transform,new Vector3(0,-.1f,0),new Vector3(1.9f,.16f,1.3f),-1);
             this.container = container;
         }
         public void Take(Car car)

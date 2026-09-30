@@ -262,7 +262,6 @@ MonoBehaviour:
   speedOn: {fileID: 4700165055279383894}
   speedOff: {fileID: 7339803674720616325}
   txtMessage: {fileID: 7412164639527190155}
-  btnSetting: {fileID: 2204401858383221412}
 --- !u!1 &4394747223595058133
 GameObject:
   m_ObjectHideFlags: 0

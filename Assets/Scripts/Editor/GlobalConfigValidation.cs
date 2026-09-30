@@ -18,7 +18,7 @@ namespace BusPuzzle3D.Editor {
     texture=new Texture2D(2,2,TextureFormat.RGBA32,false);texture.SetPixels(new[]{Color.black,Color.white,Color.black,Color.white});texture.Apply(false,true);
     var gpu=ImagePaletteConverter.Convert(texture,2,false,.1f,palette);Check(gpu[0]==7&&gpu[1]==42&&gpu[2]==7&&gpu[3]==42,"Non-readable texture GPU conversion");
     entries.GetArrayElementAtIndex(1).FindPropertyRelative("colorIndex").intValue=7;so.ApplyModifiedPropertiesWithoutUndo();bool rejected=false;try{palette.ValidateConfig();}catch(InvalidOperationException){rejected=true;}Check(rejected,"Duplicate ID rejected");
-    File.WriteAllText("Assets/Resources/Configs/Validation.txt","PASS: prefab references; sparse IDs; nearest colors; alpha; orientation; aspect padding; non-readable GPU readback; duplicate ID validation. "+DateTime.Now);{ /* Logging disabled. */ }
+    File.WriteAllText("Assets/Resources/Configs/Validation.txt","PASS: prefab references; sparse IDs; nearest colors; alpha; orientation; aspect padding; non-readable GPU readback; duplicate ID validation. "+DateTime.Now);
    }finally{UnityEngine.Object.DestroyImmediate(palette);if(texture!=null)UnityEngine.Object.DestroyImmediate(texture);}
   }
   static void Check(bool condition,string message){if(!condition)throw new Exception("Global config validation: "+message);}

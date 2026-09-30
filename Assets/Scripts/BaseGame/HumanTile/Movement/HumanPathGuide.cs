@@ -26,11 +26,6 @@ namespace BusPuzzle3D
             this.context = context;
         }
 
-        public void Start()
-        {
-            Reset();
-        }
-
         public void Reset()
         {
             IsLocalMode = false;
@@ -79,7 +74,6 @@ namespace BusPuzzle3D
                 ResetProgress();
                 if (!hasPath)
                 {
-                    HumanMovementDebug.Warning(context, "GRID: no path to car; waiting for a free route.");
                     return Vector3.zero;
                 }
             }

@@ -98,8 +98,6 @@ namespace BusPuzzle3D
                 {
                     Collider other = recoveryBuffer[i];
                     if (IgnoreRecoveryCollider(other)) continue;
-                    Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
-                        other, other.transform.position, other.transform.rotation, out _, out float before);
                     bool penetrates = Physics.ComputePenetration(body, body.transform.position + offset, body.transform.rotation,
                         other, other.transform.position, other.transform.rotation, out _, out float after);
                     if (penetrates && after > .00001f) return false;
@@ -160,9 +158,8 @@ namespace BusPuzzle3D
             return true;
         }
 
-        public Vector3 GetSeparation(out int neighborCount)
+        public Vector3 GetSeparation()
         {
-            neighborCount = 0;
             Vector3 origin = context.Transform.position;
             Vector3 result = Vector3.zero;
             int count = Physics.OverlapSphereNonAlloc(origin, context.Config.separationRadius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
@@ -175,7 +172,6 @@ namespace BusPuzzle3D
                 float distance = away.magnitude;
                 if (distance <= .001f || distance >= context.Config.separationRadius) continue;
                 result += away.normalized * (1f - distance / context.Config.separationRadius);
-                neighborCount++;
             }
             return Vector3.ClampMagnitude(result, 1f);
         }

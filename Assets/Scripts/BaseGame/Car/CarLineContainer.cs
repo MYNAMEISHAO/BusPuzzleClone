@@ -12,7 +12,7 @@ namespace BusPuzzle3D {
             foreach(var line in Lines)
             {
                 if(line==null) continue;
-                line.gameObject.SetActive(false);
+                line.ClearCars();
                 SimplePool.DeSpawn(line.gameObject);
             }
             Lines.Clear();

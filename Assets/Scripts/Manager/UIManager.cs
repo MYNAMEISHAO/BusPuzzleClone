@@ -22,23 +22,15 @@ public class UIManager : Singleton<UIManager>
         {
             canvasPrefabs.Add(prefabs[i].GetType(), prefabs[i]);
         }
+        initialized = true;
     }
     //mo canvas
     public T OpenUI<T>() where T : UICanvas
     {
         T canvas = GetUI<T>();
-        canvas.Setup();
         canvas.Open();
 
-        return canvas as T;
-    }
-    //dong canvas sau time s
-    public void CloseUI<T>(float time) where T : UICanvas
-    {
-        if (IsUIOpened<T>())
-        {
-            canvasActive[typeof(T)].InstantClose();
-        }
+        return canvas;
     }
     //dong canvas ngay lap tuc
     public void CloseUIDirectly<T>() where T : UICanvas

@@ -20,8 +20,6 @@ public class UICanvas : MonoBehaviour
         rect.offsetMax = rightTop;
     }
 
-    public virtual void Setup() { }
-
     public virtual void Open()
     {
         CancelInvoke(nameof(InstantClose));

@@ -14,7 +14,6 @@ namespace BusPuzzle3D
         public bool IsLoading { get; private set; }
         public bool IsLevelReady { get; private set; }
 
-        public event Action<GameState, GameState> OnStateChanged;
 
         private bool enteredState;
         private Coroutine loadingRoutine;
@@ -30,7 +29,6 @@ namespace BusPuzzle3D
                 !UIManager.Instance.HasPrefab<CvVictory>() ||
                 !UIManager.Instance.HasPrefab<CvLose>())
             {
-                { /* Logging disabled. */ }
 
                 enabled = false;
                 return;
@@ -60,13 +58,11 @@ namespace BusPuzzle3D
             }
 
             CancelLoseWarning();
-            GameState oldState = CurrentState;
 
             enteredState = true;
             CurrentState = newState;
 
             OnEnterState(newState);
-            OnStateChanged?.Invoke(oldState, newState);
         }
 
         private void OnEnterState(GameState state)
@@ -160,18 +156,16 @@ namespace BusPuzzle3D
                 LevelManager.Instance.LoadLevel(currentLevelData);
                 succeeded = true;
             }
-            catch (Exception exception)
+            catch (Exception)
             {
-                { /* Logging disabled. */ }
 
                 // Lỗi dọn level không được làm kẹt trạng thái loading.
                 try
                 {
                     LevelManager.Instance.CurrentLevel?.ClearLevel();
                 }
-                catch (Exception cleanupException)
+                catch (Exception)
                 {
-                    { /* Logging disabled. */ }
                 }
             }
 
@@ -237,7 +231,6 @@ namespace BusPuzzle3D
 
             if (index < 0)
             {
-                { /* Logging disabled. */ }
                 return;
             }
 
@@ -247,7 +240,6 @@ namespace BusPuzzle3D
             {
                 if (!loopLevels)
                 {
-                    { /* Logging disabled. */ }
                     return;
                 }
 
@@ -256,18 +248,11 @@ namespace BusPuzzle3D
 
             if (levels[nextIndex] == null)
             {
-                { /* Logging disabled. */ }
                 return;
             }
 
             currentLevelData = levels[nextIndex];
             ChangeState(GameState.Main);
-        }
-
-        public void BackToMain()
-        {
-            if (!IsLoading)
-                ChangeState(GameState.Main);
         }
 
         public bool IsState(GameState state)

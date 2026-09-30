@@ -35,12 +35,6 @@ public class CvSetting : UICanvas
         UpdateShakeVisual(AudioManager.Instance.IsShakeEnabled);
     }
 
-    public void ReturnButton()
-    {
-        AudioManager.Instance.PlayButtonClick();
-        Close(0);
-    }
-
     public void OnMusicToggleChanged()
     {
         AudioManager.Instance.PlayButtonClick();

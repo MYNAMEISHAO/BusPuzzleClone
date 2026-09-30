@@ -26,8 +26,6 @@ public class AudioManager : Singleton<AudioManager>
     [SerializeField] private AudioClip loseSfx;
     [SerializeField] private AudioClip buttonClickSfx;
 
-    public AudioSource MusicSource => musicSource;
-    public AudioSource SoundSource => soundSource;
     public bool IsMusicEnabled { get; private set; }
     public bool IsSoundEnabled { get; private set; }
     public bool IsShakeEnabled { get; private set; }

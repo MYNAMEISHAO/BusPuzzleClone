@@ -16,7 +16,5 @@ namespace BusPuzzle3D
             GameManager.Instance.NextLevel();
         }
 
-        // Retains existing Inspector bindings using the old method name.
-        public void ClaimButton() => NextLevelButton();
     }
 }
