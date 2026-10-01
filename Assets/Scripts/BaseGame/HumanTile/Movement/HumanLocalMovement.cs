@@ -8,6 +8,7 @@ namespace BusPuzzle3D
         private HumanMovementContext context;
         private bool isRunning;
         private Vector3 avoidanceDirection;
+        private Vector3 cachedDesiredDirection;
         private float cooldownRemaining;
         private float escapeRemaining;
         private bool needsInitialAvoidance;
@@ -47,6 +48,7 @@ namespace BusPuzzle3D
             }
             if (context.Target.magnet != null && context.Target.magnet.IsWithinRange(context.Human)
                 && context.Target.magnet.TryAttract(context.Human)) return;
+            cooldownRemaining = Mathf.Max(0f, cooldownRemaining - deltaTime);
 
             if (escapeRemaining > 0f)
             {
@@ -55,26 +57,29 @@ namespace BusPuzzle3D
                 float moved = Vector3.Distance(before, transform.position);
                 escapeRemaining = moved > .00001f ? Mathf.Max(0f, escapeRemaining - moved) : 0f;
                 // The simulated step is complete (or a new obstacle blocked it); resume normal routing.
-                if (escapeRemaining <= .001f) { escapeRemaining = 0f; cooldownRemaining = 0f; }
-                return;
-            }
-
-            Vector3 desired = context.PathGuide.GetDesiredDirection();
-            if (desired.sqrMagnitude <= .000001f)
-            {
-                context.Motor.Stop();
-                ResetAvoidance();
+                if (escapeRemaining <= .001f) escapeRemaining = 0f;
                 return;
             }
 
             float nextStep = (context.Motor.Speed + Mathf.Max(0f, config.acceleration) * deltaTime) * deltaTime;
             float reactionDistance = Mathf.Max(nextStep, context.Motor.Speed * Mathf.Max(0f, config.forwardReactionTime));
             float probeDistance = Mathf.Max(.05f, Mathf.Max(config.lookAhead, reactionDistance));
-
-            if (cooldownRemaining > 0f)
+            if (cooldownRemaining > 0f && !needsInitialAvoidance)
             {
-                cooldownRemaining = Mathf.Max(0f, cooldownRemaining - deltaTime);
-                MoveDuringCooldown(desired, probeDistance, deltaTime);
+                if (cachedDesiredDirection.sqrMagnitude > .000001f)
+                    MoveDuringCooldown(cachedDesiredDirection, probeDistance, deltaTime);
+                return;
+            }
+
+            // Share one scan clock for path guidance, forward avoidance and lateral separation.
+            cooldownRemaining = Mathf.Max(.01f, config.avoidanceCooldown);
+            Vector3 desired = context.PathGuide.GetDesiredDirection();
+            cachedDesiredDirection = desired;
+            if (desired.sqrMagnitude <= .000001f)
+            {
+                context.Motor.Stop();
+                avoidanceDirection = Vector3.zero;
+                needsInitialAvoidance = false;
                 return;
             }
 
@@ -90,7 +95,6 @@ namespace BusPuzzle3D
                 {
                     context.Sensor.ResetOverlapWait();
                     avoidanceDirection = ApplySideSeparation(desired, sideSeparation, probeDistance, deltaTime);
-                    cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
                     MoveDuringCooldown(desired, probeDistance, deltaTime);
                     return;
                 }
@@ -104,15 +108,12 @@ namespace BusPuzzle3D
                 {
                     avoidanceDirection = escape;
                     escapeRemaining = Mathf.Max(.01f, config.overlapEscapeStep);
-                    cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
                     return;
                 }
                 best = desired;
             }
             else context.Sensor.ResetOverlapWait();
             avoidanceDirection = ApplySideSeparation(best, sideSeparation, probeDistance, deltaTime);
-            // Both outcomes start the same cooldown immediately, including recovery with no overlap.
-            cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
             MoveDuringCooldown(desired, probeDistance, deltaTime);
         }
 
@@ -145,7 +146,7 @@ namespace BusPuzzle3D
             Vector3 travel = context.Motor.PreviewDirection(avoidanceDirection, deltaTime);
             // Do not run crowd avoidance or overlap checks during cooldown.
             // Keep static collision/grid checks so continuing cannot cross a wall.
-            float allowed = context.Sensor.GetAllowedDistance(travel, probeDistance);
+            float allowed = context.Sensor.GetCachedMovementDistance(travel, probeDistance);
             context.Motor.Move(avoidanceDirection, desired, Mathf.Clamp01(allowed / probeDistance),
                 deltaTime, allowed);
         }
@@ -153,9 +154,11 @@ namespace BusPuzzle3D
         private void ResetAvoidance()
         {
             avoidanceDirection = Vector3.zero;
+            cachedDesiredDirection = Vector3.zero;
             cooldownRemaining = 0f;
             escapeRemaining = 0f;
             context?.Sensor.ResetOverlapWait();
+            context?.Sensor.ResetMovementCast();
         }
 
         public void Stop()

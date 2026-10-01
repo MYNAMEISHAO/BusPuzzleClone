@@ -94,6 +94,7 @@ MonoBehaviour:
     humanMask:
       serializedVersion: 2
       m_Bits: 64
+    coolDownCast: 0.2
     obstacleMask:
       serializedVersion: 2
       m_Bits: 384

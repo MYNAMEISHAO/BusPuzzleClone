@@ -24,6 +24,10 @@ namespace BusPuzzle3D
         private Coroutine dispatchCoroutine;
         [SerializeField, Min(0f), Tooltip("Delay in game seconds between dispatch waves.")]
         private float dispatchWaveDelay = .1f;
+        [SerializeField, Min(0f), Tooltip("Target game seconds from the first dispatch group to the last in a wave. The per-frame cap takes priority.")]
+        private float timeToDispatchAWave = .2f;
+        [SerializeField, Min(1), Tooltip("Maximum dispatch attempts in one frame. Larger waves are spread across frames without changing their order.")]
+        private int maxHumanDispatchInFrame = 5;
         [SerializeField, Min(.1f), Tooltip("Time budget for dispatch checks per frame in milliseconds; does not limit the number of departing humans.")]
         private float dispatchCheckBudgetMs = 1f;
         private bool dispatchRequested;
@@ -246,11 +250,40 @@ namespace BusPuzzle3D
                 if (restartScan) continue;
 
                 bool departed = false;
-                foreach (var candidate in wave)
+                int frameLimit = Mathf.Max(1, maxHumanDispatchInFrame);
+                int groupCount = (wave.Count + frameLimit - 1) / frameLimit;
+                float groupInterval = groupCount > 1 ? Mathf.Max(0f, timeToDispatchAWave) / (groupCount - 1) : 0f;
+                float elapsed = 0f;
+                int nextCandidate = 0;
+                int groupIndex = 0;
+                // Keep the snapshot fixed. Humans unlocked by this wave belong to the next wave.
+                while (nextCandidate < wave.Count)
                 {
-                    if (!initialized || !GameManager.Instance.IsState(GameState.Play)) break;
-                    if (candidate.Key == null || !CanSearchCar(candidate.Value)) continue;
-                    departed |= candidate.Key.BeginRun(candidate.Value);
+                    if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                    {
+                        dispatchCoroutine = null;
+                        yield break;
+                    }
+                    if (elapsed >= groupIndex * groupInterval)
+                    {
+                        int end = Mathf.Min(nextCandidate + frameLimit, wave.Count);
+                        while (nextCandidate < end)
+                        {
+                            if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                            {
+                                dispatchCoroutine = null;
+                                yield break;
+                            }
+                            var candidate = wave[nextCandidate++];
+                            if (candidate.Key == null || !CanSearchCar(candidate.Value)) continue;
+                            departed |= candidate.Key.BeginRun(candidate.Value);
+                        }
+                        groupIndex++;
+                    }
+                    if (nextCandidate >= wave.Count) break;
+                    // Never catch up multiple groups in one frame, even at zero duration or low FPS.
+                    yield return null;
+                    elapsed += GameSpeed.DeltaTime;
                 }
                 if (!departed) break;
                 dispatchRequested = true;

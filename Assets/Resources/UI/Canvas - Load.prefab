@@ -423,7 +423,7 @@ MonoBehaviour:
   uiCanvas: {fileID: 7326766021666350712}
   loadingText: {fileID: 2030488601156075098}
   filler: {fileID: 8009708239729353501}
-  timeToFill: 4
+  timeToFill: 3
   showPercentage: 0
   sortingOrder: 100
 --- !u!1 &3494918601041512239

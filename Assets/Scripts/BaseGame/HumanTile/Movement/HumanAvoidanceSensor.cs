@@ -223,6 +223,44 @@ namespace BusPuzzle3D
             return Mathf.Clamp01(GetMovementAllowedDistance(direction, distance) / distance);
         }
 
+        private bool hasMovementCast;
+        private Vector3 castOrigin, castDirection;
+        private float castClearance, nextMovementCastTime;
+        private int castGridVersion;
+        private bool castLocalMode;
+
+        public void ResetMovementCast() => hasMovementCast = false;
+
+        public float GetCachedMovementDistance(Vector3 direction, float wantedDistance)
+        {
+            if (wantedDistance <= 0f || direction.sqrMagnitude < .000001f) return 0f;
+            direction.Normalize();
+            Vector3 position = context.Transform.position;
+            Vector3 travelled = position - castOrigin;
+            float forward = Vector3.Dot(travelled, castDirection);
+            Vector3 lateral = travelled - castDirection * forward;
+            int version = context.Human.Owner.NavigationGrid?.Version ?? -1;
+            bool localMode = context.PathGuide.IsLocalMode;
+            // A cached clearance is valid only on the original tested segment.
+            bool invalid = !hasMovementCast || Vector3.Dot(direction, castDirection) < .999999f
+                || lateral.sqrMagnitude > .00000001f || forward < 0f
+                || castGridVersion != version || castLocalMode != localMode;
+            if (invalid || GameSpeed.Time >= nextMovementCastTime)
+            {
+                float interval = Mathf.Max(0f, context.Config.coolDownCast);
+                float distance = Mathf.Max(wantedDistance, context.Config.maxSpeed * interval + context.Config.collisionSkin);
+                castClearance = GetAllowedDistance(direction, distance);
+                castOrigin = position;
+                castDirection = direction;
+                castGridVersion = version;
+                castLocalMode = localMode;
+                nextMovementCastTime = GameSpeed.Time + interval;
+                hasMovementCast = true;
+                forward = 0f;
+            }
+            return Mathf.Min(wantedDistance, Mathf.Max(0f, castClearance - forward));
+        }
+
         public float GetAllowedDistance(Vector3 direction, float wantedDistance)
         {
             if (wantedDistance <= 0f) return 0f;

@@ -46,7 +46,7 @@ namespace BusPuzzle3D
             float maxSpeed = Mathf.Max(.1f, context.Config.maxSpeed);
             Accelerate(maxSpeed, deltaTime);
             float step = Mathf.Min(speed * deltaTime, remaining);
-            step = context.Sensor.GetAllowedDistance(direction, step);
+            step = context.Sensor.GetCachedMovementDistance(direction, step);
             if (step > .00001f) context.Transform.position += direction * step;
             ActualSpeed = deltaTime > 0f && step > .00001f ? step / deltaTime : 0f;
             context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation,

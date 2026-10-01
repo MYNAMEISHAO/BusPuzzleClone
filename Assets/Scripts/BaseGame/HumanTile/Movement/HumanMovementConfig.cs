@@ -51,6 +51,8 @@ namespace BusPuzzle3D
         public LayerMask humanMask;
 
         [Header("Hard Obstacles")]
+        [Tooltip("Game seconds between movement safety casts on the same heading. Direction or grid changes require a fresh cast. Zero checks every movement tick.")]
+        [Min(0f)] public float coolDownCast = .1f;
         public LayerMask obstacleMask;
         [Min(0f)] public float collisionSkin = .03f;
 

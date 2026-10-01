@@ -164,7 +164,8 @@ public class CarVisual : MonoBehaviour
     }
     public void Block()
     {
-        if (!CanAnimate()) return;
+        // Pending impact also covers repeated clicks before Animator evaluates the new state.
+        if (!CanAnimate() || blockImpactPending || IsStateActive(BlockHash)) return;
         scaleParkingSway = false;
         brakeRequested = false;
         targetLean = 0f;
