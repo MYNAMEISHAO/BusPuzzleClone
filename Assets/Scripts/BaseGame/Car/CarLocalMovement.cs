@@ -27,6 +27,9 @@ namespace BusPuzzle3D
         private EffectManager effects;
         private Vector3 previousPosition;
         private ICarMoveState currentState; // Trạng thái hiện tại
+        private bool blockMovementActive;
+        private Vector3 blockOrigin;
+        private Vector3 blockDirection;
 
         // Thuộc tính để các State có thể truy cập
         public WaitSlot TargetSlot { get; set; }
@@ -37,6 +40,7 @@ namespace BusPuzzle3D
 
         public void Initialize(Car owner)
         {
+            blockMovementActive = false;
             ChangeState(null);
             OwnerCar = owner;
             TargetSlot = null;
@@ -65,6 +69,8 @@ namespace BusPuzzle3D
 
         public void MoveTo(WaitSlot slot, Action onArrival)
         {
+            // Keep the current displacement, including after reparenting to the slot.
+            blockMovementActive = false;
             TargetSlot = slot;
             OnArrivalCallback = onArrival;
             ChangeState(new CarMovingToSlotState());
@@ -72,6 +78,7 @@ namespace BusPuzzle3D
 
         public void DriveAway(Action onComplete)
         {
+            blockMovementActive = false;
             OnDriveAwayDone = onComplete;
             ChangeState(new CarDrivingAwayState());
         }
@@ -80,10 +87,29 @@ namespace BusPuzzle3D
             if (currentState is CarMovingToSlotState || currentState is CarDrivingAwayState) return;
             OwnerCar?.Visual?.Block();
         }
+        public void BeginBlockMovement()
+        {
+            blockOrigin = transform.localPosition;
+            blockDirection = transform.localRotation * Vector3.forward;
+            blockMovementActive = true;
+        }
+
+        public void ApplyBlockMovement(float distance)
+        {
+            if (blockMovementActive)
+                transform.localPosition = blockOrigin + blockDirection * distance;
+        }
+
+        public void EndBlockMovement()
+        {
+            if (!blockMovementActive) return;
+            transform.localPosition = blockOrigin;
+            blockMovementActive = false;
+        }
         private void Update()
         {
             Vector3 previousForward = transform.forward;
-            currentState?.UpdateState(this);
+            if (!blockMovementActive) currentState?.UpdateState(this);
             bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
             OwnerCar?.Visual?.UpdateTurnLean(Vector3.SignedAngle(previousForward, transform.forward, Vector3.up), driving);
             bool moving = isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > 0.0000001f;
@@ -93,6 +119,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            blockMovementActive = false;
             if (effects != null) effects.StopCarSmoke(transform);
         }
 

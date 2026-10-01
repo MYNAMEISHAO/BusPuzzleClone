@@ -6,13 +6,18 @@ public class CarVisual : MonoBehaviour
     [SerializeField] private Animator carAnimator;
     private float baseAnimatorSpeed = 1f;
     private bool brakeRequested;
-    [SerializeField, Range(0f, 15f)] private float turnLeanAngle = 7f;
+    [UnityEngine.Serialization.FormerlySerializedAs("turnLeanAngle")]
+    [Tooltip("Base turn tilt in degrees, multiplied by the Z multiplier of the current Parking swing tier.")]
+    [SerializeField, Min(0f)] private float baseTurnLeanAngle = 7f;
     [SerializeField, Min(.1f)] private float turnLeanSpeed = 12f;
     [Header("Block")]
-    [Tooltip("Multiplier for the Block animation's local Z displacement. 1 keeps the original distance.")]
+    [Tooltip("Whole-car forward distance = Block MoveCurve value multiplied by this value.")]
     [SerializeField] private float distanceMultiplier = 1f;
     private static readonly int BlockHash = Animator.StringToHash("Block");
-    private Vector3 bodyRestPosition;
+    private static readonly int MoveCurveHash = Animator.StringToHash("MoveCurve");
+    private BusPuzzle3D.CarLocalMovement carMovement;
+    private bool samplingBlockMovement;
+    private int blockStartFrame;
     private BusPuzzle3D.Car ownerCar;
     private BusPuzzle3D.Car blockImpactTarget;
     private bool blockImpactPending;
@@ -43,6 +48,7 @@ public class CarVisual : MonoBehaviour
     private void Awake()
     {
         ownerCar = GetComponentInParent<BusPuzzle3D.Car>();
+        carMovement = ownerCar != null ? ownerCar.GetComponent<BusPuzzle3D.CarLocalMovement>() : null;
         if (carAnimator == null) carAnimator = GetComponentInChildren<Animator>(true);
         if (carAnimator != null) baseAnimatorSpeed = carAnimator.speed;
         if (carAnimator != null)
@@ -50,7 +56,6 @@ public class CarVisual : MonoBehaviour
             // A separate parent keeps procedural roll independent of animated local rotation.
             Transform body = carAnimator.transform;
             bodyRestRotation = body.localRotation;
-            bodyRestPosition = body.localPosition;
             leanPivot = new GameObject("Turn Lean").transform;
             leanPivot.SetParent(body.parent, false);
             leanPivot.SetSiblingIndex(body.GetSiblingIndex());
@@ -63,6 +68,20 @@ public class CarVisual : MonoBehaviour
     }
     private void LateUpdate()
     {
+        // Animator has evaluated its curve before LateUpdate. Sample an absolute
+        // offset so frame rate cannot accumulate extra displacement.
+        if (samplingBlockMovement)
+        {
+            if (CanAnimate() && IsStateActive(BlockHash))
+                carMovement?.ApplyBlockMovement(carAnimator.GetFloat(MoveCurveHash) * distanceMultiplier);
+            else if (Time.frameCount > blockStartFrame)
+            {
+                samplingBlockMovement = false;
+                carMovement?.EndBlockMovement();
+                blockImpactPending = false;
+                blockImpactTarget = null;
+            }
+        }
         if (blockImpactPending && CanAnimate())
         {
             AnimatorStateInfo state = carAnimator.GetCurrentAnimatorStateInfo(0);
@@ -75,7 +94,7 @@ public class CarVisual : MonoBehaviour
                     && blockImpactTarget.isActiveAndEnabled && blockImpactTarget.Line == line
                     && line.Cars[index - 1] == blockImpactTarget)
                 {
-                    blockImpactTarget.Visual?.Brake(true);
+                    blockImpactTarget.Visual?.BrakeOnRearImpact();
                     AudioManager.Instance.PlayCarCrash();
                 }
                 else if (index == 0 && blockImpactTarget == null)
@@ -91,11 +110,6 @@ public class CarVisual : MonoBehaviour
             currentLean = Mathf.Lerp(currentLean, targetLean, 1f - Mathf.Exp(-turnLeanSpeed * GameSpeed.DeltaTime));
             leanPivot.localRotation = Quaternion.Euler(0f, 0f, currentLean);
             leanPivot.localPosition = Vector3.zero;
-            if (CanAnimate() && IsStateActive(BlockHash))
-            {
-                float animatedZ = carAnimator.transform.localPosition.z - bodyRestPosition.z;
-                leanPivot.localPosition = leanPivot.localRotation * Vector3.forward * (animatedZ * (distanceMultiplier - 1f));
-            }
             if (scaleParkingSway && CanAnimate()
                 && (IsStateActive(GlobalStringConfig.ANIM_PARKING_HASH)
                     || IsStateActive(GlobalStringConfig.ANIM_PARKING_REVERSE_HASH)))
@@ -125,10 +139,12 @@ public class CarVisual : MonoBehaviour
     }
     public void BeginParkingApproach()
     {
-        if (CanAnimate() && IsStateActive(BlockHash))
+        bool leavingBlock = samplingBlockMovement;
+        samplingBlockMovement = false;
+        if (CanAnimate() && (leavingBlock || IsStateActive(BlockHash)))
         {
             ResetTriggers();
-            carAnimator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
+            carAnimator.CrossFadeInFixedTime(GlobalStringConfig.ANIM_IDLE, .15f, 0, 0f);
             if (leanPivot != null) leanPivot.localPosition = Vector3.zero;
         }
         lastTurnLean = 0f;
@@ -139,20 +155,29 @@ public class CarVisual : MonoBehaviour
 
     public void UpdateTurnLean(float yawDelta, bool driving)
     {
-        if (trackingParkingTurn && driving && GameSpeed.DeltaTime > .00001f)
-            peakParkingTurnSpeed = Mathf.Max(peakParkingTurnSpeed, Mathf.Abs(yawDelta) / GameSpeed.DeltaTime);
-        targetLean = driving && Mathf.Abs(yawDelta) > .01f ? Mathf.Sign(yawDelta) * turnLeanAngle : 0f;
-        if (targetLean != 0f) lastTurnLean = targetLean;
+        float turnSpeed = driving && GameSpeed.DeltaTime > .00001f
+            ? Mathf.Abs(yawDelta) / GameSpeed.DeltaTime : 0f;
+        if (trackingParkingTurn) peakParkingTurnSpeed = Mathf.Max(peakParkingTurnSpeed, turnSpeed);
+        targetLean = 0f;
+        if (!driving || Mathf.Abs(yawDelta) <= .01f) return;
+        targetLean = Mathf.Sign(yawDelta) * baseTurnLeanAngle * GetSwingMultiplier(turnSpeed).z;
+        // Preserve the turn side even if this tier disables Z tilt.
+        lastTurnLean = targetLean != 0f ? targetLean : Mathf.Sign(yawDelta);
+    }
+
+    private Vector3 GetSwingMultiplier(float turnSpeed)
+    {
+        float smallLimit = Mathf.Max(0f, smallSwingAngle);
+        float normalLimit = Mathf.Max(smallLimit, normalSwingAngle);
+        turnSpeed = Mathf.Clamp(turnSpeed, 0f, Mathf.Max(normalLimit, bigSwingAngle));
+        return turnSpeed < smallLimit ? smallSwingParkingMultiplier
+            : turnSpeed < normalLimit ? normalSwingParkingMultiplier : bigSwingParkingMultiplier;
     }
 
     public void Parking()
     {
         trackingParkingTurn = false;
-        float smallLimit = Mathf.Max(0f, smallSwingAngle);
-        float normalLimit = Mathf.Max(smallLimit, normalSwingAngle);
-        float turnSpeed = Mathf.Min(peakParkingTurnSpeed, Mathf.Max(normalLimit, bigSwingAngle));
-        selectedParkingMultiplier = turnSpeed < smallLimit ? smallSwingParkingMultiplier
-            : turnSpeed < normalLimit ? normalSwingParkingMultiplier : bigSwingParkingMultiplier;
+        selectedParkingMultiplier = GetSwingMultiplier(peakParkingTurnSpeed);
         scaleParkingSway = true;
         targetLean = 0f;
         if (!CanAnimate()) return;
@@ -165,7 +190,7 @@ public class CarVisual : MonoBehaviour
     public void Block()
     {
         // Pending impact also covers repeated clicks before Animator evaluates the new state.
-        if (!CanAnimate() || blockImpactPending || IsStateActive(BlockHash)) return;
+        if (!CanAnimate() || samplingBlockMovement || blockImpactPending || IsStateActive(BlockHash)) return;
         scaleParkingSway = false;
         brakeRequested = false;
         targetLean = 0f;
@@ -174,20 +199,31 @@ public class CarVisual : MonoBehaviour
         int index = line != null ? line.Cars.IndexOf(ownerCar) : -1;
         blockImpactTarget = index > 0 ? line.Cars[index - 1] : null;
         blockImpactPending = index >= 0;
+        carMovement?.BeginBlockMovement();
+        samplingBlockMovement = true;
+        blockStartFrame = Time.frameCount;
         carAnimator.Play(BlockHash, 0, 0f);
     }
 
-    public void Brake(bool restart = false)
+    private void BrakeOnRearImpact()
     {
-        if (!CanAnimate() || (!restart && IsBraking)) return;
+        if (!CanAnimate() || brakeRequested || blockImpactPending || carAnimator.IsInTransition(0)) return;
+        if (!carAnimator.GetCurrentAnimatorStateInfo(0).IsName(GlobalStringConfig.ANIM_IDLE)) return;
+        Brake();
+    }
+
+    public void Brake()
+    {
+        if (!CanAnimate() || IsBraking) return;
         scaleParkingSway = false;
         brakeRequested = true;
         ResetTriggers();
-        if (restart) carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
-        else carAnimator.SetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
+        carAnimator.SetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
     }
     public void ResetAnimations()
     {
+        samplingBlockMovement = false;
+        carMovement?.EndBlockMovement();
         blockImpactPending = false;
         blockImpactTarget = null;
         trackingParkingTurn = scaleParkingSway = false;
