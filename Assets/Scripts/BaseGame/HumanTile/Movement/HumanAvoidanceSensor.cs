@@ -158,6 +158,35 @@ namespace BusPuzzle3D
             return true;
         }
 
+        public Vector3 GetSideSeparation(Vector3 heading)
+        {
+            float radius = Mathf.Max(.01f, context.Config.separationRadius);
+            Vector3 right = Vector3.Cross(Vector3.up, heading).normalized;
+            Vector3 origin = context.Transform.position;
+            int count = Physics.OverlapSphereNonAlloc(origin, radius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
+            float force = 0f;
+            sideNeighbours.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                TileHuman other = overlapBuffer[i].GetComponentInParent<TileHuman>();
+                if (!CanAvoid(other) || !sideNeighbours.Add(other)) continue;
+                Vector3 away = Vector3.ProjectOnPlane(origin - other.transform.position, Vector3.up);
+                float distance = away.magnitude;
+                if (distance >= radius) continue;
+                float side = Vector3.Dot(away, right);
+                if (Mathf.Abs(side) < .001f)
+                {
+                    // Stable pair ordering also handles coincident positions without random jitter.
+                    float canonical = right.x < 0f || (Mathf.Abs(right.x) < .001f && right.z < 0f) ? -1f : 1f;
+                    side = (context.Human.GetInstanceID() < other.GetInstanceID() ? -1f : 1f) * canonical;
+                }
+                force += Mathf.Sign(side) * (1f - distance / radius);
+            }
+            return right * Mathf.Clamp(force, -1f, 1f);
+        }
+
+        private readonly System.Collections.Generic.HashSet<TileHuman> sideNeighbours = new System.Collections.Generic.HashSet<TileHuman>();
+
         public Vector3 GetSeparation()
         {
             Vector3 origin = context.Transform.position;

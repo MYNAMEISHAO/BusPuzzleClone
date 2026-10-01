@@ -1231,7 +1231,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 56c29736a29e648438316f3d970ac96c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CameraBound
-  boundsSize: {x: 12.7, y: 0, z: 38.3}
+  boundsSize: {x: 20, y: 0, z: 38.3}
   boundsOffset: {x: 0, y: 0, z: 0}
   gizmoColor: {r: 0, g: 1, b: 1, a: 1}
   alwaysShowGizmo: 1

@@ -7,6 +7,8 @@ namespace BusPuzzle3D
         private readonly HumanMovementContext context;
         private float speed;
         private Vector3 direction;
+        private float startupElapsed;
+        public float ActualSpeed { get; private set; }
 
         public Vector3 Direction => direction;
         public float Speed => speed;
@@ -18,8 +20,10 @@ namespace BusPuzzle3D
 
         public void Start()
         {
-            speed = context.Config.minSpeed;
-            direction = context.PathGuide.GetDesiredDirection();
+            speed = 0f;
+            ActualSpeed = 0f;
+            startupElapsed = 0f;
+            direction = Vector3.ProjectOnPlane(context.Transform.forward, Vector3.up).normalized;
         }
 
         public void Move(Vector3 best, Vector3 desired, float clearance, float deltaTime, float allowedDistance)
@@ -30,6 +34,7 @@ namespace BusPuzzle3D
             float wanted = Mathf.Min(speed * deltaTime, context.PathGuide.GetSteeringDistance());
             float allowed = Mathf.Min(wanted, Mathf.Max(0f, allowedDistance));
             if (allowed > .001f) context.Transform.position += direction * allowed;
+            ActualSpeed = allowed > .001f ? allowed / deltaTime : 0f;
             if (direction.sqrMagnitude <= .000001f) return;
             context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation, Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
         }
@@ -39,11 +44,11 @@ namespace BusPuzzle3D
             // Translate along the tested segment; only the visual rotation is smoothed.
             direction = heading;
             float maxSpeed = Mathf.Max(.1f, context.Config.maxSpeed);
-            speed = Mathf.MoveTowards(Mathf.Max(speed, Mathf.Clamp(context.Config.minSpeed, .1f, maxSpeed)),
-                maxSpeed, Mathf.Max(0f, context.Config.acceleration) * deltaTime);
+            Accelerate(maxSpeed, deltaTime);
             float step = Mathf.Min(speed * deltaTime, remaining);
             step = context.Sensor.GetAllowedDistance(direction, step);
             if (step > .00001f) context.Transform.position += direction * step;
+            ActualSpeed = deltaTime > 0f && step > .00001f ? step / deltaTime : 0f;
             context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation,
                 Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
         }
@@ -51,6 +56,8 @@ namespace BusPuzzle3D
         public void Stop()
         {
             speed = 0f;
+            ActualSpeed = 0f;
+            startupElapsed = 0f;
             direction = Vector3.zero;
         }
 
@@ -71,8 +78,18 @@ namespace BusPuzzle3D
             float minSpeed = Mathf.Clamp(config.minSpeed, .1f, maxSpeed);
             float limit = Mathf.Clamp(Mathf.Min(turnLimit, approachLimit), minSpeed, maxSpeed);
             float goalSpeed = Mathf.Clamp(targetSpeed, minSpeed, limit);
-            speed = Mathf.Clamp(Mathf.MoveTowards(speed, goalSpeed,
-                Mathf.Max(0f, config.acceleration) * deltaTime), minSpeed, limit);
+            Accelerate(goalSpeed, deltaTime);
+        }
+
+        private void Accelerate(float goalSpeed, float deltaTime)
+        {
+            float duration = Mathf.Max(.01f, context.Config.startupDuration);
+            if (startupElapsed < duration)
+            {
+                startupElapsed = Mathf.Min(duration, startupElapsed + deltaTime);
+                speed = goalSpeed * Mathf.SmoothStep(0f, 1f, startupElapsed / duration);
+            }
+            else speed = Mathf.MoveTowards(speed, goalSpeed, Mathf.Max(0f, context.Config.acceleration) * deltaTime);
         }
 
         public Vector3 PreviewDirection(Vector3 target, float deltaTime)

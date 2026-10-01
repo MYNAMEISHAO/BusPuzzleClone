@@ -11,6 +11,8 @@ namespace BusPuzzle3D
         private float cooldownRemaining;
         private float escapeRemaining;
         private bool needsInitialAvoidance;
+        public float ActualSpeed => context != null ? context.Motor.ActualSpeed : 0f;
+        public float MaxSpeed => Mathf.Max(.1f, config.maxSpeed);
 
         public void Initialize(TileHuman owner)
         {
@@ -79,13 +81,17 @@ namespace BusPuzzle3D
             Vector3 travel = context.Motor.PreviewDirection(desired, deltaTime);
             bool initialAvoidance = needsInitialAvoidance;
             needsInitialAvoidance = false;
+            Vector3 heading = context.Motor.Direction.sqrMagnitude > .000001f ? context.Motor.Direction : desired;
+            Vector3 sideSeparation = context.Sensor.GetSideSeparation(heading);
             if (!initialAvoidance)
             {
                 float allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
                 if (allowed >= Mathf.Max(.02f, reactionDistance))
                 {
                     context.Sensor.ResetOverlapWait();
-                    context.Motor.Move(desired, desired, Mathf.Clamp01(allowed / probeDistance), deltaTime, allowed);
+                    avoidanceDirection = ApplySideSeparation(desired, sideSeparation, probeDistance, deltaTime);
+                    cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
+                    MoveDuringCooldown(desired, probeDistance, deltaTime);
                     return;
                 }
             }
@@ -104,10 +110,34 @@ namespace BusPuzzle3D
                 best = desired;
             }
             else context.Sensor.ResetOverlapWait();
-            avoidanceDirection = best;
+            avoidanceDirection = ApplySideSeparation(best, sideSeparation, probeDistance, deltaTime);
             // Both outcomes start the same cooldown immediately, including recovery with no overlap.
             cooldownRemaining = Mathf.Max(0f, config.avoidanceCooldown);
             MoveDuringCooldown(desired, probeDistance, deltaTime);
+        }
+
+        private Vector3 ApplySideSeparation(Vector3 heading, Vector3 separation, float probeDistance, float deltaTime)
+        {
+            if (separation.sqrMagnitude < .000001f || config.separationWeight <= 0f) return heading;
+            float distance = HumanMovementMath.FlatDistance(transform.position, context.Target.ApproachPosition);
+            float boardingRadius = context.Target.magnet != null ? context.Target.magnet.CaptureRadius : 0f;
+            float fade = Mathf.InverseLerp(boardingRadius, boardingRadius + Mathf.Max(.01f, config.separationRadius), distance);
+            Vector3 mixed = heading * Mathf.Max(.01f, config.targetWeight)
+                + separation * config.separationWeight * fade;
+            float angle = Mathf.Clamp(Vector3.SignedAngle(heading, mixed, Vector3.up),
+                -Mathf.Min(35f, config.maxAngle), Mathf.Min(35f, config.maxAngle));
+            // Reduce lateral steering if either its intended or smoothed heading meets a wall.
+            float baseline = context.Sensor.GetAllowedDistance(context.Motor.PreviewDirection(heading, deltaTime), probeDistance);
+            float required = Mathf.Min(probeDistance, Mathf.Max(.02f, baseline));
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 candidate = Quaternion.AngleAxis(angle, Vector3.up) * heading;
+                if (context.Sensor.GetAllowedDistance(candidate, probeDistance) >= required
+                    && context.Sensor.GetAllowedDistance(context.Motor.PreviewDirection(candidate, deltaTime), probeDistance) >= required)
+                    return candidate;
+                angle *= .5f;
+            }
+            return heading;
         }
 
         private void MoveDuringCooldown(Vector3 desired, float probeDistance, float deltaTime)

@@ -10,6 +10,7 @@ namespace BusPuzzle3D
         [Min(.1f)] public float maxSpeed = 5f;
         [Min(.1f)] public float minSpeed = .8f;
         [Min(.1f)] public float acceleration = 8f;
+        [Min(.01f)] public float startupDuration = .2f;
         [Min(1f)] public float rotationSpeed = 720f;
         [Min(.1f)] public float directionSmooth = 12f;
 
@@ -25,11 +26,13 @@ namespace BusPuzzle3D
 
         [Header("Reactive Avoidance")]
         [Min(0f)] public float forwardReactionTime = .15f;
-        [Min(0f)] public float avoidanceCooldown = .35f;
+        [Tooltip("Shared interval for forward avoidance and lateral separation checks.")]
+        [Min(0f)] public float avoidanceCooldown = .1f;
         [Header("Score")]
         [Min(0f)] public float targetWeight = 4f;
         [Min(0f)] public float clearanceWeight = 6f;
         [Min(0f)] public float continuityWeight = 1.5f;
+        [Tooltip("Separation score weight and lateral steering strength. Zero disables lateral separation.")]
         [Min(0f)] public float separationWeight = 5f;
         [Min(0f)] public float crowdWeight = 3f;
         [Min(0f)] public float sideBiasWeight = .35f;
@@ -41,6 +44,7 @@ namespace BusPuzzle3D
         [Min(.01f)] public float overlapEscapeStep = .5f;
 
         [Header("Human Avoidance")]
+        [Tooltip("Neighbour search radius, also used to fade lateral separation near the boarding zone.")]
         [Min(.1f)] public float separationRadius = .7f;
         [Min(.1f)] public float crowdProbeDistance = .8f;
         [Min(.1f)] public float crowdProbeRadius = .45f;

@@ -13,6 +13,7 @@ namespace BusPuzzle3D
         Car car;
 
         public Car Owner => car != null ? car : (car = GetComponentInParent<Car>());
+        public float CaptureRadius => captureRadius;
         public Vector3 Destination => suckPoint != null ? suckPoint.position :
             Owner != null && Owner.transform != null ? Owner.transform.position : transform.position;
 
