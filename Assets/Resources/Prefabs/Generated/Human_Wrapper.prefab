@@ -79,7 +79,7 @@ MonoBehaviour:
     probeRadius: 0.1
     probeHeight: 0.18
     forwardReactionTime: 0.15
-    avoidanceCooldown: 0.1
+    avoidanceCooldown: 0.15
     targetWeight: 6
     clearanceWeight: 4
     continuityWeight: 4

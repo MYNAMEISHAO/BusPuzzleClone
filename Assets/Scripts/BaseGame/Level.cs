@@ -28,8 +28,6 @@ namespace BusPuzzle3D
         private float timeToDispatchAWave = .2f;
         [SerializeField, Min(1), Tooltip("Maximum dispatch attempts in one frame. Larger waves are spread across frames without changing their order.")]
         private int maxHumanDispatchInFrame = 5;
-        [SerializeField, Min(.1f), Tooltip("Time budget for dispatch checks per frame in milliseconds; does not limit the number of departing humans.")]
-        private float dispatchCheckBudgetMs = 1f;
         private bool dispatchRequested;
         private void Awake()
         {
@@ -213,30 +211,16 @@ namespace BusPuzzle3D
                 seats.Clear();
                 TileHuman[,] grid = Humans.Grid;
                 if (grid == null) break;
-                bool restartScan = false;
-                double sliceStarted = Time.realtimeSinceStartupAsDouble;
 
                 // Freeze eligibility before departures open new cells. Lower rows, then left.
-                for (int y = 0; y < grid.GetLength(1) && !restartScan; y++)
+                for (int y = 0; y < grid.GetLength(1); y++)
                 {
-                    for (int x = 0; x < grid.GetLength(0) && !restartScan; x++)
+                    for (int x = 0; x < grid.GetLength(0); x++)
                     {
                         TileHuman human = grid[x, y];
                         if (human == null || !human.CanDispatch) continue;
                         foreach (WaitSlot slot in WaitSlots.Slots)
                         {
-                            if ((Time.realtimeSinceStartupAsDouble - sliceStarted) * 1000d >= Mathf.Max(.1f, dispatchCheckBudgetMs))
-                            {
-                                yield return null;
-                                sliceStarted = Time.realtimeSinceStartupAsDouble;
-                                if (!initialized || !GameManager.Instance.IsState(GameState.Play))
-                                {
-                                    dispatchCoroutine = null;
-                                    yield break;
-                                }
-                                // Do not dispatch a stale snapshot after a slot/navigation change.
-                                if (dispatchRequested) { restartScan = true; break; }
-                            }
                             Car car = slot != null ? slot.Car : null;
                             if (!CanSearchCar(car) || human.color != car.color) continue;
                             if (!seats.TryGetValue(car, out int available)) available = car.AvailableSeats;
@@ -247,7 +231,6 @@ namespace BusPuzzle3D
                         }
                     }
                 }
-                if (restartScan) continue;
 
                 bool departed = false;
                 int frameLimit = Mathf.Max(1, maxHumanDispatchInFrame);

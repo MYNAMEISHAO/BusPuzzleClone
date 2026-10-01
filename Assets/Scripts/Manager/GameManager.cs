@@ -20,6 +20,11 @@ namespace BusPuzzle3D
         private Coroutine loseRoutine;
         [SerializeField, Min(0f)] private float loseBlinkDuration = 2f;
 
+        private void Awake()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
+        }
         private void Start()
         {
             UIManager.Instance.OnInit();
