@@ -63,6 +63,10 @@ namespace BusPuzzle3D
             // Bỏ qua nếu xe đang chạy ra bãi hoặc đang rời đi
             if (currentState is CarMovingToSlotState || currentState is CarDrivingAwayState) return;
 
+            // Queue advancement takes priority over Block. Continue from the
+            // current position instead of returning to the Block origin.
+            blockMovementActive = false;
+            OwnerCar?.Visual?.StopBlockForMovement();
             TargetLocalPosition = localPos;
             ChangeState(new CarInQueueState());
         }

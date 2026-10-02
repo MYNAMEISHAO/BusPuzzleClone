@@ -44,6 +44,7 @@ public class CarVisual : MonoBehaviour
     private float currentLean;
     private float lastTurnLean;
     public bool IsBraking => CanAnimate() && (brakeRequested || IsStateActive(GlobalStringConfig.ANIM_BRAKE_HASH));
+    public bool IsBlocking => samplingBlockMovement || (CanAnimate() && IsStateActive(BlockHash));
 
     private void Awake()
     {
@@ -139,18 +140,23 @@ public class CarVisual : MonoBehaviour
     }
     public void BeginParkingApproach()
     {
-        bool leavingBlock = samplingBlockMovement;
+        StopBlockForMovement();
+        lastTurnLean = 0f;
+        peakParkingTurnSpeed = 0f;
+        trackingParkingTurn = true;
+        scaleParkingSway = false;
+    }
+
+    public void StopBlockForMovement()
+    {
+        bool leavingBlock = IsBlocking;
         samplingBlockMovement = false;
-        if (CanAnimate() && (leavingBlock || IsStateActive(BlockHash)))
+        if (leavingBlock && CanAnimate())
         {
             ResetTriggers();
             carAnimator.CrossFadeInFixedTime(GlobalStringConfig.ANIM_IDLE, .15f, 0, 0f);
             if (leanPivot != null) leanPivot.localPosition = Vector3.zero;
         }
-        lastTurnLean = 0f;
-        peakParkingTurnSpeed = 0f;
-        trackingParkingTurn = true;
-        scaleParkingSway = false;
     }
 
     public void UpdateTurnLean(float yawDelta, bool driving)
