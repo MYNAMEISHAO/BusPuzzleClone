@@ -7,9 +7,9 @@ namespace BusPuzzle3D
     {
         [Tooltip("Diem human bay vao. De trong se dung Car Point hoac tam xe.")]
         public Transform suckPoint;
-        [Min(.01f)] public float suckDuration = .35f;
+        [Min(.01f)] public float suckDuration = 1.35f;
         [SerializeField, Min(.05f)] float captureRadius = .65f;
-        [SerializeField, Min(0f)] float arcHeight = .4f;
+        [SerializeField, Min(0f)] float arcHeight = 2.4f;
         Car car;
 
         public Car Owner => car != null ? car : (car = GetComponentInParent<Car>());

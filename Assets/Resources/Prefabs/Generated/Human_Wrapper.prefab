@@ -53,6 +53,8 @@ MonoBehaviour:
   cachedRenderers:
   - {fileID: 8901112687303454374}
   - {fileID: 8691367163278106767}
+  boardingDuration: 2
+  boardingHeight: 5
 --- !u!114 &8008229933771644197
 MonoBehaviour:
   m_ObjectHideFlags: 0
