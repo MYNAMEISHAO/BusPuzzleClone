@@ -6,6 +6,7 @@ namespace BusPuzzle3D {
         private bool blinking;
         private GameObject parkingPad;
         public WaitSlotContainer container;
+        [SerializeField] private Transform completeEffectPoint;
 
         public bool isTaken => Car != null; 
         public Car Car {get;private set;}
@@ -47,7 +48,7 @@ namespace BusPuzzle3D {
         }
         public void PlayCompleteEffect()
         {
-            EffectManager.Instance.PlaySlotComplete(transform.position);
+            EffectManager.Instance.PlaySlotComplete(completeEffectPoint);
         }
 
         public void Release()

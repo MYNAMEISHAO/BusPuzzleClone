@@ -51,6 +51,9 @@ MonoBehaviour:
   <Humans>k__BackingField: {fileID: 6282393213602589901}
   <CarLines>k__BackingField: {fileID: 2830366649584951378}
   <WaitSlots>k__BackingField: {fileID: 741719643499107935}
+  dispatchWaveDelay: 0.1
+  timeToDispatchAWave: 0.2
+  maxHumanDispatchInFrame: 5
 --- !u!1 &2164044871395772703
 GameObject:
   m_ObjectHideFlags: 0
@@ -130,7 +133,7 @@ Transform:
   m_GameObject: {fileID: 2496586181170601006}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -11.7}
+  m_LocalPosition: {x: 0, y: 0.3, z: -11.7}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -195,8 +198,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1ffdcf47c6e9c2b4cbeaa8d6baa728f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.WaitSlotContainer
-  currentSlotCount: 5
-  waitSlotPrefab: {fileID: 3335061903755874687, guid: 95ac69938bdfe0f47bd1cf9a81cb0c53, type: 3}
   slotSpacing: 2.5
 --- !u!1 &2743593232655862782
 GameObject:
@@ -427,6 +428,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.TileHumanContainer
   mapWidth: 8
+  navigationPadding: 6
+  drawNavigationGrid: 0
   MapBase: {fileID: 7409343645920867289}
 --- !u!1 &5779105035186496908
 GameObject:
@@ -567,7 +570,7 @@ Transform:
   m_GameObject: {fileID: 8176935788755944875}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.1, z: 0}
+  m_LocalPosition: {x: 0, y: -0.2, z: 0}
   m_LocalScale: {x: 30, y: 15.959999, z: 20}
   m_ConstrainProportionsScale: 0
   m_Children: []

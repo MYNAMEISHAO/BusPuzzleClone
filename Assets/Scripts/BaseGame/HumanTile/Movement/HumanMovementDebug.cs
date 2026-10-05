@@ -6,8 +6,8 @@ namespace BusPuzzle3D
     {
         public static bool IsEnabled(HumanMovementContext context)
         {
-            if (!context.Config.debugMovement || context.Human == null) return false;
-            return string.IsNullOrEmpty(context.Config.debugHumanName) || context.Human.name.Contains(context.Config.debugHumanName);
+            if (!context.Movement.debugMovement || context.Human == null) return false;
+            return string.IsNullOrEmpty(context.Movement.debugHumanName) || context.Human.name.Contains(context.Movement.debugHumanName);
         }
 
     }

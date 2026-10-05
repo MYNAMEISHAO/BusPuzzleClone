@@ -33,7 +33,9 @@
 | Tìm đường | `HumanNavigationGrid`, `HumanGridPathfinder`, `HumanPathGuide` | Ô bị chặn, cache đường đi, waypoint và chuyển sang đi trực tiếp khi không có Wall. |
 | Né | `HumanAvoidanceSensor`, `HumanSteeringSolver` | Dò vật cản/overlap, thử bước thoát và chấm điểm hướng né. |
 | Di chuyển | `HumanLocalMovement`, `HumanMovementMotor` | Điều phối cooldown/thoát overlap; tốc độ, quay và bước di chuyển. |
-| Hỗ trợ | `HumanMovementContext`, `HumanMovementConfig`, `HumanMovementMath`, `HumanMovementDebug` | Dữ liệu chung, setting, phép tính và hiển thị đường dò trong Scene; không ghi Console. |
+
+Human_Wrapper gắn trực tiếp năm component: HumanLocalMovement (điều phối và cooldown né), HumanMovementMotor (tốc độ và xoay), HumanAvoidanceSensor (dò vật cản, crowd và overlap), HumanSteeringSolver (chọn hướng và trọng số), HumanPathGuide (waypoint trong grid). Mỗi component giữ thông số riêng. TileHuman gọi Tick của HumanLocalMovement; các component hỗ trợ không có Update/FixedUpdate riêng. HumanMovementContext chỉ giữ tham chiếu và trạng thái chung, không phải component.
+| Hỗ trợ | `HumanMovementContext`, `HumanMovementMath`, `HumanMovementDebug` | Dữ liệu chung, phép tính và hiển thị đường dò trong Scene; không ghi Console. |
 | Hiển thị | `HumanVisual`, `HumanName` | Animation người và nhãn You. |
 
 ## UI, dịch vụ và Editor

@@ -5,7 +5,7 @@ namespace BusPuzzle3D
     public sealed class HumanMovementContext
     {
         public Transform Transform { get; }
-        public HumanMovementConfig Config { get; }
+        public HumanLocalMovement Movement { get; }
         public TileHuman Human { get; private set; }
         public Car Target { get; private set; }
         public HumanPathGuide PathGuide { get; }
@@ -14,15 +14,19 @@ namespace BusPuzzle3D
         public HumanMovementMotor Motor { get; }
         public int SidePreference { get; }
 
-        public HumanMovementContext(Transform transform, HumanMovementConfig config)
+        public HumanMovementContext(Transform transform, HumanLocalMovement config)
         {
             Transform = transform;
-            Config = config;
+            Movement = config;
             SidePreference = (transform.GetInstanceID() & 1) == 0 ? 1 : -1;
-            Sensor = new HumanAvoidanceSensor(this);
-            Motor = new HumanMovementMotor(this);
-            Steering = new HumanSteeringSolver(this);
-            PathGuide = new HumanPathGuide(this);
+            Sensor = transform.GetComponent<HumanAvoidanceSensor>();
+            Sensor.Initialize(this);
+            Motor = transform.GetComponent<HumanMovementMotor>();
+            Motor.Initialize(this);
+            Steering = transform.GetComponent<HumanSteeringSolver>();
+            Steering.Initialize(this);
+            PathGuide = transform.GetComponent<HumanPathGuide>();
+            PathGuide.Initialize(this);
         }
 
         public void Initialize(TileHuman human)
@@ -31,7 +35,7 @@ namespace BusPuzzle3D
             Target = null;
             Sensor.RefreshMask();
             Motor.Stop();
-            PathGuide.Reset();
+            PathGuide.ResetPath();
         }
 
         public void SetTarget(Car car)
@@ -42,7 +46,7 @@ namespace BusPuzzle3D
         public void ClearTarget()
         {
             Target = null;
-            PathGuide.Reset();
+            PathGuide.ResetPath();
         }
 
         public void Reset()

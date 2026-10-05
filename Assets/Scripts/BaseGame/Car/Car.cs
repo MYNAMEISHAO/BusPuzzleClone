@@ -22,6 +22,13 @@ namespace BusPuzzle3D
         private bool departureRequested;
         private AudioSource driveSource;
         private AudioManager driveAudioManager;
+        private EffectManager lightEffectManager;
+        [Header("Effect Spawn Points")]
+        [SerializeField] private Transform smokePoint;
+        [SerializeField] private Transform hitPoint;
+        [SerializeField] private Transform lightPoint;
+        public Transform SmokePoint => smokePoint;
+        public Transform HitPoint => hitPoint;
 
 
         public void MoveToSlot(WaitSlot slot)
@@ -153,6 +160,8 @@ namespace BusPuzzle3D
 
             if (Remaining != 0 || departureRequested) return;
             departureRequested = true;
+            lightEffectManager = EffectManager.Instance;
+            lightEffectManager.ShowCarLights(transform, lightPoint);
             AudioManager.Instance.PlayCarFull();
             IsParked = false;
             Slot?.PlayCompleteEffect();
@@ -172,6 +181,8 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            if (lightEffectManager != null) lightEffectManager.HideCarLights(transform);
+            lightEffectManager = null;
             StopDriveSound();
             departureRequested = false;
             Visual?.ResetAnimations();

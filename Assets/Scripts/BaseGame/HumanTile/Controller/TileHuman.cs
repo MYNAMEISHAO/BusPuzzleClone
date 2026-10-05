@@ -30,8 +30,10 @@ namespace BusPuzzle3D
         private CarMagnet boardingMagnet;
         private Vector3 boardingStart;
         private Vector3 boardingScale;
-        [SerializeField] private float boardingDuration;
-        [SerializeField] private float boardingHeight;
+        private float boardingDuration;
+        private float boardingHeight;
+        [Tooltip("Minimum size while boarding, relative to the size before jumping. 1 disables shrinking.")]
+        [SerializeField, Range(0.01f, 1f)] private float minBoardingScale = .3f;
         private float boardingElapsed;
         private Collider[] cachedColliders;
         private Collider[] boardingColliders;
@@ -245,7 +247,7 @@ namespace BusPuzzle3D
             Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, blend);
             float height = Mathf.Sin(t * Mathf.PI) * boardingHeight;
             transform.position = position + Vector3.up * height;
-            transform.localScale = Vector3.Lerp(boardingScale, Vector3.zero, blend);
+            transform.localScale = boardingScale * Mathf.Lerp(1f, Mathf.Clamp(minBoardingScale, .01f, 1f), blend);
             if (t < 1f) return;
             CompleteBoarding();
         }

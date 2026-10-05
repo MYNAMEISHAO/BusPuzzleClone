@@ -11,6 +11,10 @@ GameObject:
   - component: {fileID: 6237515176353226245}
   - component: {fileID: 6714905027921362583}
   - component: {fileID: 8008229933771644197}
+  - component: {fileID: 810000000000000001}
+  - component: {fileID: 810000000000000002}
+  - component: {fileID: 810000000000000003}
+  - component: {fileID: 810000000000000004}
   - component: {fileID: 1178269678389622173}
   m_Layer: 6
   m_Name: Human_Wrapper
@@ -33,6 +37,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3260313878052318691}
+  - {fileID: 7909143977936044787}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!114 &6714905027921362583
@@ -53,8 +58,7 @@ MonoBehaviour:
   cachedRenderers:
   - {fileID: 8901112687303454374}
   - {fileID: 8691367163278106767}
-  boardingDuration: 2
-  boardingHeight: 5
+  minBoardingScale: 0.8
 --- !u!114 &8008229933771644197
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -67,45 +71,92 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a90ff2086ec5b34ba1c8b2ea10dc67f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanLocalMovement
-  config:
-    maxSpeed: 3
-    minSpeed: 1
-    acceleration: 10
-    startupDuration: 0.3
-    rotationSpeed: 720
-    directionSmooth: 10
-    waypointReachDistance: 0.12
-    sampleCount: 20
-    maxAngle: 180
-    lookAhead: 1
-    probeRadius: 0.1
-    probeHeight: 0.18
-    forwardReactionTime: 0.15
-    avoidanceCooldown: 0.15
-    targetWeight: 6
-    clearanceWeight: 4
-    continuityWeight: 4
-    separationWeight: 3
-    crowdWeight: 2
-    sideBiasWeight: 0.1
-    overlapWaitTime: 0.1
-    overlapEscapeStep: 0.7
-    separationRadius: 1.5
-    crowdProbeDistance: 1.3
-    crowdProbeRadius: 0.6
-    humanMask:
-      serializedVersion: 2
-      m_Bits: 64
-    coolDownCast: 0.2
-    obstacleMask:
-      serializedVersion: 2
-      m_Bits: 384
-    collisionSkin: 0.03
-    turnSlowAmount: 0.6
-    obstacleSlowAmount: 0.5
-    debugMovement: 1
-    debugSteeringSamples: 0
-    debugHumanName: 
+  avoidanceCooldown: 0.15
+  debugMovement: 1
+  debugHumanName: 
+--- !u!114 &810000000000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5141628123608176453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b29619a6bd670e4ca7688c2082a5918, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
+  maxSpeed: 3
+  minSpeed: 1
+  acceleration: 10
+  startupDuration: 0.3
+  rotationSpeed: 720
+  directionSmooth: 10
+  turnSlowAmount: 0.6
+  obstacleSlowAmount: 0.5
+--- !u!114 &810000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5141628123608176453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2c8797a8eb95854c91a5a88bfbe8d12, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
+  lookAhead: 1
+  probeRadius: 0.1
+  probeHeight: 0.18
+  forwardReactionTime: 0.15
+  overlapWaitTime: 0.1
+  overlapEscapeStep: 0.7
+  separationRadius: 1.5
+  crowdProbeDistance: 1.3
+  crowdProbeRadius: 0.6
+  humanMask:
+    serializedVersion: 2
+    m_Bits: 64
+  coolDownCast: 0.2
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 384
+  collisionSkin: 0.03
+--- !u!114 &810000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5141628123608176453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0145d63b9ad1f4d4d9e20c4b415083ec, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
+  sampleCount: 20
+  maxAngle: 180
+  targetWeight: 6
+  clearanceWeight: 4
+  continuityWeight: 4
+  separationWeight: 3
+  crowdWeight: 2
+  sideBiasWeight: 0.1
+  debugSteeringSamples: 0
+--- !u!114 &810000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5141628123608176453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e5068b14c14ba946afb72b3839764db, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanPathGuide
+  waypointReachDistance: 0.12
 --- !u!65 &1178269678389622173
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -126,7 +177,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 0.9628033, y: 2.3326757, z: 1.0396745}
-  m_Center: {x: -0.013525873, y: 1.1497444, z: 0.025327832}
+  m_Center: {x: 0, y: 1.1497444, z: 0}
 --- !u!1 &5193626939805427363
 GameObject:
   m_ObjectHideFlags: 0
@@ -307,6 +358,96 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &7746644296755043212
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7909143977936044787}
+  - component: {fileID: 4805925602276798283}
+  - component: {fileID: 394364879690350167}
+  m_Layer: 6
+  m_Name: Shadow
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7909143977936044787
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7746644296755043212}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: -0.0216, y: 0, z: -0.0013}
+  m_LocalScale: {x: 1.14, y: 1.2, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6237515176353226245}
+  m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}
+--- !u!23 &4805925602276798283
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7746644296755043212}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 26e16aa92bb9d4c4f84d788a0d6b0e76, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!33 &394364879690350167
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7746644296755043212}
+  m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1001 &3077171649396132360
 PrefabInstance:
   m_ObjectHideFlags: 0

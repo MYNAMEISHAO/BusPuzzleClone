@@ -21,8 +21,8 @@ public class CarVisual : MonoBehaviour
     private BusPuzzle3D.Car ownerCar;
     private BusPuzzle3D.Car blockImpactTarget;
     private bool blockImpactPending;
-    // Peak forward displacement in the Block clip (frame 14 at 60 fps).
-    private const float BlockImpactTime = 14f / 60f;
+    // Peak key in the current Block clip (frame 12 at 60 fps).
+    private const float BlockImpactTime = 12f / 60f;
     [Header("Parking sway")]
     [Tooltip("Small: peak turn speed below this threshold, in degrees per game second.")]
     [SerializeField, Min(0f)] private float smallSwingAngle = 30f;
@@ -89,6 +89,7 @@ public class CarVisual : MonoBehaviour
             if (state.shortNameHash == BlockHash && state.normalizedTime * state.length >= BlockImpactTime)
             {
                 blockImpactPending = false;
+                if (ownerCar != null) EffectManager.Instance.PlayCarHit(ownerCar.HitPoint);
                 var line = ownerCar != null ? ownerCar.Line : null;
                 int index = line != null ? line.Cars.IndexOf(ownerCar) : -1;
                 if (distanceMultiplier > 0f && index > 0 && blockImpactTarget != null

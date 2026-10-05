@@ -3,9 +3,12 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public sealed class HumanPathGuide
+    [DisallowMultipleComponent]
+    public sealed class HumanPathGuide : MonoBehaviour
     {
-        private readonly HumanMovementContext context;
+        [Min(.01f)] public float waypointReachDistance = .12f;
+
+        private HumanMovementContext context;
         private readonly List<Vector2Int> path = new List<Vector2Int>();
         private readonly List<Vector2Int> recovery = new List<Vector2Int>();
         private int pathIndex;
@@ -19,14 +22,14 @@ namespace BusPuzzle3D
         private float lastProgressTime;
 
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
-        private float ReachDistance => Mathf.Min(context.Config.waypointReachDistance, Grid.WorldCellSize * .2f);
+        private float ReachDistance => Mathf.Min(context.PathGuide.waypointReachDistance, Grid.WorldCellSize * .2f);
 
-        public HumanPathGuide(HumanMovementContext context)
+        internal void Initialize(HumanMovementContext context)
         {
             this.context = context;
         }
 
-        public void Reset()
+        public void ResetPath()
         {
             IsLocalMode = false;
             path.Clear();
@@ -123,7 +126,7 @@ namespace BusPuzzle3D
             bool useLocal = context.Sensor.HasClearWallPath(target);
             if (useLocal == IsLocalMode) return;
             // Discard stale grid paths on either transition. The next grid tick rebuilds.
-            Reset();
+            ResetPath();
             IsLocalMode = useLocal;
         }
         public float GetSteeringDistance()

@@ -117,7 +117,7 @@ namespace BusPuzzle3D
             bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
             OwnerCar?.Visual?.UpdateTurnLean(Vector3.SignedAngle(previousForward, transform.forward, Vector3.up), driving);
             bool moving = isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > 0.0000001f;
-            if (effects != null) effects.SetCarMoving(transform, moving);
+            if (effects != null) effects.SetCarMoving(transform, OwnerCar != null ? OwnerCar.SmokePoint : null, moving);
             previousPosition = transform.position;
         }
 

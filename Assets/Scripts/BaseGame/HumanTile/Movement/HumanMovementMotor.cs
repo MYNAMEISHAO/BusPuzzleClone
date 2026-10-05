@@ -2,9 +2,19 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public sealed class HumanMovementMotor
+    [DisallowMultipleComponent]
+    public sealed class HumanMovementMotor : MonoBehaviour
     {
-        private readonly HumanMovementContext context;
+        [Min(.1f)] public float maxSpeed = 5f;
+        [Min(.1f)] public float minSpeed = .8f;
+        [Min(.1f)] public float acceleration = 8f;
+        [Min(.01f)] public float startupDuration = .2f;
+        [Min(1f)] public float rotationSpeed = 720f;
+        [Min(.1f)] public float directionSmooth = 12f;
+        [Range(0f, 1f)] public float turnSlowAmount = .6f;
+        [Range(0f, 1f)] public float obstacleSlowAmount = .8f;
+
+        private HumanMovementContext context;
         private float speed;
         private Vector3 direction;
         private float startupElapsed;
@@ -13,12 +23,12 @@ namespace BusPuzzle3D
         public Vector3 Direction => direction;
         public float Speed => speed;
 
-        public HumanMovementMotor(HumanMovementContext context)
+        internal void Initialize(HumanMovementContext context)
         {
             this.context = context;
         }
 
-        public void Start()
+        public void BeginMove()
         {
             speed = 0f;
             ActualSpeed = 0f;
@@ -36,21 +46,21 @@ namespace BusPuzzle3D
             if (allowed > .001f) context.Transform.position += direction * allowed;
             ActualSpeed = allowed > .001f ? allowed / deltaTime : 0f;
             if (direction.sqrMagnitude <= .000001f) return;
-            context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation, Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
+            context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation, Quaternion.LookRotation(direction), context.Motor.rotationSpeed * deltaTime);
         }
 
         public void MoveEscape(Vector3 heading, float remaining, float deltaTime)
         {
             // Translate along the tested segment; only the visual rotation is smoothed.
             direction = heading;
-            float maxSpeed = Mathf.Max(.1f, context.Config.maxSpeed);
+            float maxSpeed = Mathf.Max(.1f, context.Motor.maxSpeed);
             Accelerate(maxSpeed, deltaTime);
             float step = Mathf.Min(speed * deltaTime, remaining);
             step = context.Sensor.GetCachedMovementDistance(direction, step);
             if (step > .00001f) context.Transform.position += direction * step;
             ActualSpeed = deltaTime > 0f && step > .00001f ? step / deltaTime : 0f;
             context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation,
-                Quaternion.LookRotation(direction), context.Config.rotationSpeed * deltaTime);
+                Quaternion.LookRotation(direction), context.Motor.rotationSpeed * deltaTime);
         }
 
         public void Stop()
@@ -63,19 +73,18 @@ namespace BusPuzzle3D
 
         private void UpdateSpeed(Vector3 best, Vector3 desired, float clearance, float deltaTime)
         {
-            HumanMovementConfig config = context.Config;
-            float avoidanceTurn = Mathf.Clamp01(Vector3.Angle(desired, best) / Mathf.Max(1f, config.maxAngle));
-            float obstacleSlow = (1f - clearance) * config.obstacleSlowAmount;
-            float slow = Mathf.Max(avoidanceTurn * config.turnSlowAmount, obstacleSlow);
-            float targetSpeed = Mathf.Lerp(config.maxSpeed, Mathf.Min(config.minSpeed, config.maxSpeed), Mathf.Clamp01(slow));
+            float avoidanceTurn = Mathf.Clamp01(Vector3.Angle(desired, best) / Mathf.Max(1f, context.Steering.maxAngle));
+            float obstacleSlow = (1f - clearance) * context.Motor.obstacleSlowAmount;
+            float slow = Mathf.Max(avoidanceTurn * context.Motor.turnSlowAmount, obstacleSlow);
+            float targetSpeed = Mathf.Lerp(context.Motor.maxSpeed, Mathf.Min(context.Motor.minSpeed, context.Motor.maxSpeed), Mathf.Clamp01(slow));
             float turnAngle = Vector3.Angle(direction, desired);
-            float turnLimit = config.maxSpeed * Mathf.Lerp(1f, .1f, Mathf.InverseLerp(20f, 100f, turnAngle));
+            float turnLimit = context.Motor.maxSpeed * Mathf.Lerp(1f, .1f, Mathf.InverseLerp(20f, 100f, turnAngle));
             float distance = context.PathGuide.GetSteeringDistance();
-            float approachLimit = turnAngle > 15f ? distance * config.directionSmooth * .5f : config.maxSpeed;
+            float approachLimit = turnAngle > 15f ? distance * context.Motor.directionSmooth * .5f : context.Motor.maxSpeed;
             // Steering slowdown must not override the configured minimum speed.
             // Move still caps actual displacement by the waypoint and collision probe.
-            float maxSpeed = Mathf.Max(.1f, config.maxSpeed);
-            float minSpeed = Mathf.Clamp(config.minSpeed, .1f, maxSpeed);
+            float maxSpeed = Mathf.Max(.1f, context.Motor.maxSpeed);
+            float minSpeed = Mathf.Clamp(context.Motor.minSpeed, .1f, maxSpeed);
             float limit = Mathf.Clamp(Mathf.Min(turnLimit, approachLimit), minSpeed, maxSpeed);
             float goalSpeed = Mathf.Clamp(targetSpeed, minSpeed, limit);
             Accelerate(goalSpeed, deltaTime);
@@ -83,18 +92,18 @@ namespace BusPuzzle3D
 
         private void Accelerate(float goalSpeed, float deltaTime)
         {
-            float duration = Mathf.Max(.01f, context.Config.startupDuration);
+            float duration = Mathf.Max(.01f, context.Motor.startupDuration);
             if (startupElapsed < duration)
             {
                 startupElapsed = Mathf.Min(duration, startupElapsed + deltaTime);
                 speed = goalSpeed * Mathf.SmoothStep(0f, 1f, startupElapsed / duration);
             }
-            else speed = Mathf.MoveTowards(speed, goalSpeed, Mathf.Max(0f, context.Config.acceleration) * deltaTime);
+            else speed = Mathf.MoveTowards(speed, goalSpeed, Mathf.Max(0f, context.Motor.acceleration) * deltaTime);
         }
 
         public Vector3 PreviewDirection(Vector3 target, float deltaTime)
         {
-            float blend = 1f - Mathf.Exp(-context.Config.directionSmooth * deltaTime);
+            float blend = 1f - Mathf.Exp(-context.Motor.directionSmooth * deltaTime);
             Vector3 next = direction.sqrMagnitude <= .000001f ? target : Vector3.Slerp(direction, target, blend);
             next.y = 0f;
             return next.normalized;

@@ -2,9 +2,15 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(HumanMovementMotor), typeof(HumanAvoidanceSensor), typeof(HumanSteeringSolver))]
+    [RequireComponent(typeof(HumanPathGuide))]
     public sealed class HumanLocalMovement : MonoBehaviour
     {
-        [SerializeField] private HumanMovementConfig config = new HumanMovementConfig();
+        [Tooltip("Shared interval for forward avoidance and lateral separation checks.")]
+        [Min(0f)] public float avoidanceCooldown = .1f;
+        public bool debugMovement;
+        public string debugHumanName;
         private HumanMovementContext context;
         private bool isRunning;
         private Vector3 avoidanceDirection;
@@ -13,12 +19,11 @@ namespace BusPuzzle3D
         private float escapeRemaining;
         private bool needsInitialAvoidance;
         public float ActualSpeed => context != null ? context.Motor.ActualSpeed : 0f;
-        public float MaxSpeed => Mathf.Max(.1f, config.maxSpeed);
+        public float MaxSpeed => context != null ? Mathf.Max(.1f, context.Motor.maxSpeed) : Mathf.Max(.1f, GetComponent<HumanMovementMotor>().maxSpeed);
 
         public void Initialize(TileHuman owner)
         {
-            config ??= new HumanMovementConfig();
-            context ??= new HumanMovementContext(transform, config);
+            context ??= new HumanMovementContext(transform, this);
             context.Initialize(owner);
             ResetAvoidance();
             isRunning = false;
@@ -29,8 +34,8 @@ namespace BusPuzzle3D
         {
             if (context == null || context.Human == null || car == null || car.magnet == null || !car.IsParked) return false;
             context.SetTarget(car);
-            context.PathGuide.Reset();
-            context.Motor.Start();
+            context.PathGuide.ResetPath();
+            context.Motor.BeginMove();
             ResetAvoidance();
             // Evaluate on the first movement tick, after every member of the wave has entered RunState.
             needsInitialAvoidance = true;
@@ -61,9 +66,9 @@ namespace BusPuzzle3D
                 return;
             }
 
-            float nextStep = (context.Motor.Speed + Mathf.Max(0f, config.acceleration) * deltaTime) * deltaTime;
-            float reactionDistance = Mathf.Max(nextStep, context.Motor.Speed * Mathf.Max(0f, config.forwardReactionTime));
-            float probeDistance = Mathf.Max(.05f, Mathf.Max(config.lookAhead, reactionDistance));
+            float nextStep = (context.Motor.Speed + Mathf.Max(0f, context.Motor.acceleration) * deltaTime) * deltaTime;
+            float reactionDistance = Mathf.Max(nextStep, context.Motor.Speed * Mathf.Max(0f, context.Sensor.forwardReactionTime));
+            float probeDistance = Mathf.Max(.05f, Mathf.Max(context.Sensor.lookAhead, reactionDistance));
             if (cooldownRemaining > 0f && !needsInitialAvoidance)
             {
                 if (cachedDesiredDirection.sqrMagnitude > .000001f)
@@ -72,7 +77,7 @@ namespace BusPuzzle3D
             }
 
             // Share one scan clock for path guidance, forward avoidance and lateral separation.
-            cooldownRemaining = Mathf.Max(.01f, config.avoidanceCooldown);
+            cooldownRemaining = Mathf.Max(.01f, avoidanceCooldown);
             Vector3 desired = context.PathGuide.GetDesiredDirection();
             cachedDesiredDirection = desired;
             if (desired.sqrMagnitude <= .000001f)
@@ -107,7 +112,7 @@ namespace BusPuzzle3D
                 if (context.Sensor.TryFindOverlapStep(current, out Vector3 escape))
                 {
                     avoidanceDirection = escape;
-                    escapeRemaining = Mathf.Max(.01f, config.overlapEscapeStep);
+                    escapeRemaining = Mathf.Max(.01f, context.Sensor.overlapEscapeStep);
                     return;
                 }
                 best = desired;
@@ -119,14 +124,14 @@ namespace BusPuzzle3D
 
         private Vector3 ApplySideSeparation(Vector3 heading, Vector3 separation, float probeDistance, float deltaTime)
         {
-            if (separation.sqrMagnitude < .000001f || config.separationWeight <= 0f) return heading;
+            if (separation.sqrMagnitude < .000001f || context.Steering.separationWeight <= 0f) return heading;
             float distance = HumanMovementMath.FlatDistance(transform.position, context.Target.ApproachPosition);
             float boardingRadius = context.Target.magnet != null ? context.Target.magnet.CaptureRadius : 0f;
-            float fade = Mathf.InverseLerp(boardingRadius, boardingRadius + Mathf.Max(.01f, config.separationRadius), distance);
-            Vector3 mixed = heading * Mathf.Max(.01f, config.targetWeight)
-                + separation * config.separationWeight * fade;
+            float fade = Mathf.InverseLerp(boardingRadius, boardingRadius + Mathf.Max(.01f, context.Sensor.separationRadius), distance);
+            Vector3 mixed = heading * Mathf.Max(.01f, context.Steering.targetWeight)
+                + separation * context.Steering.separationWeight * fade;
             float angle = Mathf.Clamp(Vector3.SignedAngle(heading, mixed, Vector3.up),
-                -Mathf.Min(35f, config.maxAngle), Mathf.Min(35f, config.maxAngle));
+                -Mathf.Min(35f, context.Steering.maxAngle), Mathf.Min(35f, context.Steering.maxAngle));
             // Reduce lateral steering if either its intended or smoothed heading meets a wall.
             float baseline = context.Sensor.GetAllowedDistance(context.Motor.PreviewDirection(heading, deltaTime), probeDistance);
             float required = Mathf.Min(probeDistance, Mathf.Max(.02f, baseline));

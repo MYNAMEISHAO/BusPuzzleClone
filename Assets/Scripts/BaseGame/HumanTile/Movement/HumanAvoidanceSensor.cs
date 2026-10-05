@@ -2,18 +2,37 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public sealed class HumanAvoidanceSensor
+    [DisallowMultipleComponent]
+    public sealed class HumanAvoidanceSensor : MonoBehaviour
     {
-        private readonly HumanMovementContext context;
+        [Min(.1f)] public float lookAhead = 1.2f;
+        [Min(.01f)] public float probeRadius = .18f;
+        [Min(0f)] public float probeHeight = .5f;
+        [Min(0f)] public float forwardReactionTime = .15f;
+        [Tooltip("Wait in game seconds after overlap is first detected before testing escape steps.")]
+        [Min(0f)] public float overlapWaitTime = .2f;
+        [Tooltip("World-space distance of the simulated escape step. The human walks this distance normally.")]
+        [Min(.01f)] public float overlapEscapeStep = .5f;
+        [Tooltip("Neighbour search radius, also used to fade lateral separation near the boarding zone.")]
+        [Min(.1f)] public float separationRadius = .7f;
+        [Min(.1f)] public float crowdProbeDistance = .8f;
+        [Min(.1f)] public float crowdProbeRadius = .45f;
+        public LayerMask humanMask;
+        [Tooltip("Game seconds between movement safety casts on the same heading. Direction or grid changes require a fresh cast. Zero checks every movement tick.")]
+        [Min(0f)] public float coolDownCast = .1f;
+        public LayerMask obstacleMask;
+        [Min(0f)] public float collisionSkin = .03f;
+
+        private HumanMovementContext context;
         private readonly Collider[] overlapBuffer = new Collider[64];
         private readonly RaycastHit[] hitBuffer = new RaycastHit[64];
-        private int humanMask;
+        private int cachedHumanMask;
         private int wallMask;
         private Collider[] bodyColliders;
         private Collider[] recoveryBuffer = new Collider[64];
         private float overlapStartedAt = -1f;
 
-        public HumanAvoidanceSensor(HumanMovementContext context)
+        internal void Initialize(HumanMovementContext context)
         {
             this.context = context;
         }
@@ -23,10 +42,10 @@ namespace BusPuzzle3D
             int wallLayer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_WALL);
             wallMask = wallLayer >= 0 ? 1 << wallLayer : 0;
             bodyColliders = context.Transform.GetComponentsInChildren<Collider>();
-            humanMask = context.Config.humanMask.value;
-            if (humanMask != 0) return;
+            cachedHumanMask = context.Sensor.humanMask.value;
+            if (cachedHumanMask != 0) return;
             int layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_HUMAN);
-            if (layer >= 0) humanMask = 1 << layer;
+            if (layer >= 0) cachedHumanMask = 1 << layer;
         }
 
         public void ResetOverlapWait() => overlapStartedAt = -1f;
@@ -52,17 +71,17 @@ namespace BusPuzzle3D
             }
             if (!overlapping) { ResetOverlapWait(); return false; }
             if (overlapStartedAt < 0f) overlapStartedAt = GameSpeed.Time;
-            if (GameSpeed.Time - overlapStartedAt < Mathf.Max(0f, context.Config.overlapWaitTime)) return false;
+            if (GameSpeed.Time - overlapStartedAt < Mathf.Max(0f, context.Sensor.overlapWaitTime)) return false;
 
             currentDirection.y = 0f;
             if (currentDirection.sqrMagnitude < .000001f) currentDirection = context.Transform.forward;
             currentDirection = currentDirection.normalized;
-            int countDirections = Mathf.Max(5, context.Config.sampleCount);
-            float step = Mathf.Max(.01f, context.Config.overlapEscapeStep);
+            int countDirections = Mathf.Max(5, context.Steering.sampleCount);
+            float step = Mathf.Max(.01f, context.Sensor.overlapEscapeStep);
             // Same angular samples as avoidance, deliberately excluding the current heading.
             for (int i = 1; i < countDirections; i++)
             {
-                float angle = ((i + 1) / 2) * context.Config.maxAngle / (countDirections / 2)
+                float angle = ((i + 1) / 2) * context.Steering.maxAngle / (countDirections / 2)
                     * (i % 2 == 1 ? context.SidePreference : -context.SidePreference);
                 Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * currentDirection;
                 HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
@@ -82,7 +101,7 @@ namespace BusPuzzle3D
             // Grow instead of silently missing neighbours in a dense crowd.
             while ((count = Physics.OverlapBoxNonAlloc(bounds.center,
                 bounds.extents + Vector3.one * padding, recoveryBuffer, Quaternion.identity,
-                context.Config.obstacleMask.value | humanMask, QueryTriggerInteraction.Ignore)) == recoveryBuffer.Length)
+                context.Sensor.obstacleMask.value | cachedHumanMask, QueryTriggerInteraction.Ignore)) == recoveryBuffer.Length)
                 System.Array.Resize(ref recoveryBuffer, recoveryBuffer.Length * 2);
             return count;
         }
@@ -105,7 +124,7 @@ namespace BusPuzzle3D
                 // Sweep the body's enclosing box so even large user-configured steps cannot cross a thin wall.
                 int hits = Physics.BoxCastNonAlloc(bounds.center, bounds.extents, offset.normalized,
                     hitBuffer, Quaternion.identity, offset.magnitude,
-                    context.Config.obstacleMask.value | humanMask, QueryTriggerInteraction.Ignore);
+                    context.Sensor.obstacleMask.value | cachedHumanMask, QueryTriggerInteraction.Ignore);
                 if (hits == hitBuffer.Length) return false;
                 for (int i = 0; i < hits; i++)
                 {
@@ -143,14 +162,14 @@ namespace BusPuzzle3D
             delta.y = 0f;
             float distance = delta.magnitude;
             if (distance <= .001f) return true;
-            Vector3 origin = context.Transform.position + Vector3.up * context.Config.probeHeight;
-            int overlaps = Physics.OverlapSphereNonAlloc(origin, context.Config.probeRadius,
+            Vector3 origin = context.Transform.position + Vector3.up * context.Sensor.probeHeight;
+            int overlaps = Physics.OverlapSphereNonAlloc(origin, context.Sensor.probeRadius,
                 overlapBuffer, wallMask, QueryTriggerInteraction.Ignore);
             if (overlaps == overlapBuffer.Length) return false;
             for (int i = 0; i < overlaps; i++)
                 if (!ShouldIgnoreObstacle(overlapBuffer[i])) return false;
-            int hits = Physics.SphereCastNonAlloc(origin, context.Config.probeRadius,
-                delta / distance, hitBuffer, distance + Mathf.Max(0f, context.Config.collisionSkin),
+            int hits = Physics.SphereCastNonAlloc(origin, context.Sensor.probeRadius,
+                delta / distance, hitBuffer, distance + Mathf.Max(0f, context.Sensor.collisionSkin),
                 wallMask, QueryTriggerInteraction.Ignore);
             if (hits == hitBuffer.Length) return false;
             for (int i = 0; i < hits; i++)
@@ -160,10 +179,10 @@ namespace BusPuzzle3D
 
         public Vector3 GetSideSeparation(Vector3 heading)
         {
-            float radius = Mathf.Max(.01f, context.Config.separationRadius);
+            float radius = Mathf.Max(.01f, context.Sensor.separationRadius);
             Vector3 right = Vector3.Cross(Vector3.up, heading).normalized;
             Vector3 origin = context.Transform.position;
-            int count = Physics.OverlapSphereNonAlloc(origin, radius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(origin, radius, overlapBuffer, cachedHumanMask, QueryTriggerInteraction.Ignore);
             float force = 0f;
             sideNeighbours.Clear();
             for (int i = 0; i < count; i++)
@@ -191,7 +210,7 @@ namespace BusPuzzle3D
         {
             Vector3 origin = context.Transform.position;
             Vector3 result = Vector3.zero;
-            int count = Physics.OverlapSphereNonAlloc(origin, context.Config.separationRadius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.OverlapSphereNonAlloc(origin, context.Sensor.separationRadius, overlapBuffer, cachedHumanMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 TileHuman other = overlapBuffer[i].GetComponentInParent<TileHuman>();
@@ -199,16 +218,16 @@ namespace BusPuzzle3D
                 Vector3 away = origin - other.transform.position;
                 away.y = 0f;
                 float distance = away.magnitude;
-                if (distance <= .001f || distance >= context.Config.separationRadius) continue;
-                result += away.normalized * (1f - distance / context.Config.separationRadius);
+                if (distance <= .001f || distance >= context.Sensor.separationRadius) continue;
+                result += away.normalized * (1f - distance / context.Sensor.separationRadius);
             }
             return Vector3.ClampMagnitude(result, 1f);
         }
 
         public float GetCrowdScore(Vector3 direction)
         {
-            Vector3 center = context.Transform.position + direction * context.Config.crowdProbeDistance;
-            int count = Physics.OverlapSphereNonAlloc(center, context.Config.crowdProbeRadius, overlapBuffer, humanMask, QueryTriggerInteraction.Ignore);
+            Vector3 center = context.Transform.position + direction * context.Sensor.crowdProbeDistance;
+            int count = Physics.OverlapSphereNonAlloc(center, context.Sensor.crowdProbeRadius, overlapBuffer, cachedHumanMask, QueryTriggerInteraction.Ignore);
             int humans = 0;
             for (int i = 0; i < count; i++)
             {
@@ -219,7 +238,7 @@ namespace BusPuzzle3D
 
         public float GetClearance(Vector3 direction)
         {
-            float distance = Mathf.Max(.01f, context.Config.lookAhead);
+            float distance = Mathf.Max(.01f, context.Sensor.lookAhead);
             return Mathf.Clamp01(GetMovementAllowedDistance(direction, distance) / distance);
         }
 
@@ -247,8 +266,8 @@ namespace BusPuzzle3D
                 || castGridVersion != version || castLocalMode != localMode;
             if (invalid || GameSpeed.Time >= nextMovementCastTime)
             {
-                float interval = Mathf.Max(0f, context.Config.coolDownCast);
-                float distance = Mathf.Max(wantedDistance, context.Config.maxSpeed * interval + context.Config.collisionSkin);
+                float interval = Mathf.Max(0f, context.Sensor.coolDownCast);
+                float distance = Mathf.Max(wantedDistance, context.Motor.maxSpeed * interval + context.Sensor.collisionSkin);
                 castClearance = GetAllowedDistance(direction, distance);
                 castOrigin = position;
                 castDirection = direction;
@@ -265,9 +284,9 @@ namespace BusPuzzle3D
         {
             if (wantedDistance <= 0f) return 0f;
             Vector3 position = context.Transform.position;
-            Vector3 origin = position + Vector3.up * context.Config.probeHeight;
-            float skin = context.Config.collisionSkin;
-            int count = Physics.SphereCastNonAlloc(origin, context.Config.probeRadius, direction, hitBuffer, wantedDistance + skin, context.Config.obstacleMask, QueryTriggerInteraction.Ignore);
+            Vector3 origin = position + Vector3.up * context.Sensor.probeHeight;
+            float skin = context.Sensor.collisionSkin;
+            int count = Physics.SphereCastNonAlloc(origin, context.Sensor.probeRadius, direction, hitBuffer, wantedDistance + skin, context.Sensor.obstacleMask, QueryTriggerInteraction.Ignore);
             if (count >= hitBuffer.Length) return 0f;
             float allowed = wantedDistance;
             for (int i = 0; i < count; i++)
@@ -286,10 +305,10 @@ namespace BusPuzzle3D
         {
             if (wantedDistance <= 0f || direction.sqrMagnitude <= .000001f) return 0f;
             Vector3 position = context.Transform.position;
-            Vector3 origin = position + Vector3.up * context.Config.probeHeight;
-            float skin = Mathf.Max(0f, context.Config.collisionSkin);
-            int mask = context.Config.obstacleMask.value | humanMask;
-            int count = Physics.SphereCastNonAlloc(origin, context.Config.probeRadius,
+            Vector3 origin = position + Vector3.up * context.Sensor.probeHeight;
+            float skin = Mathf.Max(0f, context.Sensor.collisionSkin);
+            int mask = context.Sensor.obstacleMask.value | cachedHumanMask;
+            int count = Physics.SphereCastNonAlloc(origin, context.Sensor.probeRadius,
                 direction, hitBuffer, wantedDistance + skin, mask, QueryTriggerInteraction.Ignore);
             if (count >= hitBuffer.Length) return 0f;
             float allowed = wantedDistance;
