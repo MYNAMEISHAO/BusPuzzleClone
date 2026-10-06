@@ -386,6 +386,7 @@ GameObject:
   - component: {fileID: 1292907652052122946}
   - component: {fileID: 2569381114547820044}
   - component: {fileID: 3095943919506715110}
+  - component: {fileID: 4028752638068832831}
   m_Layer: 7
   m_Name: CarShadow
   m_TagString: Untagged
@@ -402,7 +403,7 @@ Transform:
   m_GameObject: {fileID: 4240928134418235117}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.1, z: -0}
+  m_LocalPosition: {x: 0, y: 0.2, z: -0}
   m_LocalScale: {x: 2.1576078, y: 3.36172, z: 0.59999996}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -430,7 +431,7 @@ MeshRenderer:
   m_SmallMeshCulling: 1
   m_ForceMeshLod: -1
   m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
+  m_RenderingLayerMask: 4294967295
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 26e16aa92bb9d4c4f84d788a0d6b0e76, type: 2}
@@ -465,6 +466,19 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4240928134418235117}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!210 &4028752638068832831
+SortingGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4240928134418235117}
+  m_Enabled: 1
+  m_SortingLayerID: -1936639475
+  m_SortingLayer: 2
+  m_SortingOrder: 0
+  m_SortAtRoot: 0
+  m_Sort3DAs2D: 0
 --- !u!1 &4614152583174882741
 GameObject:
   m_ObjectHideFlags: 0

@@ -287,9 +287,18 @@ public class CarVisual : MonoBehaviour
             leanPivot.localPosition = Vector3.zero;
         }
         if (carAnimator == null || carAnimator.runtimeAnimatorController == null) return;
+        if (CanAnimate())
+        {
+            carAnimator.Rebind();
+            carAnimator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
+        }
         ResetTriggers();
         carAnimator.SetBool(GlobalStringConfig.ANIM_PARKING_REVERSE_HASH, false);
-        if (CanAnimate()) carAnimator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
+        if (CanAnimate())
+        {
+            carAnimator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
+            carAnimator.Update(0f);
+        }
     }
     private bool IsStateActive(int hash)
     {

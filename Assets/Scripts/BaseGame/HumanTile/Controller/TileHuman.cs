@@ -25,6 +25,7 @@ namespace BusPuzzle3D
         [SerializeField] private Renderer[] cachedRenderers;
 
         private HumanName humanName;
+        private HumanVisual humanVisual;
         private TileHumanContainer owner;
 
         private CarMagnet boardingMagnet;
@@ -103,6 +104,8 @@ namespace BusPuzzle3D
             enabled = true;
             movement.Initialize(this);
             ChangeState(IdleState);
+            if (humanVisual == null) humanVisual = GetComponentInChildren<HumanVisual>(true);
+            humanVisual?.ResetAnimations();
         }
 
         public bool CanDispatchTo(Car car)

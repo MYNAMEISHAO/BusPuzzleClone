@@ -60,6 +60,22 @@ namespace BusPuzzle3D
             ResetVisualOffset();
         }
 
+        public void ResetAnimations()
+        {
+            currentAnim = null;
+            currentController = null;
+            idleDelayRemaining = 0f;
+            animationRate = 1f;
+            hasSamples = false;
+            ResetVisualOffset();
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return;
+            animator.Rebind();
+            animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
+            ChangeAnim(idleState);
+            animator.Update(0f);
+            if (idleDelayRemaining > 0f) animator.speed = 0f;
+        }
+
         private void FixedUpdate()
         {
             if (!IsRunning || !interpolateMovement || visualPivot == null)

@@ -163,10 +163,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b29619a6bd670e4ca7688c2082a5918, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
-  maxSpeed: 3
+  maxSpeed: 4
   minSpeed: 1
   acceleration: 10
-  startupDuration: 0.3
+  startupDuration: 0.4
   rotationSpeed: 720
   directionSmooth: 10
   turnSlowAmount: 0.6
@@ -184,18 +184,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
   lookAhead: 1
-  probeRadius: 0.1
+  probeRadius: 0.3
   probeHeight: 0.18
   forwardReactionTime: 0.15
   overlapWaitTime: 0.1
   overlapEscapeStep: 0.7
-  separationRadius: 1.8
-  crowdProbeDistance: 1.3
+  separationRadius: 1.7
+  crowdProbeDistance: 1.2
   crowdProbeRadius: 0.6
   humanMask:
     serializedVersion: 2
     m_Bits: 64
-  coolDownCast: 0.2
+  coolDownCast: 0.15
   obstacleMask:
     serializedVersion: 2
     m_Bits: 384
@@ -217,7 +217,7 @@ MonoBehaviour:
   targetWeight: 6
   clearanceWeight: 4
   continuityWeight: 4
-  separationWeight: 5
+  separationWeight: 6
   crowdWeight: 2
   sideBiasWeight: 0.1
   debugSteeringSamples: 0
@@ -297,6 +297,7 @@ GameObject:
   - component: {fileID: 4715463700994175544}
   - component: {fileID: 2945830301135046005}
   - component: {fileID: 6882289626078131273}
+  - component: {fileID: 2650296548682393653}
   m_Layer: 6
   m_Name: Shadow
   m_TagString: Untagged
@@ -376,6 +377,19 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6366443266649851707}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!210 &2650296548682393653
+SortingGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6366443266649851707}
+  m_Enabled: 1
+  m_SortingLayerID: -1936639475
+  m_SortingLayer: 2
+  m_SortingOrder: 0
+  m_SortAtRoot: 0
+  m_Sort3DAs2D: 0
 --- !u!1001 &6265222772098218604
 PrefabInstance:
   m_ObjectHideFlags: 0
