@@ -19,7 +19,6 @@ namespace BusPuzzle3D.Editor
 
         [SerializeField] private bool eraser;
         [SerializeField] private float cellSize = 24f;
-        [SerializeField] private float cellSpacing = 0.8f;
 
         private Vector2 scrollPosition;
         private GameObject previewRoot;
@@ -114,13 +113,6 @@ namespace BusPuzzle3D.Editor
                 eraser
                     ? "Chế độ: Tẩy — kéo chuột để xóa người."
                     : $"Chế độ: Tô màu {selectedColor} — tô đè để đổi màu.");
-            EditorGUI.BeginChangeCheck();
-
-            cellSpacing = EditorGUILayout.Slider(
-                "Khoảng cách (nhân kích thước ô)", cellSpacing, 0.1f, 1.5f);
-
-            if (EditorGUI.EndChangeCheck())
-                RebuildPreview();
             DrawMap();
 
             // MouseUp ngoài vùng map cũng phải kết thúc nét tô.
@@ -392,99 +384,6 @@ namespace BusPuzzle3D.Editor
             human.SetEditorPreview(x, y, newColor);
         }
 
-        private void EnsurePreviewRoot()
-        {
-            if (previewRoot != null)
-                return;
-
-            previewRoot = new GameObject("Human Map Painter Preview");
-            previewRoot.hideFlags = HideFlags.DontSave;
-            if (HasBaseMap) previewRoot.transform.SetParent(baseMap.Humans.transform, false);
-        }
-
-        private TileHuman CreatePreviewHuman(int x, int y)
-        {
-            TileHuman human;
-            var prefab = humanPrefab != null ? humanPrefab : GlobalPrefabConfig.Instance.HumanPrefab;
-
-            if (prefab != null)
-            {
-                human = Instantiate(
-                    prefab, previewRoot.transform);
-
-                // Preview không chạy các hành vi của prefab.
-                foreach (var behaviour in
-                         human.GetComponentsInChildren<MonoBehaviour>(true))
-                {
-                    behaviour.enabled = false;
-                }
-            }
-            else
-            {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.transform.SetParent(previewRoot.transform, false);
-                go.transform.localScale = new Vector3(0.65f, 0.9f, 0.65f);
-
-                human = go.AddComponent<TileHuman>();
-                human.enabled = false;
-            }
-
-            human.gameObject.name = $"Human [{x}, {y}]";
-            PreparePreview(human.gameObject);
-
-            FitPreviewHumanToCell(human, x, y);
-
-            foreach (var collider in
-                     human.GetComponentsInChildren<Collider>(true))
-            {
-                collider.enabled = false;
-            }
-
-            return human;
-        }
-
-        // Fit the visible model, including child meshes, without changing the prefab asset.
-        private void FitPreviewHumanToCell(TileHuman human, int x, int y)
-        {
-            float half = (size - 1) * 0.5f;
-            Vector3 cellCenter = new Vector3(
-                (x - half) * PreviewSpacing, 0f, (y - half) * PreviewSpacing);
-            Transform root = human.transform;
-            root.localPosition = cellCenter;
-
-            // Absolute local scale: 8x8 => 0.5, 16x16 => 0.25.
-            // Spacing and container width affect positions, not this scale.
-            root.localScale = Vector3.one * (4f / Mathf.Max(1, size));
-            if (TryGetPreviewBounds(human, previewRoot.transform, out Bounds bounds))
-            {
-                root.localPosition += new Vector3(
-                    cellCenter.x - bounds.center.x,
-                    cellCenter.y - bounds.min.y,
-                    cellCenter.z - bounds.center.z);
-            }
-        }
-
-        private static bool TryGetPreviewBounds(TileHuman human, Transform container, out Bounds bounds)
-        {
-            bounds = default;
-            bool found = false;
-            foreach (Renderer renderer in human.GetComponentsInChildren<Renderer>())
-            {
-                if (!renderer.enabled ||
-                    (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))) continue;
-                Bounds local = renderer.localBounds;
-                Matrix4x4 matrix = container.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
-                for (int i = 0; i < 8; i++)
-                {
-                    Vector3 corner = local.center + Vector3.Scale(local.extents,
-                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    Vector3 point = matrix.MultiplyPoint3x4(corner);
-                    if (!found) { bounds = new Bounds(point, Vector3.zero); found = true; }
-                    else bounds.Encapsulate(point);
-                }
-            }
-            return found;
-        }
         private void RemovePreviewHuman(int index)
         {
             if (!previewHumans.TryGetValue(index, out TileHuman human))

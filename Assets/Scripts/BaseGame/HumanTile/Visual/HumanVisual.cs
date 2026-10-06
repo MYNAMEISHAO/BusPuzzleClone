@@ -7,6 +7,12 @@ namespace BusPuzzle3D
     {
         [SerializeField] private Animator animator;
         [SerializeField] private TileHuman human;
+        [Header("Animation States")]
+        [SerializeField] private string idleState = "Idle";
+        [SerializeField] private string runState = "Run";
+        [SerializeField] private string boardingState;
+        [Tooltip("Random wait in game seconds before Idle starts. X = minimum, Y = maximum.")]
+        [SerializeField] private Vector2 idleStartDelayRange = new Vector2(0f, 1f);
         [SerializeField, Min(0f)] private float animationBlendDuration = .15f;
         [SerializeField, Min(.01f)] private float animationSpeedSmooth = .1f;
         [SerializeField] private bool interpolateMovement = true;
@@ -19,6 +25,7 @@ namespace BusPuzzle3D
         private Vector3 previousPosition, currentPosition;
         private Quaternion previousRotation, currentRotation;
         private bool hasSamples;
+        private float idleDelayRemaining;
 
         private bool IsRunning => human != null && human.enabled && !human.HasBoarded
             && !human.IsBoarding && human.CurrentState == human.RunState;
@@ -47,6 +54,7 @@ namespace BusPuzzle3D
         private void OnEnable()
         {
             currentAnim = null;
+            idleDelayRemaining = 0f;
             animationRate = 1f;
             hasSamples = false;
             ResetVisualOffset();
@@ -77,7 +85,9 @@ namespace BusPuzzle3D
             if (human == null || animator == null) return;
             if (movement == null) movement = human.GetComponent<HumanLocalMovement>();
             bool running = IsRunning;
-            ChangeAnim(running ? GlobalStringConfig.ANIM_RUN : GlobalStringConfig.ANIM_IDLE);
+            string state = human.IsBoarding && !string.IsNullOrEmpty(boardingState)
+                ? boardingState : running ? runState : idleState;
+            ChangeAnim(state);
             float targetRate = running && movement != null
                 ? Mathf.Clamp(movement.ActualSpeed / movement.MaxSpeed, .15f, 1.5f) : 1f;
             animationRate = Mathf.Lerp(animationRate, targetRate,
@@ -85,6 +95,11 @@ namespace BusPuzzle3D
             // Keep blend timing stable; synchronize the run cycle once the blend finishes.
             animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier
                 * (animator.IsInTransition(0) ? 1f : animationRate);
+            if (state == idleState && idleDelayRemaining > 0f && !animator.IsInTransition(0))
+            {
+                idleDelayRemaining = Mathf.Max(0f, idleDelayRemaining - GameSpeed.DeltaTime);
+                if (idleDelayRemaining > 0f) animator.speed = 0f;
+            }
         }
 
         private void LateUpdate()
@@ -109,6 +124,8 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            idleDelayRemaining = 0f;
+            if (animator != null) animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
             hasSamples = false;
             ResetVisualOffset();
         }
@@ -122,8 +139,12 @@ namespace BusPuzzle3D
                 currentAnim = null;
             }
             if (currentAnim == animName) return;
-            animator.ResetTrigger(GlobalStringConfig.ANIM_RUN);
-            animator.ResetTrigger(GlobalStringConfig.ANIM_IDLE);
+            if (string.IsNullOrEmpty(animName) || !animator.HasState(0, Animator.StringToHash(animName))) return;
+            float minDelay = Mathf.Max(0f, idleStartDelayRange.x);
+            float maxDelay = Mathf.Max(minDelay, idleStartDelayRange.y);
+            idleDelayRemaining = animName == idleState ? Random.Range(minDelay, maxDelay) : 0f;
+            // Run/boarding must resume immediately even if Idle was waiting.
+            animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
             if (currentAnim == null) animator.Play(animName, 0, 0f);
             else animator.CrossFadeInFixedTime(animName, animationBlendDuration, 0, 0f);
             currentAnim = animName;

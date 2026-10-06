@@ -7,20 +7,21 @@ namespace BusPuzzle3D
     {
         private readonly Transform root;
         private readonly Vector3 origin;
-        private readonly float cellSize;
+        private readonly Vector2 cellSize;
         private readonly int padding;
         private readonly Dictionary<TileHuman, Vector2Int> wallCells = new Dictionary<TileHuman, Vector2Int>();
         private readonly Dictionary<Vector2Int, HashSet<TileHuman>> walls = new Dictionary<Vector2Int, HashSet<TileHuman>>();
 
         public RectInt Bounds { get; private set; }
         public int Version { get; private set; }
-        public float WorldCellSize => cellSize * Mathf.Min(root.TransformVector(Vector3.right).magnitude, root.TransformVector(Vector3.forward).magnitude);
+        public float WorldCellSize => Mathf.Min(root.TransformVector(Vector3.right * cellSize.x).magnitude,
+            root.TransformVector(Vector3.forward * cellSize.y).magnitude);
 
-        public HumanNavigationGrid(Transform root, Vector3 origin, float cellSize, int size, int padding)
+        public HumanNavigationGrid(Transform root, Vector3 origin, Vector2 cellSize, int size, int padding)
         {
             this.root = root;
             this.origin = origin;
-            this.cellSize = Mathf.Max(.001f, cellSize);
+            this.cellSize = new Vector2(Mathf.Max(.001f, cellSize.x), Mathf.Max(.001f, cellSize.y));
             this.padding = Mathf.Max(2, padding);
             Bounds = new RectInt(-this.padding, -this.padding, size + this.padding * 2, size + this.padding * 2);
         }
@@ -33,7 +34,7 @@ namespace BusPuzzle3D
 
         public Vector3 CellWorld(Vector2Int cell, float height)
         {
-            Vector3 world = root.TransformPoint(origin + new Vector3(cell.x * cellSize, 0f, cell.y * cellSize));
+            Vector3 world = root.TransformPoint(origin + new Vector3(cell.x * cellSize.x, 0f, cell.y * cellSize.y));
             world.y = height;
             return world;
         }
@@ -97,7 +98,7 @@ namespace BusPuzzle3D
         private Vector2 GridPosition(Vector3 world)
         {
             Vector3 local = root.InverseTransformPoint(world) - origin;
-            return new Vector2(local.x / cellSize, local.z / cellSize);
+            return new Vector2(local.x / cellSize.x, local.z / cellSize.y);
         }
 
         private float TraceFraction(Vector3 from, Vector3 to, TileHuman human)

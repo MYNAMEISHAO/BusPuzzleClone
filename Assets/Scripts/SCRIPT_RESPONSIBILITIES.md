@@ -31,12 +31,16 @@
 |---|---|---|
 | Vòng đời | `TileHuman`, `TileHumanContainer`, `IHumanState`, `IdleState`, `RunState` | Trạng thái chờ/chạy/boarding, đăng ký grid, đếm người và pooling. |
 | Tìm đường | `HumanNavigationGrid`, `HumanGridPathfinder`, `HumanPathGuide` | Ô bị chặn, cache đường đi, waypoint và chuyển sang đi trực tiếp khi không có Wall. |
+| Bố cục | `HumanGridLayout` | Chia vùng MapBase thành size × size ô; tính vị trí, chiều rộng/dài ô và scale Human vừa ô. Runtime và preview dùng chung. |
 | Né | `HumanAvoidanceSensor`, `HumanSteeringSolver` | Dò vật cản/overlap, thử bước thoát và chấm điểm hướng né. |
 | Di chuyển | `HumanLocalMovement`, `HumanMovementMotor` | Điều phối cooldown/thoát overlap; tốc độ, quay và bước di chuyển. |
 
-Human_Wrapper gắn trực tiếp năm component: HumanLocalMovement (điều phối và cooldown né), HumanMovementMotor (tốc độ và xoay), HumanAvoidanceSensor (dò vật cản, crowd và overlap), HumanSteeringSolver (chọn hướng và trọng số), HumanPathGuide (waypoint trong grid). Mỗi component giữ thông số riêng. TileHuman gọi Tick của HumanLocalMovement; các component hỗ trợ không có Update/FixedUpdate riêng. HumanMovementContext chỉ giữ tham chiếu và trạng thái chung, không phải component.
 | Hỗ trợ | `HumanMovementContext`, `HumanMovementMath`, `HumanMovementDebug` | Dữ liệu chung, phép tính và hiển thị đường dò trong Scene; không ghi Console. |
 | Hiển thị | `HumanVisual`, `HumanName` | Animation người và nhãn You. |
+
+Prefab Human gắn các component di chuyển riêng, do HumanLocalMovement điều phối. HumanAvoidanceJobs gom lượt quét thành batch Jobs/Burst; kết quả được áp dụng trước HumanVisual. HumanMovementContext chỉ giữ tham chiếu và trạng thái chung.
+
+Kích thước vùng Human lấy từ BoxCollider của MapBase (size, center và Transform scale), không dùng distance của LevelData. Ô có thể là chữ nhật; Human giữ tỷ lệ đồng đều, collider chiếm tối đa 95% cạnh giới hạn của ô. HumanMapPainterWindow.Preview dùng cùng HumanGridLayout để hiển thị đúng vị trí và kích thước khi chạy.
 
 ## UI, dịch vụ và Editor
 

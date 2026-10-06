@@ -427,7 +427,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c870866c45810b4fb708228a3f3bdf6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.TileHumanContainer
-  mapWidth: 8
   navigationPadding: 6
   drawNavigationGrid: 0
   MapBase: {fileID: 7409343645920867289}

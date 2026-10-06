@@ -7,7 +7,6 @@ namespace BusPuzzle3D {
     public class LevelData : ScriptableObject {
         public int level;
         public int size=8;
-        public float distance = 0.1f;
         [Tooltip("Row-major: index = y * size + x; -1 means empty.")] public int[] colors;
         public int maxSlot=3;
         public CarLineData[] lines;

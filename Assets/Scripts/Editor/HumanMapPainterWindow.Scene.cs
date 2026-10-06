@@ -8,12 +8,12 @@ namespace BusPuzzle3D.Editor
         [SerializeField] Level baseMap;
         [SerializeField] GameObject ownedLevelPreview;
         GameObject carPreviewRoot, slotPreviewRoot;
-        float lastMapWidth;
+        Matrix4x4 lastMapMatrix;
+        Vector3 lastMapOrigin;
+        Vector2 lastCellSize;
         string scenePreviewError;
         bool HasBaseMap => baseMap != null && baseMap.gameObject.scene.IsValid() &&
-            baseMap.Humans != null && baseMap.CarLines != null && baseMap.WaitSlots != null;
-        float PreviewCellSize => HasBaseMap ? baseMap.Humans.MapWidth / size : 1f;
-        float PreviewSpacing => PreviewCellSize * cellSpacing;
+            baseMap.Humans != null && baseMap.Humans.MapBase != null && baseMap.CarLines != null && baseMap.WaitSlots != null;
 
         void DestroyLevelPreview()
         {
@@ -62,9 +62,13 @@ namespace BusPuzzle3D.Editor
                 EditorGUILayout.LabelField("HumanTileContainer", baseMap.Humans.name);
                 EditorGUILayout.LabelField("CarLineContainer", baseMap.CarLines.name);
                 EditorGUILayout.LabelField("WaitSlotContainer", baseMap.WaitSlots.name);
-                EditorGUILayout.LabelField("Kích thước ô gốc", PreviewCellSize.ToString("0.###"));
-                if (!Mathf.Approximately(lastMapWidth, baseMap.Humans.MapWidth)) changed = true;
-                lastMapWidth = baseMap.Humans.MapWidth;
+                HumanGridLayout layout = baseMap.Humans.CreateLayout(size);
+                EditorGUILayout.LabelField("Kích thước ô (rộng × dài)", layout.WorldCellSize.ToString("0.###"));
+                Matrix4x4 matrix = layout.Root.localToWorldMatrix;
+                if (lastMapMatrix != matrix || lastMapOrigin != layout.Origin || lastCellSize != layout.CellSize) changed = true;
+                lastMapMatrix = matrix;
+                lastMapOrigin = layout.Origin;
+                lastCellSize = layout.CellSize;
             }
             if (changed) RebuildPreview();
             if (!string.IsNullOrEmpty(scenePreviewError))

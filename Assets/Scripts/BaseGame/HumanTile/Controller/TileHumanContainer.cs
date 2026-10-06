@@ -6,16 +6,15 @@ namespace BusPuzzle3D
 {
     public class TileHumanContainer : MonoBehaviour
     {
-        [SerializeField, Min(1f)] private float mapWidth = 8f;
         [SerializeField, Min(2)] private int navigationPadding = 6;
         [SerializeField] private bool drawNavigationGrid;
         private readonly HashSet<TileHuman> running = new HashSet<TileHuman>();
-        private Vector3 cachedGridCenter;
-        private float cellDistance;
+        private HumanGridLayout layout;
         private bool isClearing;
 
-        public float MapWidth => mapWidth;
+        public HumanGridLayout CreateLayout(int size) => new HumanGridLayout(MapBase, size);
         public TileHuman[,] Grid { get; private set; }
+        [Tooltip("Grid region: BoxCollider size/center and Transform scale define its width, length and surface.")]
         public Transform MapBase;
         public int Remaining { get; private set; }
         public int RunningCount => running.Count;
@@ -28,9 +27,8 @@ namespace BusPuzzle3D
             Grid = new TileHuman[size, size];
             running.Clear();
             Remaining = 0;
-            cachedGridCenter = MapBase != null ? transform.InverseTransformPoint(MapBase.position) : Vector3.zero;
-            cellDistance = Mathf.Max(.001f, data.distance);
-            NavigationGrid = new HumanNavigationGrid(transform, CellPosition(0, 0), cellDistance, size, navigationPadding);
+            layout = CreateLayout(size);
+            NavigationGrid = new HumanNavigationGrid(layout.Root, layout.Origin, layout.CellSize, size, navigationPadding);
             Pathfinder = new HumanGridPathfinder(NavigationGrid);
             if (Level.Instance != null && Level.Instance.WaitSlots != null)
             {
@@ -45,8 +43,8 @@ namespace BusPuzzle3D
                     if (data.colors[y * size + x] < 0) continue;
                     TileHuman tile = SimplePool.Spawn<TileHuman>(GlobalPrefabConfig.Instance.HumanPrefab, transform);
                     tile.name = $"Human [{x}, {y}]";
-                    tile.transform.localPosition = CellPosition(x, y);
-                    tile.transform.localScale = Vector3.one * (8f / Mathf.Max(1, size));
+                    tile.transform.localRotation = GlobalPrefabConfig.Instance.HumanPrefab.transform.localRotation;
+                    layout.PlaceHuman(tile.transform, x, y);
                     tile.OnInit(x, y, data.colors[y * size + x], this);
                     Grid[x, y] = tile;
                     if (tile.isClear) continue;
@@ -74,12 +72,6 @@ namespace BusPuzzle3D
             Pathfinder = null;
             Remaining = 0;
             isClearing = false;
-        }
-
-        public Vector3 CellPosition(int x, int y)
-        {
-            float half = (Grid.GetLength(0) - 1) * .5f;
-            return cachedGridCenter + new Vector3((x - half) * cellDistance, .1f, (y - half) * cellDistance);
         }
 
         public void UpdateNavigation(TileHuman human)
@@ -139,9 +131,9 @@ namespace BusPuzzle3D
         {
             if (!drawNavigationGrid || NavigationGrid == null) return;
             RectInt bounds = NavigationGrid.Bounds;
-            float height = transform.TransformPoint(cachedGridCenter).y + .12f;
-            Vector3 right = transform.TransformVector(Vector3.right * cellDistance);
-            Vector3 forward = transform.TransformVector(Vector3.forward * cellDistance);
+            float height = layout.CellWorld(0, 0).y + .12f;
+            Vector3 right = layout.Root.TransformVector(Vector3.right * layout.CellSize.x);
+            Vector3 forward = layout.Root.TransformVector(Vector3.forward * layout.CellSize.y);
             Gizmos.color = new Color(0f, 1f, 1f, .3f);
             for (int x = bounds.xMin; x <= bounds.xMax; x++)
             {
