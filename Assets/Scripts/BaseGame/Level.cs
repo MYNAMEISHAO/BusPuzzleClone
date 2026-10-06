@@ -167,8 +167,8 @@ namespace BusPuzzle3D
             {
                 return false;
             }
-            // Ignore selection until Block (including its exit blend) finishes.
-            if (car.Visual != null && car.Visual.IsBlocking) return false;
+            // Unlock when Block has returned to its starting position.
+            if (car.Visual != null && !car.Visual.CanAcceptClick()) return false;
             if (!car.isFirstRow)
             {
                 car.RejectMove();

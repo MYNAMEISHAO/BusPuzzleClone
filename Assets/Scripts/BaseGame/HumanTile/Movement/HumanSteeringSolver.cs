@@ -45,7 +45,7 @@ namespace BusPuzzle3D
                 score += clearance * context.Steering.clearanceWeight;
                 score += HumanMovementMath.DotScore(direction, previous) * context.Steering.continuityWeight * continuity;
                 score += Vector3.Dot(direction, separation) * context.Steering.separationWeight * .5f;
-                score += context.Sensor.GetCrowdScore(direction) * context.Steering.crowdWeight;
+                score += context.Sensor.GetCrowdScore(i) * context.Steering.crowdWeight;
                 score += (angle == 0f ? .5f : Mathf.Sign(angle) == context.SidePreference ? 1f : 0f) * context.Steering.sideBiasWeight;
                 if (score <= bestScore) continue;
                 bestScore = score;

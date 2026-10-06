@@ -17,12 +17,13 @@ public class CarVisual : MonoBehaviour
     private static readonly int MoveCurveHash = Animator.StringToHash("MoveCurve");
     private BusPuzzle3D.CarLocalMovement carMovement;
     private bool samplingBlockMovement;
+    private bool blockInputLocked;
+    private bool blockMovedAway;
+    private const float BlockReturnTolerance = .001f;
     private int blockStartFrame;
     private BusPuzzle3D.Car ownerCar;
     private BusPuzzle3D.Car blockImpactTarget;
     private bool blockImpactPending;
-    // Peak key in the current Block clip (frame 12 at 60 fps).
-    private const float BlockImpactTime = 12f / 60f;
     [Header("Parking sway")]
     [Tooltip("Small: peak turn speed below this threshold, in degrees per game second.")]
     [SerializeField, Min(0f)] private float smallSwingAngle = 30f;
@@ -45,6 +46,23 @@ public class CarVisual : MonoBehaviour
     private float lastTurnLean;
     public bool IsBraking => CanAnimate() && (brakeRequested || IsStateActive(GlobalStringConfig.ANIM_BRAKE_HASH));
     public bool IsBlocking => samplingBlockMovement || (CanAnimate() && IsStateActive(BlockHash));
+    public bool CanAcceptClick()
+    {
+        if (!blockInputLocked) return true;
+        if (!CanAnimate() || Time.frameCount <= blockStartFrame) return false;
+        float curve = carAnimator.GetFloat(MoveCurveHash);
+        if (Mathf.Abs(curve) > BlockReturnTolerance)
+        {
+            blockMovedAway = true;
+            return false;
+        }
+        // The zero at the beginning of Block is not its return to the origin.
+        if (!blockMovedAway) return false;
+        blockInputLocked = false;
+        samplingBlockMovement = false;
+        carMovement?.EndBlockMovement();
+        return true;
+    }
 
     private void Awake()
     {
@@ -74,35 +92,17 @@ public class CarVisual : MonoBehaviour
         if (samplingBlockMovement)
         {
             if (CanAnimate() && IsStateActive(BlockHash))
-                carMovement?.ApplyBlockMovement(carAnimator.GetFloat(MoveCurveHash) * distanceMultiplier);
+            {
+                float curve = carAnimator.GetFloat(MoveCurveHash);
+                carMovement?.ApplyBlockMovement(curve * distanceMultiplier);
+                if (Mathf.Abs(curve) > BlockReturnTolerance) blockMovedAway = true;
+            }
             else if (Time.frameCount > blockStartFrame)
             {
                 samplingBlockMovement = false;
+                blockInputLocked = false;
                 carMovement?.EndBlockMovement();
                 blockImpactPending = false;
-                blockImpactTarget = null;
-            }
-        }
-        if (blockImpactPending && CanAnimate())
-        {
-            AnimatorStateInfo state = carAnimator.GetCurrentAnimatorStateInfo(0);
-            if (state.shortNameHash == BlockHash && state.normalizedTime * state.length >= BlockImpactTime)
-            {
-                blockImpactPending = false;
-                if (ownerCar != null) EffectManager.Instance.PlayCarHit(ownerCar.HitPoint);
-                var line = ownerCar != null ? ownerCar.Line : null;
-                int index = line != null ? line.Cars.IndexOf(ownerCar) : -1;
-                if (distanceMultiplier > 0f && index > 0 && blockImpactTarget != null
-                    && blockImpactTarget.isActiveAndEnabled && blockImpactTarget.Line == line
-                    && line.Cars[index - 1] == blockImpactTarget)
-                {
-                    blockImpactTarget.Visual?.BrakeOnRearImpact();
-                    AudioManager.Instance.PlayCarCrash();
-                }
-                else if (index == 0 && blockImpactTarget == null)
-                {
-                    AudioManager.Instance.PlayCarCrash();
-                }
                 blockImpactTarget = null;
             }
         }
@@ -152,6 +152,7 @@ public class CarVisual : MonoBehaviour
     {
         bool leavingBlock = IsBlocking;
         samplingBlockMovement = false;
+        blockInputLocked = false;
         if (leavingBlock && CanAnimate())
         {
             ResetTriggers();
@@ -197,7 +198,7 @@ public class CarVisual : MonoBehaviour
     public void Block()
     {
         // Pending impact also covers repeated clicks before Animator evaluates the new state.
-        if (!CanAnimate() || samplingBlockMovement || blockImpactPending || IsStateActive(BlockHash)) return;
+        if (!CanAnimate() || !CanAcceptClick()) return;
         scaleParkingSway = false;
         brakeRequested = false;
         targetLean = 0f;
@@ -208,15 +209,55 @@ public class CarVisual : MonoBehaviour
         blockImpactPending = index >= 0;
         carMovement?.BeginBlockMovement();
         samplingBlockMovement = true;
+        blockInputLocked = true;
+        blockMovedAway = false;
         blockStartFrame = Time.frameCount;
         carAnimator.Play(BlockHash, 0, 0f);
     }
 
+    // Called by the Block clip's Animation Event on this Animator GameObject.
+    public void OnBlockImpact()
+    {
+        if (!blockImpactPending || !CanAnimate() || ownerCar == null) return;
+        blockImpactPending = false;
+        // Animation Events run before LateUpdate: place the root before spawning VFX.
+        if (samplingBlockMovement)
+            carMovement?.ApplyBlockMovement(carAnimator.GetFloat(MoveCurveHash) * distanceMultiplier);
+        var line = ownerCar.Line;
+        int index = line != null ? line.Cars.IndexOf(ownerCar) : -1;
+        if (distanceMultiplier > 0f && index > 0 && blockImpactTarget != null
+            && blockImpactTarget.isActiveAndEnabled && blockImpactTarget.Line == line
+            && line.Cars[index - 1] == blockImpactTarget)
+        {
+            blockImpactTarget.Visual?.BrakeOnRearImpact();
+            EffectManager.Instance.PlayCarHit(ownerCar.HitPoint);
+            AudioManager.Instance.PlayCarCrash();
+        }
+        else if (index == 0 && blockImpactTarget == null)
+        {
+            EffectManager.Instance.PlayCarHit(ownerCar.HitPoint);
+            AudioManager.Instance.PlayCarCrash();
+        }
+        blockImpactTarget = null;
+    }
+
     private void BrakeOnRearImpact()
     {
-        if (!CanAnimate() || brakeRequested || blockImpactPending || carAnimator.IsInTransition(0)) return;
-        if (!carAnimator.GetCurrentAnimatorStateInfo(0).IsName(GlobalStringConfig.ANIM_IDLE)) return;
-        Brake();
+        if (!CanAnimate() || blockImpactPending || IsBlocking) return;
+        AnimatorStateInfo current = carAnimator.GetCurrentAnimatorStateInfo(0);
+        if (!current.IsName(GlobalStringConfig.ANIM_IDLE)
+            && current.shortNameHash != GlobalStringConfig.ANIM_BRAKE_HASH) return;
+        if (carAnimator.IsInTransition(0))
+        {
+            AnimatorStateInfo next = carAnimator.GetNextAnimatorStateInfo(0);
+            if (!next.IsName(GlobalStringConfig.ANIM_IDLE)
+                && next.shortNameHash != GlobalStringConfig.ANIM_BRAKE_HASH) return;
+        }
+        scaleParkingSway = false;
+        brakeRequested = false;
+        ResetTriggers();
+        // Each rear impact restarts Brake, even during Brake or its exit blend.
+        carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
     }
 
     public void Brake()
@@ -229,6 +270,8 @@ public class CarVisual : MonoBehaviour
     }
     public void ResetAnimations()
     {
+        blockMovedAway = false;
+        blockInputLocked = false;
         samplingBlockMovement = false;
         carMovement?.EndBlockMovement();
         blockImpactPending = false;

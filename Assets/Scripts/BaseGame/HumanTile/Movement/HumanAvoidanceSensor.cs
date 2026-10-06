@@ -206,62 +206,20 @@ namespace BusPuzzle3D
             return true;
         }
 
-        public Vector3 GetSideSeparation(Vector3 heading)
+        internal System.Collections.Generic.List<HumanNeighbourGrid.Neighbour> Neighbours => neighbours;
+        private Vector3 separationResult;
+        private float[] crowdResults = new float[32];
+
+        internal void ApplyCrowdResult(HumanAvoidanceJobs.Result result,
+            Unity.Collections.NativeArray<float> crowd, int start, int count)
         {
-            float radius = Mathf.Max(.01f, context.Sensor.separationRadius);
-            Vector3 right = Vector3.Cross(Vector3.up, heading).normalized;
-            Vector3 origin = context.Transform.position;
-            float force = 0f;
-            for (int i = 0; i < neighbours.Count; i++)
-            {
-                TileHuman other = neighbours[i].Human;
-                if (!CanAvoid(other)) continue;
-                Vector3 away = Vector3.ProjectOnPlane(origin - neighbours[i].Position, Vector3.up);
-                float distance = away.magnitude;
-                if (distance >= radius) continue;
-                float side = Vector3.Dot(away, right);
-                if (Mathf.Abs(side) < .001f)
-                {
-                    // Stable pair ordering also handles coincident positions without random jitter.
-                    float canonical = right.x < 0f || (Mathf.Abs(right.x) < .001f && right.z < 0f) ? -1f : 1f;
-                    side = (context.Human.GetInstanceID() < other.GetInstanceID() ? -1f : 1f) * canonical;
-                }
-                force += Mathf.Sign(side) * (1f - distance / radius);
-            }
-            return right * Mathf.Clamp(force, -1f, 1f);
+            separationResult = result.Separation;
+            if (crowdResults.Length < count) System.Array.Resize(ref crowdResults, Mathf.NextPowerOfTwo(count));
+            for (int i = 0; i < count; i++) crowdResults[i] = crowd[start + i];
         }
 
-        public Vector3 GetSeparation()
-        {
-            Vector3 origin = context.Transform.position;
-            Vector3 result = Vector3.zero;
-            for (int i = 0; i < neighbours.Count; i++)
-            {
-                TileHuman other = neighbours[i].Human;
-                if (!CanAvoid(other)) continue;
-                Vector3 away = origin - neighbours[i].Position;
-                away.y = 0f;
-                float distance = away.magnitude;
-                if (distance <= .001f || distance >= context.Sensor.separationRadius) continue;
-                result += away.normalized * (1f - distance / context.Sensor.separationRadius);
-            }
-            return Vector3.ClampMagnitude(result, 1f);
-        }
-
-        public float GetCrowdScore(Vector3 direction)
-        {
-            Vector3 center = context.Transform.position + direction * context.Sensor.crowdProbeDistance;
-            int humans = 0;
-            float radiusSquared = crowdProbeRadius * crowdProbeRadius;
-            for (int i = 0; i < neighbours.Count; i++)
-            {
-                if (!CanAvoid(neighbours[i].Human)) continue;
-                Vector3 delta = neighbours[i].Position - center;
-                delta.y = 0f;
-                if (delta.sqrMagnitude <= radiusSquared) humans++;
-            }
-            return 1f / (1f + humans);
-        }
+        public Vector3 GetSeparation() => separationResult;
+        public float GetCrowdScore(int sampleIndex) => crowdResults[sampleIndex];
 
         public float GetClearance(Vector3 direction)
         {

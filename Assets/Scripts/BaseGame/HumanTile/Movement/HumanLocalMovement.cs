@@ -18,11 +18,17 @@ namespace BusPuzzle3D
         private float cooldownRemaining;
         private float escapeRemaining;
         private bool needsInitialAvoidance;
+        private int scanVersion;
+        private bool scanPending;
+        private Vector3 scanDesired;
+        private float scanDeltaTime, scanProbeDistance;
+        private bool scanSearchDirections;
         public float ActualSpeed => context != null ? context.Motor.ActualSpeed : 0f;
         public float MaxSpeed => context != null ? Mathf.Max(.1f, context.Motor.maxSpeed) : Mathf.Max(.1f, GetComponent<HumanMovementMotor>().maxSpeed);
 
         public void Initialize(TileHuman owner)
         {
+            HumanAvoidanceJobs.EnsureCreated();
             context ??= new HumanMovementContext(transform, this);
             context.Initialize(owner);
             ResetAvoidance();
@@ -45,7 +51,7 @@ namespace BusPuzzle3D
 
         public void Tick(float deltaTime)
         {
-            if (!isRunning || deltaTime <= 0f) return;
+            if (!isRunning || deltaTime <= 0f || scanPending) return;
             if (context.Target == null || !context.Target.IsParked)
             {
                 Stop();
@@ -93,17 +99,41 @@ namespace BusPuzzle3D
             needsInitialAvoidance = false;
             Vector3 heading = context.Motor.Direction.sqrMagnitude > .000001f ? context.Motor.Direction : desired;
             context.Sensor.BeginAvoidanceScan();
-            Vector3 sideSeparation = context.Sensor.GetSideSeparation(heading);
-            if (!initialAvoidance)
+            scanPending = true;
+            scanDesired = desired;
+            scanDeltaTime = deltaTime;
+            scanProbeDistance = probeDistance;
+            scanSearchDirections = initialAvoidance || context.Sensor.GetMovementAllowedDistance(travel, probeDistance)
+                < Mathf.Max(.02f, reactionDistance);
+            HumanAvoidanceJobs.Enqueue(this, scanVersion, context, desired, heading, scanSearchDirections, context.Sensor.Neighbours);
+        }
+
+        internal void CancelPendingScan(int version)
+        {
+            if (version != scanVersion || !scanPending) return;
+            scanPending = false;
+            cooldownRemaining = 0f;
+            needsInitialAvoidance = true;
+        }
+
+        internal void FinishAvoidanceScan(int version, HumanAvoidanceJobs.Result result,
+            Unity.Collections.NativeArray<float> crowd, int start, int count)
+        {
+            if (version != scanVersion || !scanPending) return;
+            scanPending = false;
+            if (!isActiveAndEnabled || !isRunning || context.Human == null || context.Human.IsBoarding
+                || context.Human.HasBoarded || context.Target == null || !context.Target.IsParked) return;
+            context.Sensor.ApplyCrowdResult(result, crowd, start, count);
+            Vector3 desired = scanDesired;
+            float deltaTime = scanDeltaTime;
+            float probeDistance = scanProbeDistance;
+            Vector3 sideSeparation = result.Side;
+            if (!scanSearchDirections)
             {
-                float allowed = context.Sensor.GetMovementAllowedDistance(travel, probeDistance);
-                if (allowed >= Mathf.Max(.02f, reactionDistance))
-                {
-                    context.Sensor.ResetOverlapWait();
-                    avoidanceDirection = ApplySideSeparation(desired, sideSeparation, probeDistance, deltaTime);
-                    MoveDuringCooldown(desired, probeDistance, deltaTime);
-                    return;
-                }
+                context.Sensor.ResetOverlapWait();
+                avoidanceDirection = ApplySideSeparation(desired, sideSeparation, probeDistance, deltaTime);
+                MoveDuringCooldown(desired, probeDistance, deltaTime);
+                return;
             }
 
             Vector3 best = context.Steering.FindBestDirection(desired);
@@ -159,6 +189,8 @@ namespace BusPuzzle3D
 
         private void ResetAvoidance()
         {
+            scanVersion++;
+            scanPending = false;
             avoidanceDirection = Vector3.zero;
             cachedDesiredDirection = Vector3.zero;
             cooldownRemaining = 0f;
