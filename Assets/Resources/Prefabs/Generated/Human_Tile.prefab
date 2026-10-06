@@ -184,7 +184,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
   lookAhead: 1
-  probeRadius: 0.3
+  probeRadius: 0.25
   probeHeight: 0.18
   forwardReactionTime: 0.15
   overlapWaitTime: 0.1
@@ -253,7 +253,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1.5160537, z: 1}
+  m_Size: {x: 0.95, y: 1.5160537, z: 0.95}
   m_Center: {x: 0, y: 0.77679384, z: 0}
 --- !u!1 &2706573635427991955
 GameObject:

@@ -6,6 +6,7 @@ public class CarVisual : MonoBehaviour
     [SerializeField] private Animator carAnimator;
     private float baseAnimatorSpeed = 1f;
     private bool brakeRequested;
+    private bool brakeInputLocked;
     [UnityEngine.Serialization.FormerlySerializedAs("turnLeanAngle")]
     [Tooltip("Base turn tilt in degrees, multiplied by the Z multiplier of the current Parking swing tier.")]
     [SerializeField, Min(0f)] private float baseTurnLeanAngle = 7f;
@@ -48,6 +49,7 @@ public class CarVisual : MonoBehaviour
     public bool IsBlocking => samplingBlockMovement || (CanAnimate() && IsStateActive(BlockHash));
     public bool CanAcceptClick()
     {
+        if (CanAnimate() && brakeInputLocked) return false;
         if (!blockInputLocked) return true;
         if (!CanAnimate() || Time.frameCount <= blockStartFrame) return false;
         float curve = carAnimator.GetFloat(MoveCurveHash);
@@ -107,6 +109,8 @@ public class CarVisual : MonoBehaviour
             }
         }
         if (brakeRequested && CanAnimate() && IsStateActive(GlobalStringConfig.ANIM_BRAKE_HASH)) brakeRequested = false;
+        // Release the lock if Brake is interrupted before its event.
+        if (!IsBraking) brakeInputLocked = false;
         if (leanPivot != null)
         {
             currentLean = Mathf.Lerp(currentLean, targetLean, 1f - Mathf.Exp(-turnLeanSpeed * GameSpeed.DeltaTime));
@@ -135,6 +139,7 @@ public class CarVisual : MonoBehaviour
         if (!CanAnimate()) return;
         scaleParkingSway = false;
         brakeRequested = false;
+        brakeInputLocked = false;
         ResetTriggers();
         // Restart on every boarding event, including while Rumbling is already playing.
         carAnimator.Play(GlobalStringConfig.ANIM_RUMBLING_HASH, 0, 0f);
@@ -190,6 +195,7 @@ public class CarVisual : MonoBehaviour
         targetLean = 0f;
         if (!CanAnimate()) return;
         brakeRequested = false;
+        brakeInputLocked = false;
         ResetTriggers();
         // Positive Z leans left -> Parking; negative Z leans right -> ParkingReverse.
         carAnimator.SetBool(GlobalStringConfig.ANIM_PARKING_REVERSE_HASH, lastTurnLean < 0f);
@@ -201,6 +207,7 @@ public class CarVisual : MonoBehaviour
         if (!CanAnimate() || !CanAcceptClick()) return;
         scaleParkingSway = false;
         brakeRequested = false;
+        brakeInputLocked = false;
         targetLean = 0f;
         ResetTriggers();
         var line = ownerCar != null ? ownerCar.Line : null;
@@ -255,6 +262,7 @@ public class CarVisual : MonoBehaviour
         }
         scaleParkingSway = false;
         brakeRequested = false;
+        brakeInputLocked = false;
         ResetTriggers();
         // Each rear impact restarts Brake, even during Brake or its exit blend.
         carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
@@ -262,12 +270,20 @@ public class CarVisual : MonoBehaviour
 
     public void Brake()
     {
-        if (!CanAnimate() || IsBraking) return;
+        if (!CanAnimate() || !CanAcceptClick()) return;
         scaleParkingSway = false;
         brakeRequested = true;
+        brakeInputLocked = true;
         ResetTriggers();
-        carAnimator.SetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
+        // Restart even while Brake is still playing or blending out.
+        carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
     }
+    // Animation Event on Brake at 0.25 seconds.
+    public void OnBrakeInputUnlocked()
+    {
+        brakeInputLocked = false;
+    }
+
     public void ResetAnimations()
     {
         blockMovedAway = false;
@@ -280,6 +296,7 @@ public class CarVisual : MonoBehaviour
         peakParkingTurnSpeed = 0f;
         selectedParkingMultiplier = Vector3.one;
         brakeRequested = false;
+        brakeInputLocked = false;
         targetLean = currentLean = lastTurnLean = 0f;
         if (leanPivot != null)
         {
