@@ -107,19 +107,31 @@ namespace BusPuzzle3D
 
         public bool CanDispatchTo(Car car)
         {
+            return CanStartForCar(car) && owner.Pathfinder.HasPath(this, car.ApproachPosition);
+        }
+
+        private bool CanStartForCar(Car car)
+        {
+            if (!isActiveAndEnabled) return false;
             if (!CanDispatch) return false;
             if (car == null) return false;
+            if (!car.isActiveAndEnabled || car.color != color) return false;
             if (!car.IsParked) return false;
             if (car.AvailableSeats <= 0) return false;
             if (owner == null) return false;
             if (owner.Pathfinder == null) return false;
+            if (owner.NavigationGrid == null) return false;
             if (car.magnet == null) return false;
-            return owner.Pathfinder.HasPath(this, car.ApproachPosition);
+            return true;
         }
 
-        public bool BeginRun(Car car)
+        // Only the frozen wave may reuse eligibility. Departures remove walls and
+        // cannot invalidate a route; a newly blocked cell requires a fresh check.
+        internal bool BeginRunFromWave(Car car, int blockingVersion)
         {
-            if (!CanDispatchTo(car)) return false;
+            if (!CanStartForCar(car)) return false;
+            if (owner.NavigationGrid.BlockingVersion != blockingVersion &&
+                !owner.Pathfinder.HasPath(this, car.ApproachPosition)) return false;
             if (!car.TryReserveSeat(this)) return false;
             TargetCar = car;
             isClear = true;

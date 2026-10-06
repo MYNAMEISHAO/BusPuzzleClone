@@ -14,6 +14,7 @@ namespace BusPuzzle3D
 
         public RectInt Bounds { get; private set; }
         public int Version { get; private set; }
+        public int BlockingVersion { get; private set; }
         public float WorldCellSize => Mathf.Min(root.TransformVector(Vector3.right * cellSize.x).magnitude,
             root.TransformVector(Vector3.forward * cellSize.y).magnitude);
 
@@ -64,6 +65,7 @@ namespace BusPuzzle3D
             }
             if (blocked)
             {
+                BlockingVersion++;
                 Include(human.transform.position);
                 if (!walls.TryGetValue(cell, out HashSet<TileHuman> occupants))
                 {

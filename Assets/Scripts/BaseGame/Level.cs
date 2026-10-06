@@ -29,6 +29,8 @@ namespace BusPuzzle3D
         [SerializeField, Min(1), Tooltip("Maximum dispatch attempts in one frame. Larger waves are spread across frames without changing their order.")]
         private int maxHumanDispatchInFrame = 5;
         private bool dispatchRequested;
+        private readonly List<KeyValuePair<TileHuman, Car>> dispatchWave = new List<KeyValuePair<TileHuman, Car>>();
+        private readonly Dictionary<Car, int> dispatchSeats = new Dictionary<Car, int>();
         private void Awake()
         {
             Instance = this;
@@ -204,8 +206,8 @@ namespace BusPuzzle3D
         private IEnumerator DispatchRoutine()
         {
             yield return null;
-            var wave = new List<KeyValuePair<TileHuman, Car>>();
-            var seats = new Dictionary<Car, int>();
+            var wave = dispatchWave;
+            var seats = dispatchSeats;
             while (dispatchRequested && initialized && GameManager.Instance.IsState(GameState.Play))
             {
                 dispatchRequested = false;
@@ -234,6 +236,7 @@ namespace BusPuzzle3D
                     }
                 }
 
+                int blockingVersion = Humans.NavigationGrid.BlockingVersion;
                 bool departed = false;
                 int frameLimit = Mathf.Max(1, maxHumanDispatchInFrame);
                 int groupCount = (wave.Count + frameLimit - 1) / frameLimit;
@@ -246,6 +249,8 @@ namespace BusPuzzle3D
                 {
                     if (!initialized || !GameManager.Instance.IsState(GameState.Play))
                     {
+                        wave.Clear();
+                        seats.Clear();
                         dispatchCoroutine = null;
                         yield break;
                     }
@@ -256,12 +261,14 @@ namespace BusPuzzle3D
                         {
                             if (!initialized || !GameManager.Instance.IsState(GameState.Play))
                             {
+                                wave.Clear();
+                                seats.Clear();
                                 dispatchCoroutine = null;
                                 yield break;
                             }
                             var candidate = wave[nextCandidate++];
                             if (candidate.Key == null || !CanSearchCar(candidate.Value)) continue;
-                            departed |= candidate.Key.BeginRun(candidate.Value);
+                            departed |= candidate.Key.BeginRunFromWave(candidate.Value, blockingVersion);
                         }
                         groupIndex++;
                     }
@@ -285,6 +292,8 @@ namespace BusPuzzle3D
                     remaining -= GameSpeed.DeltaTime;
                 } while (remaining > 0f);
             }
+            wave.Clear();
+            seats.Clear();
             dispatchCoroutine = null;
             CheckGameState();
         }
@@ -348,6 +357,8 @@ namespace BusPuzzle3D
                 StopCoroutine(dispatchCoroutine);
             }
             dispatchCoroutine = null;
+            dispatchWave.Clear();
+            dispatchSeats.Clear();
         }
         private void OnDisable()
         {

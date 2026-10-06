@@ -12,11 +12,14 @@ namespace BusPuzzle3D
         private readonly Dictionary<Vector2Int, Vector2Int> parents = new Dictionary<Vector2Int, Vector2Int>();
         private readonly Dictionary<Vector2Int, HashSet<Vector2Int>> reachableByGoal
             = new Dictionary<Vector2Int, HashSet<Vector2Int>>();
+        private readonly Stack<HashSet<Vector2Int>> spareReachable = new Stack<HashSet<Vector2Int>>();
+        private readonly Stack<List<Vector2Int>> sparePaths = new Stack<List<Vector2Int>>();
+        private readonly List<Vector2Int> fallbackPath = new List<Vector2Int>();
         private int reachableVersion = -1;
         private RectInt reachableBounds;
         // Include the human because its own occupied cell is walkable only for itself.
-        private readonly Dictionary<(TileHuman human, Vector2Int start, Vector2Int goal), Vector2Int[]> pathCache
-            = new Dictionary<(TileHuman, Vector2Int, Vector2Int), Vector2Int[]>();
+        private readonly Dictionary<(TileHuman human, Vector2Int start, Vector2Int goal), List<Vector2Int>> pathCache
+            = new Dictionary<(TileHuman, Vector2Int, Vector2Int), List<Vector2Int>>();
         private int cachedVersion = -1;
         private RectInt cachedBounds;
         private const int MaxCachedPaths = 256;
@@ -87,7 +90,7 @@ namespace BusPuzzle3D
             // A parked car shares one reachability search across all matching waiting humans.
             // Fall back for an unusual occupied goal that only this human may traverse.
             if (!grid.IsWalkable(goal, null))
-                return TryBuildPath(human, start, goal, new List<Vector2Int>());
+                return TryBuildPath(human, start, goal, fallbackPath);
             HashSet<Vector2Int> reachable = GetReachableCells(goal);
             if (reachable.Contains(start)) return true;
             foreach (Vector2Int direction in Directions)
@@ -99,13 +102,13 @@ namespace BusPuzzle3D
         {
             if (reachableVersion != grid.Version || !reachableBounds.Equals(grid.Bounds))
             {
-                reachableByGoal.Clear();
+                RecycleReachable();
                 reachableVersion = grid.Version;
                 reachableBounds = grid.Bounds;
             }
             if (reachableByGoal.TryGetValue(goal, out HashSet<Vector2Int> reachable)) return reachable;
-            if (reachableByGoal.Count >= MaxCachedPaths) reachableByGoal.Clear();
-            reachable = new HashSet<Vector2Int>();
+            if (reachableByGoal.Count >= MaxCachedPaths) RecycleReachable();
+            reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new HashSet<Vector2Int>();
             exitFrontier.Clear();
             reachable.Add(goal);
             exitFrontier.Enqueue(goal);
@@ -129,18 +132,18 @@ namespace BusPuzzle3D
             // Bounds can expand without changing Version, which may open a route around a wall.
             if (cachedVersion != grid.Version || !cachedBounds.Equals(grid.Bounds))
             {
-                pathCache.Clear();
+                RecyclePaths();
                 cachedVersion = grid.Version;
                 cachedBounds = grid.Bounds;
             }
             var key = (human, start, goal);
-            if (pathCache.TryGetValue(key, out Vector2Int[] cachedPath))
+            if (pathCache.TryGetValue(key, out List<Vector2Int> cachedPath))
             {
                 if (cachedPath == null) return false;
                 result.AddRange(cachedPath);
                 return true;
             }
-            if (pathCache.Count >= MaxCachedPaths) pathCache.Clear();
+            if (pathCache.Count >= MaxCachedPaths) RecyclePaths();
             // Cache failures too, so repeated dispatch checks do not repeat unsuccessful searches.
             pathCache[key] = null;
             open.Clear();
@@ -165,7 +168,9 @@ namespace BusPuzzle3D
                     }
                     result.Reverse();
                     // Copy the route: callers may insert recovery waypoints into their own list.
-                    pathCache[key] = result.ToArray();
+                    var savedPath = sparePaths.Count > 0 ? sparePaths.Pop() : new List<Vector2Int>(result.Count);
+                    savedPath.AddRange(result);
+                    pathCache[key] = savedPath;
                     return true;
                 }
                 foreach (Vector2Int direction in Directions)
@@ -183,6 +188,27 @@ namespace BusPuzzle3D
                 }
             }
             return false;
+        }
+
+        private void RecycleReachable()
+        {
+            foreach (var reachable in reachableByGoal.Values)
+            {
+                reachable.Clear();
+                spareReachable.Push(reachable);
+            }
+            reachableByGoal.Clear();
+        }
+
+        private void RecyclePaths()
+        {
+            foreach (var path in pathCache.Values)
+            {
+                if (path == null) continue;
+                path.Clear();
+                sparePaths.Push(path);
+            }
+            pathCache.Clear();
         }
 
         private static int Distance(Vector2Int a, Vector2Int b)
