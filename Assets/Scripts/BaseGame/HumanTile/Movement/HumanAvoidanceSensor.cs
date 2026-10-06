@@ -31,6 +31,35 @@ namespace BusPuzzle3D
         private Collider[] bodyColliders;
         private Collider[] recoveryBuffer = new Collider[64];
         private float overlapStartedAt = -1f;
+        private readonly System.Collections.Generic.List<HumanNeighbourGrid.Neighbour> neighbours =
+            new System.Collections.Generic.List<HumanNeighbourGrid.Neighbour>(32);
+
+        private void OnEnable() => HumanNeighbourGrid.Register(this);
+        private void OnDisable()
+        {
+            HumanNeighbourGrid.Unregister(this);
+            neighbours.Clear();
+        }
+
+        internal bool TryGetNeighbour(out HumanNeighbourGrid.Neighbour entry)
+        {
+            entry = default;
+            TileHuman human = context?.Human;
+            if (human == null || !human.isActiveAndEnabled || human.HasBoarded || human.IsBoarding
+                || human.CurrentState != human.RunState || bodyColliders == null) return false;
+            int layers = 0;
+            foreach (Collider body in bodyColliders)
+                if (body != null && body.enabled && !body.isTrigger && body.gameObject.activeInHierarchy)
+                    layers |= 1 << body.gameObject.layer;
+            entry = new HumanNeighbourGrid.Neighbour { Human = human, Position = transform.position, Layers = layers };
+            return layers != 0;
+        }
+
+        public void BeginAvoidanceScan()
+        {
+            float radius = Mathf.Max(separationRadius, Mathf.Abs(crowdProbeDistance) + crowdProbeRadius);
+            HumanNeighbourGrid.Collect(transform.position, Mathf.Max(.01f, radius), cachedHumanMask, neighbours);
+        }
 
         internal void Initialize(HumanMovementContext context)
         {
@@ -182,14 +211,12 @@ namespace BusPuzzle3D
             float radius = Mathf.Max(.01f, context.Sensor.separationRadius);
             Vector3 right = Vector3.Cross(Vector3.up, heading).normalized;
             Vector3 origin = context.Transform.position;
-            int count = Physics.OverlapSphereNonAlloc(origin, radius, overlapBuffer, cachedHumanMask, QueryTriggerInteraction.Ignore);
             float force = 0f;
-            sideNeighbours.Clear();
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < neighbours.Count; i++)
             {
-                TileHuman other = overlapBuffer[i].GetComponentInParent<TileHuman>();
-                if (!CanAvoid(other) || !sideNeighbours.Add(other)) continue;
-                Vector3 away = Vector3.ProjectOnPlane(origin - other.transform.position, Vector3.up);
+                TileHuman other = neighbours[i].Human;
+                if (!CanAvoid(other)) continue;
+                Vector3 away = Vector3.ProjectOnPlane(origin - neighbours[i].Position, Vector3.up);
                 float distance = away.magnitude;
                 if (distance >= radius) continue;
                 float side = Vector3.Dot(away, right);
@@ -204,18 +231,15 @@ namespace BusPuzzle3D
             return right * Mathf.Clamp(force, -1f, 1f);
         }
 
-        private readonly System.Collections.Generic.HashSet<TileHuman> sideNeighbours = new System.Collections.Generic.HashSet<TileHuman>();
-
         public Vector3 GetSeparation()
         {
             Vector3 origin = context.Transform.position;
             Vector3 result = Vector3.zero;
-            int count = Physics.OverlapSphereNonAlloc(origin, context.Sensor.separationRadius, overlapBuffer, cachedHumanMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < neighbours.Count; i++)
             {
-                TileHuman other = overlapBuffer[i].GetComponentInParent<TileHuman>();
+                TileHuman other = neighbours[i].Human;
                 if (!CanAvoid(other)) continue;
-                Vector3 away = origin - other.transform.position;
+                Vector3 away = origin - neighbours[i].Position;
                 away.y = 0f;
                 float distance = away.magnitude;
                 if (distance <= .001f || distance >= context.Sensor.separationRadius) continue;
@@ -227,11 +251,14 @@ namespace BusPuzzle3D
         public float GetCrowdScore(Vector3 direction)
         {
             Vector3 center = context.Transform.position + direction * context.Sensor.crowdProbeDistance;
-            int count = Physics.OverlapSphereNonAlloc(center, context.Sensor.crowdProbeRadius, overlapBuffer, cachedHumanMask, QueryTriggerInteraction.Ignore);
             int humans = 0;
-            for (int i = 0; i < count; i++)
+            float radiusSquared = crowdProbeRadius * crowdProbeRadius;
+            for (int i = 0; i < neighbours.Count; i++)
             {
-                if (CanAvoid(overlapBuffer[i].GetComponentInParent<TileHuman>())) humans++;
+                if (!CanAvoid(neighbours[i].Human)) continue;
+                Vector3 delta = neighbours[i].Position - center;
+                delta.y = 0f;
+                if (delta.sqrMagnitude <= radiusSquared) humans++;
             }
             return 1f / (1f + humans);
         }

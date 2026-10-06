@@ -92,6 +92,7 @@ namespace BusPuzzle3D
             bool initialAvoidance = needsInitialAvoidance;
             needsInitialAvoidance = false;
             Vector3 heading = context.Motor.Direction.sqrMagnitude > .000001f ? context.Motor.Direction : desired;
+            context.Sensor.BeginAvoidanceScan();
             Vector3 sideSeparation = context.Sensor.GetSideSeparation(heading);
             if (!initialAvoidance)
             {
