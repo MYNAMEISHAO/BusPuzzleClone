@@ -174,7 +174,7 @@ namespace BusPuzzle3D
                 car.RejectMove();
                 return true;
             }
-            WaitSlot slot = WaitSlots.GetFree();
+            WaitSlot slot = WaitSlots.GetFreeForCar(car);
             if (slot == null)
             {
                 car.RejectMove();

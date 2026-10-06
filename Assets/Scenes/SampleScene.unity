@@ -1377,9 +1377,6 @@ MonoBehaviour:
   slotCompletePrefab: {fileID: 5301135568097020391, guid: c0b04c5eae8658748be33f1e56bd4b7c, type: 3}
   hitCarPrefab: {fileID: 198061268324235159, guid: 28aacc2c9ffc5cb45a2c25938ace783b, type: 3}
   carLightPrefab: {fileID: 198099118695303065, guid: 535f9f46c7aac914a80da6901d4131bd, type: 3}
-  exhaustOffset: {x: 0, y: 0.25, z: -0.5}
-  completeOffset: {x: 0, y: 0.3, z: 0}
-  hitCarOffset: {x: 0, y: 0, z: -0.5}
 --- !u!4 &194372205021301410
 Transform:
   m_ObjectHideFlags: 0
@@ -1565,7 +1562,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb79f0e316e2c32469c9dc90c783370f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLineContainer
-  columnSpacing: 2.5
+  columnSpacing: 3
 --- !u!65 &2854681598041620211
 BoxCollider:
   m_ObjectHideFlags: 0

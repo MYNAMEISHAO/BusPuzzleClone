@@ -230,14 +230,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2454168663167731652}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.5735764, y: 0, z: 0, w: 0.8191521}
+  m_LocalRotation: {x: 0.6427876, y: 0, z: 0, w: 0.7660445}
   m_LocalPosition: {x: 0, y: -0.897, z: 0.076}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4471590148559639723}
   m_Father: {fileID: 6754215944020549747}
-  m_LocalEulerAnglesHint: {x: 70, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 80, y: 0, z: 0}
 --- !u!114 &5614401822874488552
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -589,6 +589,7 @@ Transform:
   m_Children:
   - {fileID: 1292907652052122946}
   - {fileID: 7582511536521012218}
+  - {fileID: 6754215944020549747}
   - {fileID: 6575742385420952138}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -612,7 +613,7 @@ MonoBehaviour:
   pullOutDistance: 7
   pullOutSpeed: 10
   driveAwaySpeed: 20
-  turnAngle: -67
+  turnAngle: -90
 --- !u!114 &4863966902366171326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -684,13 +685,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5422002240368651219}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.000000037748947, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.076, z: -0.22}
-  m_LocalScale: {x: 0.5, y: 0.46153843, z: 0.3846154}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 2.9769998, z: -0.28600022}
+  m_LocalScale: {x: 0.65, y: 0.59999996, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8675846146777298717}
-  m_Father: {fileID: 6575742385420952138}
+  m_Father: {fileID: 4048335471202613073}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5552906101579589615
 GameObject:
@@ -723,7 +724,6 @@ Transform:
   m_LocalScale: {x: 1.3, y: 1.3, z: 1.3}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 6754215944020549747}
   - {fileID: 4264351067596971310}
   - {fileID: 5887316815750908204}
   - {fileID: 5779127516668681572}

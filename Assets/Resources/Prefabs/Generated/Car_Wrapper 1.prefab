@@ -911,7 +911,7 @@ MonoBehaviour:
   pullOutDistance: 7
   pullOutSpeed: 10
   driveAwaySpeed: 20
-  turnAngle: -67
+  turnAngle: -90
 --- !u!114 &4863966902366171326
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -933,6 +933,9 @@ MonoBehaviour:
   - {fileID: 8036701521549464071}
   - {fileID: 6132556987368872811}
   movement: {fileID: 3716428928689058237}
+  smokePoint: {fileID: 0}
+  hitPoint: {fileID: 0}
+  lightPoint: {fileID: 0}
   number: {fileID: 7001633901424334289}
 --- !u!65 &4481647039275744926
 BoxCollider:

@@ -70,6 +70,47 @@ namespace BusPuzzle3D
             return Slots.Find(s => !s.isTaken);
         }
 
+        public WaitSlot GetFreeForCar(Car car)
+        {
+            if (car == null) return null;
+            Vector3 origin = car.transform.position;
+            Vector3 forward = Vector3.ProjectOnPlane(car.transform.forward, Vector3.up).normalized;
+            WaitSlot nearest = null;
+            float nearestDistance = float.PositiveInfinity;
+            float smallestAngle = float.PositiveInfinity;
+            foreach (WaitSlot slot in Slots)
+            {
+                if (slot == null || slot.isTaken) continue;
+                Vector3 delta = Vector3.ProjectOnPlane(slot.transform.position - origin, Vector3.up);
+                float distance = delta.sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearest = slot;
+                    nearestDistance = distance;
+                }
+                if (Vector3.Dot(forward, delta) <= 0f) continue;
+                smallestAngle = Mathf.Min(smallestAngle, Vector3.Angle(forward, delta));
+            }
+            if (float.IsPositiveInfinity(smallestAngle)) return nearest;
+
+            // Compare against the global minimum so near-equal angles do not
+            // gradually drift towards larger angles as the list is scanned.
+            const float angleTolerance = 1f;
+            WaitSlot best = null;
+            float bestDistance = float.PositiveInfinity;
+            foreach (WaitSlot slot in Slots)
+            {
+                if (slot == null || slot.isTaken) continue;
+                Vector3 delta = Vector3.ProjectOnPlane(slot.transform.position - origin, Vector3.up);
+                if (Vector3.Dot(forward, delta) <= 0f
+                    || Vector3.Angle(forward, delta) > smallestAngle + angleTolerance) continue;
+                if (delta.sqrMagnitude >= bestDistance) continue;
+                best = slot;
+                bestDistance = delta.sqrMagnitude;
+            }
+            return best;
+        }
+
         public bool IsEmpty => Slots.TrueForAll(s => !s.isTaken);
 
         private void CreateNewSlot()
