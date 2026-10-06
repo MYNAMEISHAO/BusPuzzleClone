@@ -26,8 +26,7 @@ namespace BusPuzzle3D
             }
             foreach (WaitSlot slot in Slots)
             {
-                slot.SetBlinking(false);
-                slot.Release();
+                slot.ResetBeforeDespawn();
                 SimplePool.DeSpawn(slot.gameObject);
             }
             Slots.Clear();

@@ -148,7 +148,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1a90ff2086ec5b34ba1c8b2ea10dc67f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanLocalMovement
-  avoidanceCooldown: 0.15
+  avoidanceCooldown: 0.1
   debugMovement: 1
   debugHumanName: 
 --- !u!114 &5995708132433265477
@@ -171,6 +171,9 @@ MonoBehaviour:
   directionSmooth: 10
   turnSlowAmount: 0.6
   obstacleSlowAmount: 0.5
+  pushStrength: 1
+  maxPushSpeed: 1.2
+  pushResponse: 15
 --- !u!114 &7980724458704400186
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -184,18 +187,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
   lookAhead: 1
-  probeRadius: 0.25
+  probeRadius: 0.2
   probeHeight: 0.18
   forwardReactionTime: 0.15
   overlapWaitTime: 0.1
   overlapEscapeStep: 0.7
   separationRadius: 1.7
   crowdProbeDistance: 1.2
-  crowdProbeRadius: 0.6
+  crowdProbeRadius: 0.8
+  pushDistance: 1.4
   humanMask:
     serializedVersion: 2
     m_Bits: 64
-  coolDownCast: 0.15
+  coolDownCast: 0.1
   obstacleMask:
     serializedVersion: 2
     m_Bits: 384
@@ -217,7 +221,7 @@ MonoBehaviour:
   targetWeight: 6
   clearanceWeight: 4
   continuityWeight: 4
-  separationWeight: 5.5
+  separationWeight: 4
   crowdWeight: 2
   sideBiasWeight: 0.1
   debugSteeringSamples: 0
@@ -253,7 +257,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.95, y: 1.5160537, z: 0.95}
+  m_Size: {x: 1.05, y: 1.5160537, z: 1.05}
   m_Center: {x: 0, y: 0.77679384, z: 0}
 --- !u!1 &2706573635427991955
 GameObject:

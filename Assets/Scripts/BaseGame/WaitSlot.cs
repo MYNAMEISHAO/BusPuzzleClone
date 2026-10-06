@@ -13,10 +13,29 @@ namespace BusPuzzle3D {
 
         private void OnEnable()
         {
-            blinking = false;
             Car = null;
-            if (animator == null || animator.runtimeAnimatorController == null) return;
+            ResetVisualState();
+        }
+
+        public void ResetBeforeDespawn()
+        {
+            // Do not call Release here: refreshing warnings during teardown can
+            // restart blinking on slots that have already been reset.
+            if (Car != null && Car.Slot == this) Car.Slot = null;
+            Car = null;
+            container = null;
+            ResetVisualState();
+        }
+
+        private void ResetVisualState()
+        {
+            blinking = false;
+            if (animator == null) animator = GetComponent<Animator>();
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return;
             animator.Rebind();
+            animator.ResetTrigger(GlobalStringConfig.ANIM_SLOT_BLINK_HASH);
+            animator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
+            // Apply the default pose/color before pooling disables the object.
             animator.Update(0f);
         }
 

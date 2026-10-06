@@ -12,7 +12,10 @@ namespace BusPuzzle3D
         private HumanGridLayout layout;
         private bool isClearing;
 
-        public HumanGridLayout CreateLayout(int size) => new HumanGridLayout(MapBase, size);
+        [Tooltip("Scales human bodies and grid spacing together relative to MapBase. 1.1 makes both 10% larger. Applied when loading a level.")]
+        [SerializeField, Min(.1f)] private float humanLayoutScale = 1.1f;
+        public float HumanLayoutScale => Mathf.Max(.1f, humanLayoutScale);
+        public HumanGridLayout CreateLayout(int size) => new HumanGridLayout(MapBase, size, HumanLayoutScale);
         public TileHuman[,] Grid { get; private set; }
         [Tooltip("Grid region: BoxCollider size/center and Transform scale define its width, length and surface.")]
         public Transform MapBase;

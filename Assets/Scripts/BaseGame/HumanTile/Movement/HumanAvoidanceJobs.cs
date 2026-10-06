@@ -16,10 +16,10 @@ namespace BusPuzzle3D
         internal struct Request
         {
             public float3 Origin, Heading, Desired;
-            public float SeparationRadius, CrowdDistance, CrowdRadius, MaxAngle;
+            public float SeparationRadius, CrowdDistance, CrowdRadius, MaxAngle, PushDistance;
             public int Id, Start, Count, SampleStart, SampleCount;
         }
-        internal struct Result { public float3 Separation, Side; }
+        internal struct Result { public float3 Separation, Side, Push; }
         private struct Pending { public HumanLocalMovement Movement; public int Version; }
 
         private static HumanAvoidanceJobs instance;
@@ -48,9 +48,12 @@ namespace BusPuzzle3D
             EnsureCreated();
             var batch = instance;
             int start = batch.neighbours.Count;
+            Vector3 origin = context.Transform.position;
             foreach (var entry in nearby)
             {
                 var human = entry.Human;
+                // Use the same snapshot for both sides of a contact.
+                if (human == context.Human) origin = entry.Position;
                 if (human == null || human == context.Human || !human.isActiveAndEnabled
                     || human.HasBoarded || human.IsBoarding || human.CurrentState != human.RunState) continue;
                 batch.neighbours.Add(new Neighbour { Position = entry.Position, Id = human.GetInstanceID() });
@@ -58,12 +61,14 @@ namespace BusPuzzle3D
             int samples = searchDirections ? Mathf.Max(5, context.Steering.sampleCount) : 0;
             batch.requests.Add(new Request
             {
-                Origin = context.Transform.position, Heading = heading, Desired = desired,
+                Origin = origin, Heading = heading, Desired = desired,
                 Id = context.Human.GetInstanceID(), Start = start, Count = batch.neighbours.Count - start,
                 SampleStart = batch.sampleCount, SampleCount = samples,
-                SeparationRadius = Mathf.Max(.01f, context.Sensor.separationRadius),
-                CrowdDistance = context.Sensor.crowdProbeDistance, CrowdRadius = context.Sensor.crowdProbeRadius,
-                MaxAngle = context.Steering.maxAngle
+                SeparationRadius = Mathf.Max(.01f, context.Sensor.ScaledSeparationRadius),
+                CrowdDistance = context.Sensor.ScaledCrowdProbeDistance, CrowdRadius = context.Sensor.ScaledCrowdProbeRadius,
+                MaxAngle = context.Steering.maxAngle,
+                PushDistance = context.Motor.pushStrength > 0f && context.Motor.maxPushSpeed > 0f
+                    ? Mathf.Max(0f, context.Sensor.ScaledPushDistance) : 0f
             });
             batch.sampleCount += samples;
             batch.pending.Add(new Pending { Movement = movement, Version = version });
@@ -137,6 +142,7 @@ namespace BusPuzzle3D
                 Request request = Requests[index];
                 float3 right = math.normalizesafe(math.cross(new float3(0, 1, 0), request.Heading));
                 float3 separation = float3.zero;
+                float3 push = float3.zero;
                 float force = 0;
                 for (int j = 0; j < request.Count; j++)
                 {
@@ -144,6 +150,14 @@ namespace BusPuzzle3D
                     float3 away = request.Origin - other.Position;
                     away.y = 0;
                     float distance = math.length(away);
+                    // Share the neighbour loop and distance with avoidance. Each runner
+                    // takes half the penetration; coincident pairs get opposite directions.
+                    if (distance < request.PushDistance)
+                    {
+                        float3 normal = distance > .001f ? away / distance
+                            : new float3(request.Id < other.Id ? -1f : 1f, 0f, 0f);
+                        push += normal * ((request.PushDistance - distance) * .5f);
+                    }
                     if (distance >= request.SeparationRadius) continue;
                     float weight = 1f - distance / request.SeparationRadius;
                     if (distance > .001f) separation += away / distance * weight;
@@ -159,7 +173,9 @@ namespace BusPuzzle3D
                 Results[index] = new Result
                 {
                     Separation = length > 1 ? separation / length : separation,
-                    Side = right * math.clamp(force, -1f, 1f)
+                    Side = right * math.clamp(force, -1f, 1f),
+                    // Bound dense-crowd corrections rather than growing with crowd size.
+                    Push = math.normalizesafe(push) * math.min(math.length(push), request.PushDistance * .5f)
                 };
                 for (int i = 0; i < request.SampleCount; i++)
                 {

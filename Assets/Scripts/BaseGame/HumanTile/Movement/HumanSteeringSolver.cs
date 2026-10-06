@@ -38,9 +38,9 @@ namespace BusPuzzle3D
                 float angle = i == 0 ? 0f : ((i + 1) / 2) * context.Steering.maxAngle / (count / 2) * (i % 2 == 1 ? 1f : -1f);
                 Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * desired;
                 float clearance = context.Sensor.GetClearance(direction);
-                if (context.Steering.debugSteeringSamples && HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(context.Transform.position, direction * context.Sensor.lookAhead, clearance <= .001f ? Color.red : Color.gray);
+                if (context.Steering.debugSteeringSamples && HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(context.Transform.position, direction * context.Sensor.ScaledLookAhead, clearance <= .001f ? Color.red : Color.gray);
                 if (clearance <= .001f) continue;
-                if (clearance * Mathf.Max(.01f, context.Sensor.lookAhead) <= .001f) continue;
+                if (clearance * Mathf.Max(.01f, context.Sensor.ScaledLookAhead) <= .001f) continue;
                 float score = HumanMovementMath.DotScore(direction, desired) * context.Steering.targetWeight;
                 score += clearance * context.Steering.clearanceWeight;
                 score += HumanMovementMath.DotScore(direction, previous) * context.Steering.continuityWeight * continuity;

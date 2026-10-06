@@ -13,7 +13,7 @@ namespace BusPuzzle3D
             Root.TransformVector(Vector3.right * CellSize.x).magnitude,
             Root.TransformVector(Vector3.forward * CellSize.y).magnitude);
 
-        public HumanGridLayout(Transform mapBase, int size)
+        public HumanGridLayout(Transform mapBase, int size, float layoutScale = 1f)
         {
             if (mapBase == null) throw new System.InvalidOperationException("Assign MapBase on TileHumanContainer.");
             Root = mapBase;
@@ -22,11 +22,17 @@ namespace BusPuzzle3D
             // Without a BoxCollider, MapBase represents a unit box scaled by its Transform.
             Vector3 dimensions = region != null ? region.size : Vector3.one;
             Vector3 center = region != null ? region.center : Vector3.zero;
+            // Grow toward the back (+local Z), preserving the front edge near the cars.
+            // Recompute from authored dimensions on every load; never multiply pooled scale.
+            float front = center.z - Mathf.Abs(dimensions.z) * .5f;
+            float multiplier = Mathf.Max(.1f, layoutScale);
+            dimensions.x *= multiplier;
+            dimensions.z *= multiplier;
             CellSize = new Vector2(Mathf.Max(.001f, Mathf.Abs(dimensions.x)) / Size,
                 Mathf.Max(.001f, Mathf.Abs(dimensions.z)) / Size);
             float ground = center.y + Mathf.Abs(dimensions.y) * .5f;
             Origin = new Vector3(center.x - (Size - 1) * CellSize.x * .5f,
-                ground, center.z - (Size - 1) * CellSize.y * .5f);
+                ground, front + CellSize.y * .5f);
         }
 
         public Vector3 CellWorld(int x, int y) => Root.TransformPoint(

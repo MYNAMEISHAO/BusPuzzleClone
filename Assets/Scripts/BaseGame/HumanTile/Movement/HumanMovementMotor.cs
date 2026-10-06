@@ -14,6 +14,15 @@ namespace BusPuzzle3D
         [Range(0f, 1f)] public float turnSlowAmount = .6f;
         [Range(0f, 1f)] public float obstacleSlowAmount = .8f;
 
+        [Header("Crowd push")]
+        [Tooltip("Contact correction multiplier. Zero disables pushing on this human.")]
+        [Range(0f, 1f)] public float pushStrength = 1f;
+        [Min(0f)] public float maxPushSpeed = 1f;
+        [Tooltip("How quickly the cached contact correction is applied, per game second.")]
+        [Min(.1f)] public float pushResponse = 12f;
+        private Vector3 remainingPush;
+        private float pushExpiresAt;
+
         private HumanMovementContext context;
         private float speed;
         private Vector3 direction;
@@ -33,6 +42,7 @@ namespace BusPuzzle3D
             speed = 0f;
             ActualSpeed = 0f;
             startupElapsed = 0f;
+            ClearCrowdPush();
             direction = Vector3.ProjectOnPlane(context.Transform.forward, Vector3.up).normalized;
         }
 
@@ -68,7 +78,50 @@ namespace BusPuzzle3D
             speed = 0f;
             ActualSpeed = 0f;
             startupElapsed = 0f;
+            ClearCrowdPush();
             direction = Vector3.zero;
+        }
+
+        internal void SetCrowdPush(Vector3 correction, float lifetime)
+        {
+            correction.y = 0f;
+            // Replace, never accumulate old contacts during the scan cooldown.
+            remainingPush = correction * Mathf.Clamp01(pushStrength);
+            pushExpiresAt = GameSpeed.Time + Mathf.Max(.01f, lifetime);
+        }
+
+        internal void ClearCrowdPush()
+        {
+            remainingPush = Vector3.zero;
+            pushExpiresAt = 0f;
+        }
+
+        internal void ApplyCrowdPush(float deltaTime)
+        {
+            if (deltaTime <= 0f) return;
+            TileHuman human = context.Human;
+            if (human == null || !human.isActiveAndEnabled || human.CurrentState != human.RunState
+                || human.IsBoarding || human.HasBoarded || pushStrength <= 0f || maxPushSpeed <= 0f
+                || GameSpeed.Time > pushExpiresAt)
+            {
+                ClearCrowdPush();
+                return;
+            }
+            if (remainingPush.sqrMagnitude <= .000001f) return;
+            Vector3 step = Vector3.ClampMagnitude(remainingPush *
+                (1f - Mathf.Exp(-Mathf.Max(.1f, pushResponse) * deltaTime)), maxPushSpeed * deltaTime);
+            float distance = step.magnitude;
+            if (distance <= .00001f) return;
+            Vector3 heading = step / distance;
+            float allowed = context.Sensor.GetPushAllowedDistance(heading, distance);
+            if (allowed > .00001f)
+            {
+                context.Transform.position += heading * allowed;
+                context.Sensor.ResetMovementCast();
+            }
+            // Discard blocked pressure; it must not build up against a wall.
+            if (allowed < distance - .00001f) ClearCrowdPush();
+            else remainingPush -= step;
         }
 
         private void UpdateSpeed(Vector3 best, Vector3 desired, float clearance, float deltaTime)

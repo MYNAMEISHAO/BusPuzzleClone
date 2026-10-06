@@ -134,6 +134,20 @@ public class CarVisual : MonoBehaviour
             }
         }
     }
+    public void Shake(bool fromLeft)
+    {
+        if (!CanAnimate() || ownerCar == null || ownerCar.Line == null) return;
+        // Finish any Block displacement before its animation is interrupted.
+        carMovement?.EndBlockMovement();
+        samplingBlockMovement = blockInputLocked = blockMovedAway = false;
+        brakeRequested = brakeInputLocked = false;
+        scaleParkingSway = false;
+        targetLean = 0f;
+        ResetTriggers();
+        carAnimator.SetBool(GlobalStringConfig.ANIM_BOOL_SHAKE_LEFT_HASH, fromLeft);
+        carAnimator.SetTrigger(GlobalStringConfig.ANIM_SHAKE_HASH);
+    }
+
     public void Rumbling()
     {
         if (!CanAnimate()) return;
@@ -311,6 +325,7 @@ public class CarVisual : MonoBehaviour
         }
         ResetTriggers();
         carAnimator.SetBool(GlobalStringConfig.ANIM_PARKING_REVERSE_HASH, false);
+        carAnimator.SetBool(GlobalStringConfig.ANIM_BOOL_SHAKE_LEFT_HASH, false);
         if (CanAnimate())
         {
             carAnimator.Play(GlobalStringConfig.ANIM_IDLE, 0, 0f);
@@ -331,6 +346,7 @@ public class CarVisual : MonoBehaviour
         blockImpactPending = false;
         blockImpactTarget = null;
         carAnimator.ResetTrigger(BlockHash);
+        carAnimator.ResetTrigger(GlobalStringConfig.ANIM_SHAKE_HASH);
         carAnimator.ResetTrigger(GlobalStringConfig.ANIM_RUMBLING_HASH);
         carAnimator.ResetTrigger(GlobalStringConfig.ANIM_BRAKE_HASH);
         carAnimator.ResetTrigger(GlobalStringConfig.ANIM_PARKING_HASH);

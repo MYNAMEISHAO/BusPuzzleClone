@@ -59,6 +59,8 @@ namespace BusPuzzle3D
             }
             if (context.Target.magnet != null && context.Target.magnet.IsWithinRange(context.Human)
                 && context.Target.magnet.TryAttract(context.Human)) return;
+            // Once per movement tick, including avoidance cooldown/escape ticks.
+            context.Motor.ApplyCrowdPush(deltaTime);
             cooldownRemaining = Mathf.Max(0f, cooldownRemaining - deltaTime);
 
             if (escapeRemaining > 0f)
@@ -74,7 +76,7 @@ namespace BusPuzzle3D
 
             float nextStep = (context.Motor.Speed + Mathf.Max(0f, context.Motor.acceleration) * deltaTime) * deltaTime;
             float reactionDistance = Mathf.Max(nextStep, context.Motor.Speed * Mathf.Max(0f, context.Sensor.forwardReactionTime));
-            float probeDistance = Mathf.Max(.05f, Mathf.Max(context.Sensor.lookAhead, reactionDistance));
+            float probeDistance = Mathf.Max(.05f, Mathf.Max(context.Sensor.ScaledLookAhead, reactionDistance));
             if (cooldownRemaining > 0f && !needsInitialAvoidance)
             {
                 if (cachedDesiredDirection.sqrMagnitude > .000001f)
@@ -124,6 +126,7 @@ namespace BusPuzzle3D
             if (!isActiveAndEnabled || !isRunning || context.Human == null || context.Human.IsBoarding
                 || context.Human.HasBoarded || context.Target == null || !context.Target.IsParked) return;
             context.Sensor.ApplyCrowdResult(result, crowd, start, count);
+            context.Motor.SetCrowdPush(result.Push, Mathf.Max(.01f, avoidanceCooldown) + scanDeltaTime);
             Vector3 desired = scanDesired;
             float deltaTime = scanDeltaTime;
             float probeDistance = scanProbeDistance;
@@ -143,7 +146,7 @@ namespace BusPuzzle3D
                 if (context.Sensor.TryFindOverlapStep(current, out Vector3 escape))
                 {
                     avoidanceDirection = escape;
-                    escapeRemaining = Mathf.Max(.01f, context.Sensor.overlapEscapeStep);
+                    escapeRemaining = Mathf.Max(.01f, context.Sensor.ScaledOverlapEscapeStep);
                     return;
                 }
                 best = desired;
@@ -158,7 +161,7 @@ namespace BusPuzzle3D
             if (separation.sqrMagnitude < .000001f || context.Steering.separationWeight <= 0f) return heading;
             float distance = HumanMovementMath.FlatDistance(transform.position, context.Target.ApproachPosition);
             float boardingRadius = context.Target.magnet != null ? context.Target.magnet.CaptureRadius : 0f;
-            float fade = Mathf.InverseLerp(boardingRadius, boardingRadius + Mathf.Max(.01f, context.Sensor.separationRadius), distance);
+            float fade = Mathf.InverseLerp(boardingRadius, boardingRadius + Mathf.Max(.01f, context.Sensor.ScaledSeparationRadius), distance);
             Vector3 mixed = heading * Mathf.Max(.01f, context.Steering.targetWeight)
                 + separation * context.Steering.separationWeight * fade;
             float angle = Mathf.Clamp(Vector3.SignedAngle(heading, mixed, Vector3.up),
@@ -197,6 +200,7 @@ namespace BusPuzzle3D
             escapeRemaining = 0f;
             context?.Sensor.ResetOverlapWait();
             context?.Sensor.ResetMovementCast();
+            context?.Motor.ClearCrowdPush();
         }
 
         public void Stop()

@@ -54,9 +54,17 @@ namespace BusPuzzle3D {
         }
         public void SetCenterTarget(Vector3 target, bool animate)
         {
+            bool changed = Mathf.Abs(target.x - TargetPosition.x) > .0001f;
+            float deltaX = target.x - transform.localPosition.x;
             TargetPosition = target;
             // Initial layout must be anchored immediately, including reused pooled lines.
             if (!animate) transform.localPosition = target;
+            else if (changed && Mathf.Abs(deltaX) > .0001f)
+            {
+                // Trigger once per new destination, not on each interpolation frame.
+                foreach (Car car in Cars)
+                    if (car != null) car.Visual?.Shake(deltaX > 0f);
+            }
         }
 
         void Update()
