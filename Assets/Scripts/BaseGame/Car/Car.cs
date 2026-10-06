@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using System.Collections.Generic;
 using System;
 using TW.Utility.DesignPattern;
@@ -196,7 +196,14 @@ namespace BusPuzzle3D
 
         public void RejectMove()
         {
-            movement.Bump();
+            if (isFirstRow)
+            {
+                Visual?.Brake();
+            }
+            else
+            {
+                movement.Bump();
+            }
         }
         public void UpdateQueuePosition(Vector3 localPos, bool instant)
         {

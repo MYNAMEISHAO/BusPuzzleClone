@@ -63,7 +63,11 @@ namespace BusPuzzle3D
             {
                 foreach (TileHuman tile in Grid)
                 {
-                    if (tile != null) SimplePool.DeSpawn(tile.gameObject);
+                    if (tile != null)
+                    {
+                        tile.ResetBeforeDespawn();
+                        SimplePool.DeSpawn(tile.gameObject);
+                    }
                 }
             }
             running.Clear();

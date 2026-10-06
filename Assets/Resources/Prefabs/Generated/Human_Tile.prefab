@@ -217,7 +217,7 @@ MonoBehaviour:
   targetWeight: 6
   clearanceWeight: 4
   continuityWeight: 4
-  separationWeight: 6
+  separationWeight: 5.5
   crowdWeight: 2
   sideBiasWeight: 0.1
   debugSteeringSamples: 0

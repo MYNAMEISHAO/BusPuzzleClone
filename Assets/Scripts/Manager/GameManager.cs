@@ -151,6 +151,13 @@ namespace BusPuzzle3D
 
         private IEnumerator LoadRoutine(CvLoad loading)
         {
+            try
+            {
+                LevelManager.Instance.CurrentLevel?.ClearLevel();
+            }
+            catch (Exception)
+            {
+            }
             // Cho overlay xuất hiện trước khi tạo level.
             yield return null;
 

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -68,12 +68,17 @@ namespace BusPuzzle3D
             animationRate = 1f;
             hasSamples = false;
             ResetVisualOffset();
+
             if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return;
-            animator.Rebind();
+
+            // 2. [BÍ QUYẾT TRỊ LỖI CÙNG FRAME]: Rút phích cắm và cắm lại AnimatorController
+            // Thao tác này ép cỗ máy State Machine của Unity phải khởi tạo lại từ con số 0.
+            RuntimeAnimatorController controller = animator.runtimeAnimatorController;
+            animator.runtimeAnimatorController = null;
+            animator.runtimeAnimatorController = controller;
+
+            // 3. Trả lại tốc độ chuẩn, Update() ở frame kế tiếp sẽ tự động kích hoạt state "Idle"
             animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
-            ChangeAnim(idleState);
-            animator.Update(0f);
-            if (idleDelayRemaining > 0f) animator.speed = 0f;
         }
 
         private void FixedUpdate()
@@ -140,6 +145,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            currentAnim = null;
             idleDelayRemaining = 0f;
             if (animator != null) animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
             hasSamples = false;

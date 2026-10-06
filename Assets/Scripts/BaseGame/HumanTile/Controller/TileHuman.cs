@@ -1,4 +1,4 @@
-using TW.Utility.DesignPattern;
+﻿using TW.Utility.DesignPattern;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -107,7 +107,14 @@ namespace BusPuzzle3D
             if (humanVisual == null) humanVisual = GetComponentInChildren<HumanVisual>(true);
             humanVisual?.ResetAnimations();
         }
-
+        public void ResetBeforeDespawn()
+        {
+            ChangeState(IdleState);
+            if (humanVisual != null)
+            {
+                humanVisual.ResetAnimations();
+            }
+        }
         public bool CanDispatchTo(Car car)
         {
             return CanStartForCar(car) && owner.Pathfinder.HasPath(this, car.ApproachPosition);
