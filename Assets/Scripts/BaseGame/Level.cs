@@ -1,4 +1,6 @@
-using System.Collections;
+using System;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
@@ -21,7 +23,7 @@ namespace BusPuzzle3D
         public WaitSlotContainer WaitSlots { get; private set; }
         private bool initialized;
         private Camera view;
-        private Coroutine dispatchCoroutine;
+        private CancellationTokenSource dispatchCancellation;
         [SerializeField, Min(0f), Tooltip("Delay in game seconds between dispatch waves.")]
         private float dispatchWaveDelay = .1f;
         [SerializeField, Min(0f), Tooltip("Target game seconds from the first dispatch group to the last in a wave. The per-frame cap takes priority.")]
@@ -193,102 +195,114 @@ namespace BusPuzzle3D
             if (!GameManager.Instance.IsState(GameState.Play)) return;
             if (TryDetectImmediateJam()) return;
             dispatchRequested = true;
-            if (dispatchCoroutine != null) return;
-            dispatchCoroutine = StartCoroutine(DispatchRoutine());
+            if (dispatchCancellation != null) return;
+            dispatchCancellation = new CancellationTokenSource();
+            DispatchRoutineAsync(dispatchCancellation).Forget();
         }
-        private IEnumerator DispatchRoutine()
+        private async UniTask DispatchRoutineAsync(CancellationTokenSource owner)
         {
-            yield return null;
-            var wave = dispatchWave;
-            var seats = dispatchSeats;
-            while (dispatchRequested && initialized && GameManager.Instance.IsState(GameState.Play))
+            try
             {
-                dispatchRequested = false;
+                await UniTask.NextFrame(PlayerLoopTiming.LastUpdate, owner.Token);
+                var wave = dispatchWave;
+                var seats = dispatchSeats;
+                while (dispatchRequested && initialized && GameManager.Instance.IsState(GameState.Play))
+                {
+                    dispatchRequested = false;
+                    wave.Clear();
+                    seats.Clear();
+                    TileHuman[,] grid = Humans.Grid;
+                    if (grid == null) break;
+
+                    // Freeze eligibility before departures open new cells. Lower rows, then left.
+                    for (int y = 0; y < grid.GetLength(1); y++)
+                    {
+                        for (int x = 0; x < grid.GetLength(0); x++)
+                        {
+                            TileHuman human = grid[x, y];
+                            if (human == null || !human.CanDispatch) continue;
+                            foreach (WaitSlot slot in WaitSlots.Slots)
+                            {
+                                Car car = slot != null ? slot.Car : null;
+                                if (!CanSearchCar(car) || human.color != car.color) continue;
+                                if (!seats.TryGetValue(car, out int available)) available = car.AvailableSeats;
+                                if (available <= 0 || !human.CanDispatchTo(car)) continue;
+                                wave.Add(new KeyValuePair<TileHuman, Car>(human, car));
+                                seats[car] = available - 1;
+                                break;
+                            }
+                        }
+                    }
+
+                    int blockingVersion = Humans.NavigationGrid.BlockingVersion;
+                    bool departed = false;
+                    int frameLimit = Mathf.Max(1, maxHumanDispatchInFrame);
+                    int groupCount = (wave.Count + frameLimit - 1) / frameLimit;
+                    float groupInterval = groupCount > 1 ? Mathf.Max(0f, timeToDispatchAWave) / (groupCount - 1) : 0f;
+                    float elapsed = 0f;
+                    int nextCandidate = 0;
+                    int groupIndex = 0;
+                    // Keep the snapshot fixed. Humans unlocked by this wave belong to the next wave.
+                    while (nextCandidate < wave.Count)
+                    {
+                        if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                        {
+                            wave.Clear();
+                            seats.Clear();
+                            return;
+                        }
+                        if (elapsed >= groupIndex * groupInterval)
+                        {
+                            int end = Mathf.Min(nextCandidate + frameLimit, wave.Count);
+                            while (nextCandidate < end)
+                            {
+                                if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                                {
+                                    wave.Clear();
+                                    seats.Clear();
+                                    return;
+                                }
+                                var candidate = wave[nextCandidate++];
+                                if (candidate.Key == null || !CanSearchCar(candidate.Value)) continue;
+                                departed |= candidate.Key.BeginRunFromWave(candidate.Value, blockingVersion);
+                            }
+                            groupIndex++;
+                        }
+                        if (nextCandidate >= wave.Count) break;
+                        // Never catch up multiple groups in one frame, even at zero duration or low FPS.
+                        await UniTask.NextFrame(PlayerLoopTiming.LastUpdate, owner.Token);
+                        elapsed += GameSpeed.DeltaTime;
+                    }
+                    if (!departed) break;
+                    dispatchRequested = true;
+                    float remaining = Mathf.Max(0f, dispatchWaveDelay);
+                    // Always yield once, even when the configured delay is zero.
+                    do
+                    {
+                        await UniTask.NextFrame(PlayerLoopTiming.LastUpdate, owner.Token);
+                        if (!initialized || !GameManager.Instance.IsState(GameState.Play))
+                        {
+                            return;
+                        }
+                        remaining -= GameSpeed.DeltaTime;
+                    } while (remaining > 0f);
+                }
                 wave.Clear();
                 seats.Clear();
-                TileHuman[,] grid = Humans.Grid;
-                if (grid == null) break;
-
-                // Freeze eligibility before departures open new cells. Lower rows, then left.
-                for (int y = 0; y < grid.GetLength(1); y++)
-                {
-                    for (int x = 0; x < grid.GetLength(0); x++)
-                    {
-                        TileHuman human = grid[x, y];
-                        if (human == null || !human.CanDispatch) continue;
-                        foreach (WaitSlot slot in WaitSlots.Slots)
-                        {
-                            Car car = slot != null ? slot.Car : null;
-                            if (!CanSearchCar(car) || human.color != car.color) continue;
-                            if (!seats.TryGetValue(car, out int available)) available = car.AvailableSeats;
-                            if (available <= 0 || !human.CanDispatchTo(car)) continue;
-                            wave.Add(new KeyValuePair<TileHuman, Car>(human, car));
-                            seats[car] = available - 1;
-                            break;
-                        }
-                    }
-                }
-
-                int blockingVersion = Humans.NavigationGrid.BlockingVersion;
-                bool departed = false;
-                int frameLimit = Mathf.Max(1, maxHumanDispatchInFrame);
-                int groupCount = (wave.Count + frameLimit - 1) / frameLimit;
-                float groupInterval = groupCount > 1 ? Mathf.Max(0f, timeToDispatchAWave) / (groupCount - 1) : 0f;
-                float elapsed = 0f;
-                int nextCandidate = 0;
-                int groupIndex = 0;
-                // Keep the snapshot fixed. Humans unlocked by this wave belong to the next wave.
-                while (nextCandidate < wave.Count)
-                {
-                    if (!initialized || !GameManager.Instance.IsState(GameState.Play))
-                    {
-                        wave.Clear();
-                        seats.Clear();
-                        dispatchCoroutine = null;
-                        yield break;
-                    }
-                    if (elapsed >= groupIndex * groupInterval)
-                    {
-                        int end = Mathf.Min(nextCandidate + frameLimit, wave.Count);
-                        while (nextCandidate < end)
-                        {
-                            if (!initialized || !GameManager.Instance.IsState(GameState.Play))
-                            {
-                                wave.Clear();
-                                seats.Clear();
-                                dispatchCoroutine = null;
-                                yield break;
-                            }
-                            var candidate = wave[nextCandidate++];
-                            if (candidate.Key == null || !CanSearchCar(candidate.Value)) continue;
-                            departed |= candidate.Key.BeginRunFromWave(candidate.Value, blockingVersion);
-                        }
-                        groupIndex++;
-                    }
-                    if (nextCandidate >= wave.Count) break;
-                    // Never catch up multiple groups in one frame, even at zero duration or low FPS.
-                    yield return null;
-                    elapsed += GameSpeed.DeltaTime;
-                }
-                if (!departed) break;
-                dispatchRequested = true;
-                float remaining = Mathf.Max(0f, dispatchWaveDelay);
-                // Always yield once, even when the configured delay is zero.
-                do
-                {
-                    yield return null;
-                    if (!initialized || !GameManager.Instance.IsState(GameState.Play))
-                    {
-                        dispatchCoroutine = null;
-                        yield break;
-                    }
-                    remaining -= GameSpeed.DeltaTime;
-                } while (remaining > 0f);
+                CheckGameState();
             }
-            wave.Clear();
-            seats.Clear();
-            dispatchCoroutine = null;
-            CheckGameState();
+            catch (OperationCanceledException) when (owner.IsCancellationRequested) { }
+            finally
+            {
+                // A cancelled task must not clear the replacement task.
+                if (ReferenceEquals(dispatchCancellation, owner))
+                {
+                    dispatchCancellation = null;
+                    dispatchWave.Clear();
+                    dispatchSeats.Clear();
+                }
+                owner.Dispose();
+            }
         }
 
         private static bool CanSearchCar(Car car)
@@ -346,11 +360,11 @@ namespace BusPuzzle3D
         private void StopDispatch()
         {
             dispatchRequested = false;
-            if (dispatchCoroutine != null)
+            if (dispatchCancellation != null)
             {
-                StopCoroutine(dispatchCoroutine);
+                dispatchCancellation.Cancel();
             }
-            dispatchCoroutine = null;
+            dispatchCancellation = null;
             dispatchWave.Clear();
             dispatchSeats.Clear();
         }

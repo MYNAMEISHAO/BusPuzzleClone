@@ -164,16 +164,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
   maxSpeed: 4
-  minSpeed: 1
+  minSpeed: 2
   acceleration: 10
   startupDuration: 0.4
   rotationSpeed: 720
   directionSmooth: 10
   turnSlowAmount: 0.6
-  obstacleSlowAmount: 0.5
+  obstacleSlowAmount: 0.6
   pushStrength: 1
-  maxPushSpeed: 1.2
-  pushResponse: 15
+  maxPushSpeed: 2
+  pushResponse: 20
 --- !u!114 &7980724458704400186
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -187,15 +187,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
   lookAhead: 1
-  probeRadius: 0.2
-  probeHeight: 0.18
-  forwardReactionTime: 0.15
+  probeRadius: 0.18
+  probeHeight: 0.1
+  forwardReactionTime: 0.25
   overlapWaitTime: 0.1
   overlapEscapeStep: 0.7
   separationRadius: 1.7
   crowdProbeDistance: 1.2
-  crowdProbeRadius: 0.8
-  pushDistance: 1.4
+  crowdProbeRadius: 0.4
+  pushDistance: 1.2
   humanMask:
     serializedVersion: 2
     m_Bits: 64
@@ -217,12 +217,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
   sampleCount: 20
-  maxAngle: 180
-  targetWeight: 6
-  clearanceWeight: 4
+  maxAngle: 160
+  targetWeight: 5
+  clearanceWeight: 6
   continuityWeight: 4
-  separationWeight: 4
-  crowdWeight: 2
+  separationWeight: 1
+  crowdWeight: 1
   sideBiasWeight: 0.1
   debugSteeringSamples: 0
 --- !u!114 &7879566316266636415
@@ -257,7 +257,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.02, y: 1.5160537, z: 1.02}
+  m_Size: {x: 1, y: 1.5160537, z: 1}
   m_Center: {x: 0, y: 0.77679384, z: 0}
 --- !u!1 &2706573635427991955
 GameObject:

@@ -5,19 +5,20 @@ namespace BusPuzzle3D
     [DisallowMultipleComponent]
     public sealed class HumanAvoidanceSensor : MonoBehaviour
     {
+        [Tooltip("Distances are authored at unit Human root scale, then scaled to world size on spawn.")]
         [Min(.1f)] public float lookAhead = 1.2f;
         [Min(.01f)] public float probeRadius = .18f;
         [Min(0f)] public float probeHeight = .5f;
         [Min(0f)] public float forwardReactionTime = .15f;
         [Tooltip("Wait in game seconds after overlap is first detected before testing escape steps.")]
         [Min(0f)] public float overlapWaitTime = .2f;
-        [Tooltip("World-space distance of the simulated escape step. The human walks this distance normally.")]
+        [Tooltip("Escape step at unit Human scale. Scaled to world size on spawn; the human walks this distance normally.")]
         [Min(.01f)] public float overlapEscapeStep = .5f;
         [Tooltip("Neighbour search radius, also used to fade lateral separation near the boarding zone.")]
         [Min(.1f)] public float separationRadius = .7f;
         [Min(.1f)] public float crowdProbeDistance = .8f;
         [Min(.1f)] public float crowdProbeRadius = .45f;
-        [Tooltip("World-space centre distance below which running humans push apart. Zero disables contact pushing.")]
+        [Tooltip("Centre distance at unit Human scale below which running humans push apart. Scaled on spawn. Zero disables contact pushing.")]
         [Min(0f)] public float pushDistance = .6f;
         public LayerMask humanMask;
         [Tooltip("Game seconds between movement safety casts on the same heading. Direction or grid changes require a fresh cast. Zero checks every movement tick.")]
@@ -101,16 +102,23 @@ namespace BusPuzzle3D
         public void RefreshMask()
         {
             neighbourId = context.Human.GetInstanceID();
-            float layoutScale = context.Human.Owner != null ? context.Human.Owner.HumanLayoutScale : 1f;
-            ScaledLookAhead = lookAhead * layoutScale;
-            ScaledProbeRadius = probeRadius * layoutScale;
-            ScaledProbeHeight = probeHeight * layoutScale;
-            ScaledOverlapEscapeStep = overlapEscapeStep * layoutScale;
-            ScaledSeparationRadius = separationRadius * layoutScale;
-            ScaledCrowdProbeDistance = crowdProbeDistance * layoutScale;
-            ScaledCrowdProbeRadius = crowdProbeRadius * layoutScale;
-            ScaledPushDistance = pushDistance * layoutScale;
-            ScaledCollisionSkin = collisionSkin * layoutScale;
+            // PlaceHuman sets the final root scale before initialization. Include parent
+            // scaling too; using only HumanLayoutScale misses changes in map/grid size.
+            // Inspector distances describe a human at unit world scale.
+            Transform root = context.Transform;
+            float horizontalScale = Mathf.Max(.0001f, Mathf.Max(
+                root.TransformVector(Vector3.right).magnitude,
+                root.TransformVector(Vector3.forward).magnitude));
+            float verticalScale = Mathf.Max(.0001f, root.TransformVector(Vector3.up).magnitude);
+            ScaledLookAhead = lookAhead * horizontalScale;
+            ScaledProbeRadius = probeRadius * horizontalScale;
+            ScaledProbeHeight = probeHeight * verticalScale;
+            ScaledOverlapEscapeStep = overlapEscapeStep * horizontalScale;
+            ScaledSeparationRadius = separationRadius * horizontalScale;
+            ScaledCrowdProbeDistance = crowdProbeDistance * horizontalScale;
+            ScaledCrowdProbeRadius = crowdProbeRadius * horizontalScale;
+            ScaledPushDistance = pushDistance * horizontalScale;
+            ScaledCollisionSkin = collisionSkin * horizontalScale;
             int wallLayer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_WALL);
             wallMask = wallLayer >= 0 ? 1 << wallLayer : 0;
             bodyColliders ??= context.Transform.GetComponentsInChildren<Collider>(true);
@@ -334,6 +342,53 @@ namespace BusPuzzle3D
             for (int i = 0; i < count; i++)
                 if (!ShouldIgnoreObstacle(overlapBuffer[i])) return 0f;
             return GetAllowedDistance(direction, wantedDistance, true);
+        }
+
+        // Resolve contact pressure before the motor combines it with walking.
+        // Both candidates are swept from the same position: never cut a corner
+        // by combining two independently valid displacements.
+        internal Vector3 ResolvePushStep(Vector3 step, Vector3 preferredDirection)
+        {
+            float distance = step.magnitude;
+            if (distance <= .00001f) return Vector3.zero;
+            Vector3 heading = step / distance;
+            float allowed = GetPushAllowedDistance(heading, distance);
+            Vector3 direct = heading * allowed;
+            if (allowed >= distance - .00001f) return direct;
+
+            Vector3 origin = context.Motor.Position + Vector3.up * ScaledProbeHeight;
+            int count = Physics.SphereCastNonAlloc(origin, ScaledProbeRadius, heading,
+                hitBuffer, distance + ScaledCollisionSkin, obstacleMask.value | wallMask,
+                QueryTriggerInteraction.Ignore);
+            if (count >= hitBuffer.Length) return direct;
+            float nearest = float.PositiveInfinity;
+            Vector3 normal = Vector3.zero;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hitBuffer[i];
+                if (ShouldIgnoreObstacle(hit.collider) || hit.distance >= nearest) continue;
+                Vector3 planarNormal = Vector3.ProjectOnPlane(hit.normal, Vector3.up);
+                if (planarNormal.sqrMagnitude < .000001f) continue;
+                nearest = hit.distance;
+                normal = planarNormal.normalized;
+            }
+            // Grid-only blockage has no reliable surface normal.
+            if (normal.sqrMagnitude < .000001f) return direct;
+            Vector3 tangent = Vector3.ProjectOnPlane(step, normal);
+            if (tangent.sqrMagnitude < distance * distance * .0001f)
+            {
+                tangent = Vector3.Cross(Vector3.up, normal);
+                float preference = Vector3.Dot(tangent, preferredDirection);
+                if (preference < 0f || (Mathf.Abs(preference) < .00001f && context.SidePreference < 0))
+                    tangent = -tangent;
+                tangent *= distance;
+            }
+            float slideDistance = Mathf.Min(distance, tangent.magnitude);
+            Vector3 slideHeading = tangent.normalized;
+            float slideAllowed = GetPushAllowedDistance(slideHeading, slideDistance);
+            // A second wall or an existing overlap can reject sliding entirely.
+            Vector3 slide = slideHeading * slideAllowed;
+            return slide.sqrMagnitude > direct.sqrMagnitude ? slide : direct;
         }
 
         public float GetAllowedDistance(Vector3 direction, float wantedDistance, bool pushing = false)

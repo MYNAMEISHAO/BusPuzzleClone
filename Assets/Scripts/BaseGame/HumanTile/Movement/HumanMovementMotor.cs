@@ -22,6 +22,7 @@ namespace BusPuzzle3D
         [Min(.1f)] public float pushResponse = 12f;
         private Vector3 remainingPush;
         private float pushExpiresAt;
+        public Vector3 ResolvedPushVelocity { get; private set; }
 
         private HumanMovementContext context;
         private float speed;
@@ -55,6 +56,7 @@ namespace BusPuzzle3D
 
         internal void BeginSimulationStep()
         {
+            ResolvedPushVelocity = Vector3.zero;
             originalPosition = preparedPosition = context.Transform.position;
             hasPreparedPosition = true;
         }
@@ -122,6 +124,7 @@ namespace BusPuzzle3D
 
         internal void ClearCrowdPush()
         {
+            ResolvedPushVelocity = Vector3.zero;
             remainingPush = Vector3.zero;
             pushExpiresAt = 0f;
         }
@@ -142,17 +145,22 @@ namespace BusPuzzle3D
                 (1f - Mathf.Exp(-Mathf.Max(.1f, pushResponse) * deltaTime)), maxPushSpeed * deltaTime);
             float distance = step.magnitude;
             if (distance <= .00001f) return;
-            Vector3 heading = step / distance;
-            float allowed = context.Sensor.GetPushAllowedDistance(heading, distance);
-            if (allowed > .00001f)
+            Vector3 preferred = context.Target != null
+                ? context.Target.ApproachPosition - Position : direction;
+            preferred.y = 0f;
+            Vector3 resolvedStep = context.Sensor.ResolvePushStep(step, preferred);
+            ResolvedPushVelocity = resolvedStep / deltaTime;
+            if (resolvedStep.sqrMagnitude > .0000000001f)
             {
-                preparedPosition += heading * allowed;
+                // Keep the resolved push virtual. Walking is checked from this
+                // position, then the motion batch commits the combined result once.
+                preparedPosition += resolvedStep;
                 HumanUpdateManager.QueueMotion(this, motionVersion, CreateInput(0, direction, direction, deltaTime, 0f, 1f, 0f));
                 context.Sensor.ResetMovementCast();
             }
             // Discard blocked pressure; it must not build up against a wall.
-            if (allowed < distance - .00001f) ClearCrowdPush();
-            else remainingPush -= step;
+            remainingPush -= step;
+            if (resolvedStep.sqrMagnitude <= .0000000001f) ClearCrowdPush();
         }
 
         public Vector3 PreviewDirection(Vector3 target, float deltaTime)

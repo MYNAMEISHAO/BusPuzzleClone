@@ -1,5 +1,6 @@
 using System;
-using System.Collections;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -16,8 +17,8 @@ namespace BusPuzzle3D
 
 
         private bool enteredState;
-        private Coroutine loadingRoutine;
-        private Coroutine loseRoutine;
+        private CancellationTokenSource loadingCancellation;
+        private CancellationTokenSource loseCancellation;
         [SerializeField, Min(0f)] private float loseBlinkDuration = 2f;
 
         private void Awake()
@@ -105,26 +106,40 @@ namespace BusPuzzle3D
                 case GameState.Lose:
                     LevelManager.Instance.CurrentLevel?.StopGameplay();
 
-                    loseRoutine = StartCoroutine(ShowLoseAfterWarning());
+                    loseCancellation = new CancellationTokenSource();
+                    ShowLoseAfterWarningAsync(loseCancellation).Forget();
                     break;
             }
         }
 
-        private IEnumerator ShowLoseAfterWarning()
+        private async UniTask ShowLoseAfterWarningAsync(CancellationTokenSource owner)
         {
-            WaitSlotContainer slots = LevelManager.Instance.CurrentLevel?.WaitSlots;
-            if (slots != null) slots.SetLoseWarning(true);
-            yield return new WaitForSecondsRealtime(loseBlinkDuration);
-            if (slots != null) slots.SetLoseWarning(false);
-            loseRoutine = null;
-            if (CurrentState == GameState.Lose) UIManager.Instance.OpenUI<CvLose>().SetSortingOrder(20);
+            try
+            {
+                WaitSlotContainer slots = LevelManager.Instance.CurrentLevel?.WaitSlots;
+                if (slots != null) slots.SetLoseWarning(true);
+                await UniTask.Delay(TimeSpan.FromSeconds(Mathf.Max(0f, loseBlinkDuration)),
+                    DelayType.Realtime, PlayerLoopTiming.LastUpdate, owner.Token);
+                if (slots != null) slots.SetLoseWarning(false);
+                if (CurrentState == GameState.Lose) UIManager.Instance.OpenUI<CvLose>().SetSortingOrder(20);
+            }
+            catch (OperationCanceledException) when (owner.IsCancellationRequested) { }
+            finally
+            {
+                // A cancelled task must not clear the replacement task.
+                if (ReferenceEquals(loseCancellation, owner))
+                {
+                    loseCancellation = null;
+                }
+                owner.Dispose();
+            }
         }
 
         private void CancelLoseWarning()
         {
-            if (loseRoutine == null) return;
-            StopCoroutine(loseRoutine);
-            loseRoutine = null;
+            if (loseCancellation == null) return;
+            loseCancellation.Cancel();
+            loseCancellation = null;
             LevelManager.Instance.CurrentLevel?.WaitSlots?.SetLoseWarning(false);
         }
 
@@ -146,32 +161,14 @@ namespace BusPuzzle3D
             IsLoading = true;
             IsLevelReady = false;
 
-            loadingRoutine = StartCoroutine(LoadRoutine(loading));
+            loadingCancellation = new CancellationTokenSource();
+            LoadRoutineAsync(loading, loadingCancellation).Forget();
         }
 
-        private IEnumerator LoadRoutine(CvLoad loading)
+        private async UniTask LoadRoutineAsync(CvLoad loading, CancellationTokenSource owner)
         {
             try
             {
-                LevelManager.Instance.CurrentLevel?.ClearLevel();
-            }
-            catch (Exception)
-            {
-            }
-            // Cho overlay xuất hiện trước khi tạo level.
-            yield return null;
-
-            bool succeeded = false;
-
-            try
-            {
-                LevelManager.Instance.LoadLevel(currentLevelData);
-                succeeded = true;
-            }
-            catch (Exception)
-            {
-
-                // Lỗi dọn level không được làm kẹt trạng thái loading.
                 try
                 {
                     LevelManager.Instance.CurrentLevel?.ClearLevel();
@@ -179,25 +176,57 @@ namespace BusPuzzle3D
                 catch (Exception)
                 {
                 }
-            }
+                // Cho overlay xuất hiện trước khi tạo level.
+                await UniTask.NextFrame(PlayerLoopTiming.LastUpdate, owner.Token);
 
-            if (succeeded)
-            {
-                while (loading != null &&
-                       loading.gameObject.activeInHierarchy &&
-                       !loading.IsComplete)
+                bool succeeded = false;
+
+                try
                 {
-                    yield return null;
+                    LevelManager.Instance.LoadLevel(currentLevelData);
+                    succeeded = true;
+                }
+                catch (Exception)
+                {
+
+                    // Lỗi dọn level không được làm kẹt trạng thái loading.
+                    try
+                    {
+                        LevelManager.Instance.CurrentLevel?.ClearLevel();
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
 
-                succeeded = loading != null && loading.IsComplete;
+                if (succeeded)
+                {
+                    while (loading != null &&
+                           loading.gameObject.activeInHierarchy &&
+                           !loading.IsComplete)
+                    {
+                        await UniTask.NextFrame(PlayerLoopTiming.LastUpdate, owner.Token);
+                    }
+
+                    succeeded = loading != null && loading.IsComplete;
+                }
+
+                UIManager.Instance.CloseUIDirectly<CvLoad>();
+
+                IsLevelReady = succeeded;
+                IsLoading = false;
             }
-
-            UIManager.Instance.CloseUIDirectly<CvLoad>();
-
-            IsLevelReady = succeeded;
-            IsLoading = false;
-            loadingRoutine = null;
+            catch (OperationCanceledException) when (owner.IsCancellationRequested) { }
+            finally
+            {
+                // A cancelled task must not clear the replacement task.
+                if (ReferenceEquals(loadingCancellation, owner))
+                {
+                    loadingCancellation = null;
+                    IsLoading = false;
+                }
+                owner.Dispose();
+            }
         }
 
         public void PlayGame()
@@ -275,10 +304,10 @@ namespace BusPuzzle3D
         private void OnDisable()
         {
             CancelLoseWarning();
-            if (loadingRoutine == null) return;
+            if (loadingCancellation == null) return;
 
-            StopCoroutine(loadingRoutine);
-            loadingRoutine = null;
+            loadingCancellation.Cancel();
+            loadingCancellation = null;
 
             IsLoading = false;
             IsLevelReady = false;
