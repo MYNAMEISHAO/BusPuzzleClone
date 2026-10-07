@@ -40,6 +40,21 @@
 
 Prefab Human gắn các component di chuyển riêng, do HumanLocalMovement điều phối. HumanAvoidanceJobs gom lượt quét thành batch Jobs/Burst; kết quả được áp dụng trước HumanVisual. HumanMovementContext chỉ giữ tham chiếu và trạng thái chung.
 
+### Pipeline đám đông
+
+- `HumanUpdateManager`: tick Human đang chạy/boarding, gọi batch né, batch chuyển động rồi lấy mẫu hiển thị; visual Idle ổn định được ngủ và đánh thức khi đổi trạng thái/GameSpeed.
+- `HumanAvoidanceJobs`: một mảng vị trí/ID chung trong batch, mỗi Human giữ dải chỉ số hàng xóm; Burst tính separation, push và điểm crowd. Batch phía trước quyết định có cần thử hướng hay không.
+- `HumanPhysicsBatch`: batch các hướng né rồi các hướng tách ngang. Main thread xử lý grid trong lúc SpherecastCommand chạy. Collider cần bỏ qua dùng lại phép cast nhiều hit để không bỏ sót Wall phía sau.
+- `HumanGridPathfinder`: trường khoảng cách BFS dùng chung theo đích, grid version và bounds. Human dựng waypoint bằng cách đi xuống trường khoảng cách; A* còn dùng cho đích bị chiếm có ngoại lệ riêng cho Human.
+- `HumanMotionJobs`: Burst tính hướng, tăng tốc, giới hạn waypoint/vật cản và góc quay; chỉ ghi Transform sau khi tất cả kết quả hoàn tất và kiểm tra vòng đời. Boarding vẫn do TileHuman quản lý.
+- `HumanMovementMotor`: giữ trạng thái tốc độ, vị trí dự kiến và kiểm tra an toàn; không ghi root giữa vòng lặp đám đông. Điểm bắt đầu cast bao gồm bước push dự kiến đã được kiểm tra.
+
+`Apply Transforms In Job` trên HumanUpdateManager mặc định tắt: phần tính toán vẫn chạy Job, phần ghi root dùng SetPositionAndRotation trên main thread. Bật để đo so sánh Transform Job; các Human chung root không được đảm bảo phân phối việc ghi Transform trên nhiều worker. Không tách hierarchy hay sửa prefab để ép chạy song song.
+
+Các marker Profiler: `Human.Avoidance.Batch`, `Human.Physics.DirectionBatch`, `Human.Path.SharedDistanceField`, `Human.Motion.Compute`, `Human.Motion.ApplyMainThread`, `Human.Motion.ApplyTransformJob`. Đo sau warm-up, cùng level/số Human trên điện thoại; không suy ra FPS từ thời gian biên dịch C#.
+
+Menu `Tools/Bus Puzzle/Validate Crowd Pipeline` chạy kiểm tra trong scene tạm (ngoài Play Mode), báo cáo ở `%TEMP%/BusPuzzleCrowdValidation.txt`: đường bị chặn/mở, nhiều điểm đầu chung đích, mở rộng bounds, giới hạn bước/quay, startup, Job crowd với chỉ số chung, batch Physics và hai chế độ ghi Transform, từ chối kết quả cũ sau Stop.
+
 Kích thước vùng Human lấy từ BoxCollider của MapBase (size, center và Transform scale), không dùng distance của LevelData. Ô có thể là chữ nhật; Human giữ tỷ lệ đồng đều, collider chiếm tối đa 95% cạnh giới hạn của ô. HumanMapPainterWindow.Preview dùng cùng HumanGridLayout để hiển thị đúng vị trí và kích thước khi chạy.
 
 ## UI, dịch vụ và Editor

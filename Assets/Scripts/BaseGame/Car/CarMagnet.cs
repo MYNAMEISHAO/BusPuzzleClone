@@ -36,8 +36,8 @@ namespace BusPuzzle3D
             return true;
         }
 
-        void OnTriggerEnter(Collider other) => TryAttract(other.GetComponentInParent<TileHuman>());
-        void OnTriggerStay(Collider other) => TryAttract(other.GetComponentInParent<TileHuman>());
+        void OnTriggerEnter(Collider other) => TryAttract(ComponentCache.HumanOwner(other));
+        void OnTriggerStay(Collider other) => TryAttract(ComponentCache.HumanOwner(other));
 
         void OnDrawGizmosSelected()
         {

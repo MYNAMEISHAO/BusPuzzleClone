@@ -136,8 +136,8 @@ namespace BusPuzzle3D
             if (index <= 0) return wanted;
             Car ahead = line.Cars[index - 1];
             if (ahead == null || ahead.Line != line) return wanted;
-            BoxCollider ownBody = GetComponent<BoxCollider>();
-            BoxCollider frontBody = ahead.GetComponent<BoxCollider>();
+            BoxCollider ownBody = OwnerCar.QueueBody;
+            BoxCollider frontBody = ahead.QueueBody;
             float limit;
             if (ownBody != null && frontBody != null)
             {

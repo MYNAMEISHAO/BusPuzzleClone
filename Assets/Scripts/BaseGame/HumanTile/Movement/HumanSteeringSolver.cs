@@ -23,7 +23,14 @@ namespace BusPuzzle3D
             this.context = context;
         }
 
-        public Vector3 FindBestDirection(Vector3 desired)
+        internal Vector3 SampleDirection(Vector3 desired, int index)
+        {
+            int count = Mathf.Max(5, sampleCount);
+            float angle = index == 0 ? 0f : ((index + 1) / 2) * maxAngle / (count / 2) * (index % 2 == 1 ? 1f : -1f);
+            return Quaternion.AngleAxis(angle, Vector3.up) * desired;
+        }
+
+        internal Vector3 FindBestDirection(Vector3 desired, HumanPhysicsBatch probes, int probeStart)
         {
             Vector3 separation = context.Sensor.GetSeparation();
             Vector3 previous = context.Motor.Direction;
@@ -37,7 +44,7 @@ namespace BusPuzzle3D
             {
                 float angle = i == 0 ? 0f : ((i + 1) / 2) * context.Steering.maxAngle / (count / 2) * (i % 2 == 1 ? 1f : -1f);
                 Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * desired;
-                float clearance = context.Sensor.GetClearance(direction);
+                float clearance = Mathf.Clamp01(probes[probeStart + i] / Mathf.Max(.01f, context.Sensor.ScaledLookAhead));
                 if (context.Steering.debugSteeringSamples && HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(context.Transform.position, direction * context.Sensor.ScaledLookAhead, clearance <= .001f ? Color.red : Color.gray);
                 if (clearance <= .001f) continue;
                 if (clearance * Mathf.Max(.01f, context.Sensor.ScaledLookAhead) <= .001f) continue;

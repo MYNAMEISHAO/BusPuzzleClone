@@ -44,10 +44,27 @@ namespace BusPuzzle3D
         private Collider[] bodyColliders;
         private Collider[] recoveryBuffer = new Collider[64];
         private float overlapStartedAt = -1f;
+        private float nextOverlapCheck;
+        private int neighbourId;
         private readonly System.Collections.Generic.List<HumanNeighbourGrid.Neighbour> neighbours =
             new System.Collections.Generic.List<HumanNeighbourGrid.Neighbour>(32);
 
-        private void OnEnable() => HumanNeighbourGrid.Register(this);
+        private bool trackingMovement;
+        private void OnEnable()
+        {
+            if (trackingMovement) HumanNeighbourGrid.Register(this);
+        }
+
+        internal void SetTrackingMovement(bool running)
+        {
+            trackingMovement = running;
+            if (running && isActiveAndEnabled) HumanNeighbourGrid.Register(this);
+            else
+            {
+                HumanNeighbourGrid.Unregister(this);
+                neighbours.Clear();
+            }
+        }
         private void OnDisable()
         {
             HumanNeighbourGrid.Unregister(this);
@@ -64,7 +81,7 @@ namespace BusPuzzle3D
             foreach (Collider body in bodyColliders)
                 if (body != null && body.enabled && !body.isTrigger && body.gameObject.activeInHierarchy)
                     layers |= 1 << body.gameObject.layer;
-            entry = new HumanNeighbourGrid.Neighbour { Human = human, Position = transform.position, Layers = layers };
+            entry = new HumanNeighbourGrid.Neighbour { Human = human, Position = transform.position, Layers = layers, Id = neighbourId };
             return layers != 0;
         }
 
@@ -83,6 +100,7 @@ namespace BusPuzzle3D
 
         public void RefreshMask()
         {
+            neighbourId = context.Human.GetInstanceID();
             float layoutScale = context.Human.Owner != null ? context.Human.Owner.HumanLayoutScale : 1f;
             ScaledLookAhead = lookAhead * layoutScale;
             ScaledProbeRadius = probeRadius * layoutScale;
@@ -95,37 +113,53 @@ namespace BusPuzzle3D
             ScaledCollisionSkin = collisionSkin * layoutScale;
             int wallLayer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_WALL);
             wallMask = wallLayer >= 0 ? 1 << wallLayer : 0;
-            bodyColliders = context.Transform.GetComponentsInChildren<Collider>();
+            bodyColliders ??= context.Transform.GetComponentsInChildren<Collider>(true);
             cachedHumanMask = context.Sensor.humanMask.value;
             if (cachedHumanMask != 0) return;
             int layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_HUMAN);
             if (layer >= 0) cachedHumanMask = 1 << layer;
         }
 
-        public void ResetOverlapWait() => overlapStartedAt = -1f;
+        public void ResetOverlapWait()
+        {
+            overlapStartedAt = -1f;
+            nextOverlapCheck = 0f;
+        }
 
         public bool TryFindOverlapStep(Vector3 currentDirection, out Vector3 escapeDirection)
         {
             escapeDirection = Vector3.zero;
-            Physics.SyncTransforms();
+            float now = GameSpeed.Time;
+            if (now < nextOverlapCheck) return false;
+            nextOverlapCheck = now + Mathf.Max(.01f, context.Movement.avoidanceCooldown);
+            // HumanAvoidanceJobs synchronized the shared physics snapshot before
+            // the forward batch; no running root is written until motion commit.
             bool overlapping = false;
+            Vector3 pendingOffset = context.Motor.Position - context.Transform.position;
             foreach (Collider body in bodyColliders)
             {
                 if (!IsRecoveryBody(body)) continue;
-                int count = CollectRecoveryNeighbours(body.bounds, 0f);
+                Bounds bounds = body.bounds;
+                bounds.center += pendingOffset;
+                int count = CollectRecoveryNeighbours(bounds, 0f);
                 for (int i = 0; i < count; i++)
                 {
                     Collider other = recoveryBuffer[i];
-                    if (IgnoreRecoveryCollider(other) || other.GetComponentInParent<TileHuman>() == null) continue;
-                    if (Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
+                    if (IgnoreRecoveryCollider(other) || ComponentCache.HumanOwner(other) == null) continue;
+                    if (!bounds.Intersects(other.bounds)) continue;
+                    if (Physics.ComputePenetration(body, body.transform.position + pendingOffset, body.transform.rotation,
                         other, other.transform.position, other.transform.rotation, out _, out float depth) && depth > .00001f)
                     { overlapping = true; break; }
                 }
                 if (overlapping) break;
             }
-            if (!overlapping) { ResetOverlapWait(); return false; }
+            if (!overlapping) { overlapStartedAt = -1f; return false; }
             if (overlapStartedAt < 0f) overlapStartedAt = GameSpeed.Time;
-            if (GameSpeed.Time - overlapStartedAt < Mathf.Max(0f, context.Sensor.overlapWaitTime)) return false;
+            if (now - overlapStartedAt < Mathf.Max(0f, overlapWaitTime))
+            {
+                nextOverlapCheck = Mathf.Max(nextOverlapCheck, overlapStartedAt + Mathf.Max(0f, overlapWaitTime));
+                return false;
+            }
 
             currentDirection.y = 0f;
             if (currentDirection.sqrMagnitude < .000001f) currentDirection = context.Transform.forward;
@@ -140,12 +174,14 @@ namespace BusPuzzle3D
                 Vector3 direction = Quaternion.AngleAxis(angle, Vector3.up) * currentDirection;
                 HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
                 if (!context.PathGuide.IsLocalMode && grid != null
-                    && grid.GetAllowedDistance(context.Transform.position, direction, step, context.Human) < step - .0001f) continue;
+                    && grid.GetAllowedDistance(context.Motor.Position, direction, step, context.Human) < step - .0001f) continue;
                 if (!IsSafeRecovery(direction * step)) continue;
                 escapeDirection = direction;
                 ResetOverlapWait();
                 return true;
             }
+            // Reuse the authored overlap wait for unsuccessful escape retries.
+            nextOverlapCheck = now + Mathf.Max(.01f, Mathf.Max(context.Movement.avoidanceCooldown, overlapWaitTime));
             return false;
         }
 
@@ -162,16 +198,18 @@ namespace BusPuzzle3D
 
         private bool IsSafeRecovery(Vector3 offset)
         {
+            Vector3 pendingOffset = context.Motor.Position - context.Transform.position;
             foreach (Collider body in bodyColliders)
             {
                 if (!IsRecoveryBody(body)) continue;
                 Bounds bounds = body.bounds;
+                bounds.center += pendingOffset;
                 int count = CollectRecoveryNeighbours(bounds, offset.magnitude);
                 for (int i = 0; i < count; i++)
                 {
                     Collider other = recoveryBuffer[i];
                     if (IgnoreRecoveryCollider(other)) continue;
-                    bool penetrates = Physics.ComputePenetration(body, body.transform.position + offset, body.transform.rotation,
+                    bool penetrates = Physics.ComputePenetration(body, body.transform.position + pendingOffset + offset, body.transform.rotation,
                         other, other.transform.position, other.transform.rotation, out _, out float after);
                     if (penetrates && after > .00001f) return false;
                 }
@@ -184,9 +222,9 @@ namespace BusPuzzle3D
                 {
                     Collider other = hitBuffer[i].collider;
                     if (IgnoreRecoveryCollider(other)) continue;
-                    bool alreadyOverlapping = Physics.ComputePenetration(body, body.transform.position, body.transform.rotation,
+                    bool alreadyOverlapping = Physics.ComputePenetration(body, body.transform.position + pendingOffset, body.transform.rotation,
                         other, other.transform.position, other.transform.rotation, out _, out _);
-                    if (!alreadyOverlapping || !CanAvoid(other.GetComponentInParent<TileHuman>())) return false;
+                    if (!alreadyOverlapping || !CanAvoid(ComponentCache.HumanOwner(other))) return false;
                 }
             }
             return true;
@@ -202,9 +240,9 @@ namespace BusPuzzle3D
         private bool IgnoreRecoveryCollider(Collider collider)
         {
             if (collider == null || collider.transform == context.Transform || collider.transform.IsChildOf(context.Transform)) return true;
-            TileHuman human = collider.GetComponentInParent<TileHuman>();
+            TileHuman human = ComponentCache.HumanOwner(collider);
             if (human != null) return human == context.Human || !human.isActiveAndEnabled || human.HasBoarded || human.IsBoarding;
-            Car car = collider.GetComponentInParent<Car>();
+            Car car = ComponentCache.CarOwner(collider);
             return car != null && car == context.Target;
         }
 
@@ -212,11 +250,11 @@ namespace BusPuzzle3D
         public bool HasClearWallPath(Vector3 target)
         {
             if (wallMask == 0) return false;
-            Vector3 delta = target - context.Transform.position;
+            Vector3 delta = target - context.Motor.Position;
             delta.y = 0f;
             float distance = delta.magnitude;
             if (distance <= .001f) return true;
-            Vector3 origin = context.Transform.position + Vector3.up * context.Sensor.ScaledProbeHeight;
+            Vector3 origin = context.Motor.Position + Vector3.up * context.Sensor.ScaledProbeHeight;
             int overlaps = Physics.OverlapSphereNonAlloc(origin, context.Sensor.ScaledProbeRadius,
                 overlapBuffer, wallMask, QueryTriggerInteraction.Ignore);
             if (overlaps == overlapBuffer.Length) return false;
@@ -246,12 +284,6 @@ namespace BusPuzzle3D
         public Vector3 GetSeparation() => separationResult;
         public float GetCrowdScore(int sampleIndex) => crowdResults[sampleIndex];
 
-        public float GetClearance(Vector3 direction)
-        {
-            float distance = Mathf.Max(.01f, context.Sensor.ScaledLookAhead);
-            return Mathf.Clamp01(GetMovementAllowedDistance(direction, distance) / distance);
-        }
-
         private bool hasMovementCast;
         private Vector3 castOrigin, castDirection;
         private float castClearance, nextMovementCastTime;
@@ -264,7 +296,7 @@ namespace BusPuzzle3D
         {
             if (wantedDistance <= 0f || direction.sqrMagnitude < .000001f) return 0f;
             direction.Normalize();
-            Vector3 position = context.Transform.position;
+            Vector3 position = context.Motor.Position;
             Vector3 travelled = position - castOrigin;
             float forward = Vector3.Dot(travelled, castDirection);
             Vector3 lateral = travelled - castDirection * forward;
@@ -295,7 +327,7 @@ namespace BusPuzzle3D
         public float GetPushAllowedDistance(Vector3 direction, float wantedDistance)
         {
             if (wantedDistance <= .00001f) return 0f;
-            Vector3 origin = context.Transform.position + Vector3.up * ScaledProbeHeight;
+            Vector3 origin = context.Motor.Position + Vector3.up * ScaledProbeHeight;
             int count = Physics.OverlapSphereNonAlloc(origin, ScaledProbeRadius, overlapBuffer,
                 obstacleMask.value | wallMask, QueryTriggerInteraction.Ignore);
             if (count == overlapBuffer.Length) return 0f;
@@ -307,7 +339,7 @@ namespace BusPuzzle3D
         public float GetAllowedDistance(Vector3 direction, float wantedDistance, bool pushing = false)
         {
             if (wantedDistance <= 0f) return 0f;
-            Vector3 position = context.Transform.position;
+            Vector3 position = context.Motor.Position;
             Vector3 origin = position + Vector3.up * context.Sensor.ScaledProbeHeight;
             float skin = context.Sensor.ScaledCollisionSkin;
             int mask = context.Sensor.obstacleMask.value | (pushing ? wallMask : 0);
@@ -329,7 +361,7 @@ namespace BusPuzzle3D
         public float GetMovementAllowedDistance(Vector3 direction, float wantedDistance)
         {
             if (wantedDistance <= 0f || direction.sqrMagnitude <= .000001f) return 0f;
-            Vector3 position = context.Transform.position;
+            Vector3 position = context.Motor.Position;
             Vector3 origin = position + Vector3.up * context.Sensor.ScaledProbeHeight;
             float skin = Mathf.Max(0f, context.Sensor.ScaledCollisionSkin);
             int mask = context.Sensor.obstacleMask.value | cachedHumanMask;
@@ -342,7 +374,7 @@ namespace BusPuzzle3D
                 Collider collider = hitBuffer[i].collider;
                 if (collider == null || collider.transform == context.Transform
                     || collider.transform.IsChildOf(context.Transform)) continue;
-                TileHuman other = collider.GetComponentInParent<TileHuman>();
+                TileHuman other = ComponentCache.HumanOwner(collider);
                 if (other != null)
                 {
                     if (other == context.Human || !other.isActiveAndEnabled || other.HasBoarded || other.IsBoarding) continue;
@@ -356,6 +388,42 @@ namespace BusPuzzle3D
             return allowed;
         }
 
+        internal SpherecastCommand CreateForwardCommand(Vector3 direction, float distance, bool includeHumans = true)
+        {
+            var query = new QueryParameters(obstacleMask.value | (includeHumans ? cachedHumanMask : 0), false,
+                QueryTriggerInteraction.Ignore, Physics.queriesHitBackfaces);
+            return new SpherecastCommand(context.Motor.Position + Vector3.up * ScaledProbeHeight,
+                ScaledProbeRadius, direction.normalized, query, distance + Mathf.Max(0f, ScaledCollisionSkin));
+        }
+
+        internal float ResolveForwardCommand(RaycastHit hit, Vector3 direction, float distance, bool includeHumans = true, bool checkGrid = true)
+        {
+            float allowed = distance;
+            Collider collider = hit.collider;
+            if (collider != null)
+            {
+                TileHuman other = ComponentCache.HumanOwner(collider);
+                bool ignored = !includeHumans ? ShouldIgnoreObstacle(collider) : collider.transform == context.Transform || collider.transform.IsChildOf(context.Transform)
+                    || (other != null ? other == context.Human || !other.isActiveAndEnabled || other.HasBoarded || other.IsBoarding
+                        : ShouldIgnoreObstacle(collider));
+                // A single-hit batch cannot see past an ignored collider. Preserve
+                // the existing multi-hit filtering in this exceptional case.
+                if (ignored) return includeHumans ? GetMovementAllowedDistance(direction, distance) : GetAllowedDistance(direction, distance);
+                allowed = Mathf.Max(0f, hit.distance - Mathf.Max(0f, ScaledCollisionSkin));
+            }
+            HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
+            if (checkGrid && !context.PathGuide.IsLocalMode && grid != null)
+                allowed = Mathf.Min(allowed, grid.GetAllowedDistance(context.Motor.Position, direction, distance, context.Human));
+            return Mathf.Min(distance, allowed);
+        }
+
+        internal float GetGridClearance(Vector3 direction, float distance)
+        {
+            var grid = context.Human.Owner.NavigationGrid;
+            return !context.PathGuide.IsLocalMode && grid != null
+                ? grid.GetAllowedDistance(context.Motor.Position, direction, distance, context.Human) : distance;
+        }
+
         private bool CanAvoid(TileHuman other)
         {
             return other != null && other != context.Human && other.isActiveAndEnabled && !other.HasBoarded && !other.IsBoarding && other.CurrentState == other.RunState;
@@ -364,9 +432,9 @@ namespace BusPuzzle3D
         private bool ShouldIgnoreObstacle(Collider collider)
         {
             if (collider == null || collider.transform == context.Transform || collider.transform.IsChildOf(context.Transform)) return true;
-            TileHuman other = collider.GetComponentInParent<TileHuman>();
+            TileHuman other = ComponentCache.HumanOwner(collider);
             if (other != null) return other == context.Human || other.HasBoarded || other.IsBoarding || other.CurrentState == other.RunState;
-            Car car = collider.GetComponentInParent<Car>();
+            Car car = ComponentCache.CarOwner(collider);
             return car != null && car == context.Target;
         }
     }

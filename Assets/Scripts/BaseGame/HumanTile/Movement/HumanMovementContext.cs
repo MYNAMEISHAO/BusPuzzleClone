@@ -13,6 +13,7 @@ namespace BusPuzzle3D
         public HumanSteeringSolver Steering { get; }
         public HumanMovementMotor Motor { get; }
         public int SidePreference { get; }
+        public int HumanId { get; private set; }
 
         public HumanMovementContext(Transform transform, HumanLocalMovement config)
         {
@@ -32,6 +33,7 @@ namespace BusPuzzle3D
         public void Initialize(TileHuman human)
         {
             Human = human;
+            HumanId = human.GetInstanceID();
             Target = null;
             Sensor.RefreshMask();
             Motor.Stop();

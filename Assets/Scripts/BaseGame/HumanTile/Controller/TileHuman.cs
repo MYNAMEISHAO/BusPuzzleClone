@@ -105,6 +105,7 @@ namespace BusPuzzle3D
             movement.Initialize(this);
             ChangeState(IdleState);
             if (humanVisual == null) humanVisual = GetComponentInChildren<HumanVisual>(true);
+            humanVisual?.InitializeMovement(movement);
             humanVisual?.ResetAnimations();
         }
         public void ResetBeforeDespawn()
@@ -179,13 +180,21 @@ namespace BusPuzzle3D
             CurrentState = state;
             owner?.UpdateNavigation(this);
             CurrentState?.Enter(this);
+            HumanUpdateManager.Refresh(this);
+            humanVisual?.WakeUpdates();
             if (humanName != null)
             {
                 humanName.SetRunning(state == RunState && !HasBoarded);
             }
         }
 
-        private void FixedUpdate()
+        private void OnEnable()
+        {
+            HumanUpdateManager.Refresh(this);
+            humanVisual?.WakeUpdates();
+        }
+
+        internal void ManualFixedUpdate()
         {
             if (IsBoarding)
             {
@@ -327,6 +336,8 @@ namespace BusPuzzle3D
             if (!wasBoarding) return;
             if (resumeMovement && CanResumeMovement()) ChangeState(RunState);
             else owner?.UpdateNavigation(this);
+            HumanUpdateManager.Refresh(this);
+            humanVisual?.WakeUpdates();
         }
 
         private bool CanResumeMovement()
@@ -354,6 +365,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            HumanUpdateManager.Remove(this);
             CancelBoarding(false);
             if (movement != null)
             {
@@ -369,6 +381,7 @@ namespace BusPuzzle3D
             }
             TargetCar = null;
             CurrentState = null;
+            humanVisual?.WakeUpdates();
         }
 
 #if UNITY_EDITOR

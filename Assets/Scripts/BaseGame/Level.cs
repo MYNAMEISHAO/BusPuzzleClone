@@ -37,6 +37,7 @@ namespace BusPuzzle3D
         }
         public void OnInit(LevelData data)
         {
+            ComponentCache.ClearColliderOwners();
             StopDispatch();
             initialized = false;
             if (Humans == null || CarLines == null || WaitSlots == null)
@@ -109,18 +110,10 @@ namespace BusPuzzle3D
             {
                 return;
             }
-            foreach (CarLine line in CarLines.Lines)
-            {
-                foreach (Car car in line.Cars)
-                {
-                    if (!car.OwnsCollider(hit.collider))
-                    {
-                        continue;
-                    }
-                    TrySelectCar(car);
-                    return;
-                }
-            }
+            Car clickedCar = ComponentCache.CarOwner(hit.collider);
+            if (clickedCar != null && clickedCar.Line != null
+                && CarLines.Lines.Contains(clickedCar.Line) && clickedCar.Line.Cars.Contains(clickedCar)
+                && clickedCar.OwnsCollider(hit.collider)) TrySelectCar(clickedCar);
         }
         private void TryAutoParkRemainingCars()
         {
@@ -343,6 +336,7 @@ namespace BusPuzzle3D
         }
         public void ClearLevel()
         {
+            ComponentCache.ClearColliderOwners();
             StopDispatch();
             initialized = false;
             Humans?.ClearHumans();

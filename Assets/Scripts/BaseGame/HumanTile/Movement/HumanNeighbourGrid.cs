@@ -11,6 +11,7 @@ namespace BusPuzzle3D
             public TileHuman Human;
             public Vector3 Position;
             public int Layers;
+            public int Id;
         }
 
         private const float CellSize = 2f;
@@ -30,14 +31,12 @@ namespace BusPuzzle3D
 
         internal static void Register(HumanAvoidanceSensor sensor)
         {
-            sensors.Add(sensor);
-            snapshotTime = double.NaN;
+            if (sensors.Add(sensor)) snapshotTime = double.NaN;
         }
 
         internal static void Unregister(HumanAvoidanceSensor sensor)
         {
-            sensors.Remove(sensor);
-            snapshotTime = double.NaN;
+            if (sensors.Remove(sensor)) snapshotTime = double.NaN;
         }
 
         private static Vector2Int Cell(Vector3 position) => new Vector2Int(

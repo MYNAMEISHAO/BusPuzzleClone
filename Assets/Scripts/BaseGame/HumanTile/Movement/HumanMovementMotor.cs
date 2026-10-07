@@ -39,6 +39,8 @@ namespace BusPuzzle3D
 
         public void BeginMove()
         {
+            motionVersion++;
+            hasPreparedPosition = false;
             speed = 0f;
             ActualSpeed = 0f;
             startupElapsed = 0f;
@@ -46,35 +48,63 @@ namespace BusPuzzle3D
             direction = Vector3.ProjectOnPlane(context.Transform.forward, Vector3.up).normalized;
         }
 
+        private int motionVersion;
+        private bool hasPreparedPosition;
+        private Vector3 preparedPosition, originalPosition;
+        internal Vector3 Position => hasPreparedPosition ? preparedPosition : context.Transform.position;
+
+        internal void BeginSimulationStep()
+        {
+            originalPosition = preparedPosition = context.Transform.position;
+            hasPreparedPosition = true;
+        }
+
+        private HumanMotionMath.Input CreateInput(int mode, Vector3 best, Vector3 desired, float dt, float allowed, float clearance, float distance)
+        {
+            return new HumanMotionMath.Input
+            {
+                Position = Position, Rotation = context.Transform.rotation, Direction = direction,
+                Best = best, Desired = desired, Speed = speed, Startup = startupElapsed,
+                DeltaTime = dt, Allowed = allowed, Clearance = clearance, SteeringDistance = distance,
+                MaxSpeed = maxSpeed, MinSpeed = minSpeed, Acceleration = acceleration, StartupDuration = startupDuration,
+                RotationSpeed = rotationSpeed, DirectionSmooth = directionSmooth, MaxAngle = context.Steering.maxAngle,
+                TurnSlow = turnSlowAmount, ObstacleSlow = obstacleSlowAmount, Mode = mode
+            };
+        }
+
         public void Move(Vector3 best, Vector3 desired, float clearance, float deltaTime, float allowedDistance)
         {
             if (deltaTime <= 0f) return;
-            direction = PreviewDirection(best, deltaTime);
-            UpdateSpeed(best, desired, clearance, deltaTime);
-            float wanted = Mathf.Min(speed * deltaTime, context.PathGuide.GetSteeringDistance());
-            float allowed = Mathf.Min(wanted, Mathf.Max(0f, allowedDistance));
-            if (allowed > .001f) context.Transform.position += direction * allowed;
-            ActualSpeed = allowed > .001f ? allowed / deltaTime : 0f;
-            if (direction.sqrMagnitude <= .000001f) return;
-            context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation, Quaternion.LookRotation(direction), context.Motor.rotationSpeed * deltaTime);
+            HumanUpdateManager.QueueMotion(this, motionVersion,
+                CreateInput(1, best, desired, deltaTime, allowedDistance, clearance, context.PathGuide.GetSteeringDistance()));
         }
 
         public void MoveEscape(Vector3 heading, float remaining, float deltaTime)
         {
-            // Translate along the tested segment; only the visual rotation is smoothed.
-            direction = heading;
-            float maxSpeed = Mathf.Max(.1f, context.Motor.maxSpeed);
-            Accelerate(maxSpeed, deltaTime);
-            float step = Mathf.Min(speed * deltaTime, remaining);
-            step = context.Sensor.GetCachedMovementDistance(direction, step);
-            if (step > .00001f) context.Transform.position += direction * step;
-            ActualSpeed = deltaTime > 0f && step > .00001f ? step / deltaTime : 0f;
-            context.Transform.rotation = Quaternion.RotateTowards(context.Transform.rotation,
-                Quaternion.LookRotation(direction), context.Motor.rotationSpeed * deltaTime);
+            float wanted = Mathf.Min(Mathf.Max(speed, Mathf.Max(.1f, maxSpeed)) * deltaTime, remaining);
+            float allowed = context.Sensor.GetCachedMovementDistance(heading, wanted);
+            HumanUpdateManager.QueueMotion(this, motionVersion, CreateInput(2, heading, heading, deltaTime, allowed, 1f, remaining));
         }
 
+        internal bool CanCommit(int version) => version == motionVersion && isActiveAndEnabled
+            && context.Human != null && context.Human.isActiveAndEnabled && !context.Human.IsBoarding && !context.Human.HasBoarded
+            && context.Human.CurrentState == context.Human.RunState && context.Target != null && context.Target.IsParked
+            && hasPreparedPosition && (context.Transform.position - originalPosition).sqrMagnitude < .00000001f;
+
+        internal void Commit(HumanMotionMath.Output result, int mode)
+        {
+            hasPreparedPosition = false;
+            if (mode == 0) return;
+            speed = result.Speed;
+            startupElapsed = result.Startup;
+            direction = result.Direction;
+            ActualSpeed = result.ActualSpeed;
+            if (mode == 2) context.Movement.CommitEscapeDistance(result.Distance);
+        }
         public void Stop()
         {
+            motionVersion++;
+            hasPreparedPosition = false;
             speed = 0f;
             ActualSpeed = 0f;
             startupElapsed = 0f;
@@ -116,7 +146,8 @@ namespace BusPuzzle3D
             float allowed = context.Sensor.GetPushAllowedDistance(heading, distance);
             if (allowed > .00001f)
             {
-                context.Transform.position += heading * allowed;
+                preparedPosition += heading * allowed;
+                HumanUpdateManager.QueueMotion(this, motionVersion, CreateInput(0, direction, direction, deltaTime, 0f, 1f, 0f));
                 context.Sensor.ResetMovementCast();
             }
             // Discard blocked pressure; it must not build up against a wall.
@@ -124,42 +155,9 @@ namespace BusPuzzle3D
             else remainingPush -= step;
         }
 
-        private void UpdateSpeed(Vector3 best, Vector3 desired, float clearance, float deltaTime)
-        {
-            float avoidanceTurn = Mathf.Clamp01(Vector3.Angle(desired, best) / Mathf.Max(1f, context.Steering.maxAngle));
-            float obstacleSlow = (1f - clearance) * context.Motor.obstacleSlowAmount;
-            float slow = Mathf.Max(avoidanceTurn * context.Motor.turnSlowAmount, obstacleSlow);
-            float targetSpeed = Mathf.Lerp(context.Motor.maxSpeed, Mathf.Min(context.Motor.minSpeed, context.Motor.maxSpeed), Mathf.Clamp01(slow));
-            float turnAngle = Vector3.Angle(direction, desired);
-            float turnLimit = context.Motor.maxSpeed * Mathf.Lerp(1f, .1f, Mathf.InverseLerp(20f, 100f, turnAngle));
-            float distance = context.PathGuide.GetSteeringDistance();
-            float approachLimit = turnAngle > 15f ? distance * context.Motor.directionSmooth * .5f : context.Motor.maxSpeed;
-            // Steering slowdown must not override the configured minimum speed.
-            // Move still caps actual displacement by the waypoint and collision probe.
-            float maxSpeed = Mathf.Max(.1f, context.Motor.maxSpeed);
-            float minSpeed = Mathf.Clamp(context.Motor.minSpeed, .1f, maxSpeed);
-            float limit = Mathf.Clamp(Mathf.Min(turnLimit, approachLimit), minSpeed, maxSpeed);
-            float goalSpeed = Mathf.Clamp(targetSpeed, minSpeed, limit);
-            Accelerate(goalSpeed, deltaTime);
-        }
-
-        private void Accelerate(float goalSpeed, float deltaTime)
-        {
-            float duration = Mathf.Max(.01f, context.Motor.startupDuration);
-            if (startupElapsed < duration)
-            {
-                startupElapsed = Mathf.Min(duration, startupElapsed + deltaTime);
-                speed = goalSpeed * Mathf.SmoothStep(0f, 1f, startupElapsed / duration);
-            }
-            else speed = Mathf.MoveTowards(speed, goalSpeed, Mathf.Max(0f, context.Motor.acceleration) * deltaTime);
-        }
-
         public Vector3 PreviewDirection(Vector3 target, float deltaTime)
         {
-            float blend = 1f - Mathf.Exp(-context.Motor.directionSmooth * deltaTime);
-            Vector3 next = direction.sqrMagnitude <= .000001f ? target : Vector3.Slerp(direction, target, blend);
-            next.y = 0f;
-            return next.normalized;
+            return HumanMotionMath.BlendDirection(direction, target, directionSmooth, deltaTime);
         }
     }
 }

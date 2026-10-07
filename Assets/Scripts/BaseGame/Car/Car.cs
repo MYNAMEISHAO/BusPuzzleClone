@@ -10,6 +10,7 @@ namespace BusPuzzle3D
     {
         public CarVisual Visual { get; private set; }
         private DoorVisual doorVisual;
+        public BoxCollider QueueBody { get; private set; }
         public int quantity { get; private set; }
         public int color { get; private set; }
         public bool isFirstRow = false;
@@ -133,6 +134,7 @@ namespace BusPuzzle3D
             ApplyColor();
             if (number != null) number.UpdateNumber(Remaining);
             movement.Initialize(this);
+            QueueBody = GetComponent<BoxCollider>();
         }
 
         private void ApplyColor()

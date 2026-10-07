@@ -45,7 +45,7 @@ namespace BusPuzzle3D
         public Vector3 GetDesiredDirection()
         {
             if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
-            Vector3 position = context.Transform.position;
+            Vector3 position = context.Motor.Position;
             Vector3 target = context.Target.ApproachPosition;
             UpdateMovementMode(target);
             if (IsLocalMode)
@@ -133,14 +133,14 @@ namespace BusPuzzle3D
         {
             if (IsLocalMode)
                 return context.Target != null
-                    ? HumanMovementMath.FlatDistance(context.Transform.position, context.Target.ApproachPosition) : 0f;
+                    ? HumanMovementMath.FlatDistance(context.Motor.Position, context.Target.ApproachPosition) : 0f;
             if (!hasPath) return 0f;
-            return HumanMovementMath.FlatDistance(context.Transform.position, GetWaypoint());
+            return HumanMovementMath.FlatDistance(context.Motor.Position, GetWaypoint());
         }
 
         private bool BuildPath(Vector2Int target, List<Vector2Int> result)
         {
-            Vector2Int start = Grid.WorldToCell(context.Transform.position);
+            Vector2Int start = Grid.WorldToCell(context.Motor.Position);
             if (!context.Human.Owner.Pathfinder.TryBuildPath(context.Human, start, target, result)) return false;
             if (DistanceTo(start) > ReachDistance) result.Insert(0, start);
             return true;
@@ -148,14 +148,14 @@ namespace BusPuzzle3D
 
         private Vector3 GetWaypoint()
         {
-            if (recoveryIndex < recovery.Count) return Grid.CellWorld(recovery[recoveryIndex], context.Transform.position.y);
-            if (pathIndex < path.Count) return Grid.CellWorld(path[pathIndex], context.Transform.position.y);
+            if (recoveryIndex < recovery.Count) return Grid.CellWorld(recovery[recoveryIndex], context.Motor.Position.y);
+            if (pathIndex < path.Count) return Grid.CellWorld(path[pathIndex], context.Motor.Position.y);
             return context.Target.ApproachPosition;
         }
 
         private float DistanceTo(Vector2Int cell)
         {
-            return HumanMovementMath.FlatDistance(context.Transform.position, Grid.CellWorld(cell, context.Transform.position.y));
+            return HumanMovementMath.FlatDistance(context.Motor.Position, Grid.CellWorld(cell, context.Motor.Position.y));
         }
 
         private void ResetProgress()
@@ -165,7 +165,7 @@ namespace BusPuzzle3D
         }
         private void SkipVisibleWaypoints()
         {
-            Vector3 position = context.Transform.position;
+            Vector3 position = context.Motor.Position;
 
             // Chọn waypoint xa nhất có thể đi thẳng tới trong 6 ô tiếp theo.
             int lastIndex = Mathf.Min(pathIndex + 6, path.Count - 1);
@@ -199,7 +199,7 @@ namespace BusPuzzle3D
 
         private bool CanMoveDirectly(Vector3 waypoint)
         {
-            Vector3 position = context.Transform.position;
+            Vector3 position = context.Motor.Position;
             waypoint.y = position.y;
 
             // Không đi xuyên ô đang bị chặn hoặc cắt chéo góc bị chắn.
