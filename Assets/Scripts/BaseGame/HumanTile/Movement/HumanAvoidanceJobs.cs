@@ -15,6 +15,10 @@ namespace BusPuzzle3D
             public HumanOrcaMath.Agent Agent;
             public float2 Preferred;
             public float Horizon, DeltaTime, MaxSpeed, MinSpeed;
+            public float LateralSpacing, LateralStrength;
+            public float MergeScale;
+            public bool MergeYielding;
+            public bool AllowQueue;
             public float OverlapRecoveryTime, MaxOverlapRecoverySpeed; // <--- Thêm mới
             public int Start, Count;
             public Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> Walls;
@@ -31,6 +35,13 @@ namespace BusPuzzle3D
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
         private readonly Dictionary<int, int> snapshotIndices = new Dictionary<int, int>(128);
+        private struct MergeLease { public int Leader; public float Until; }
+        private readonly Dictionary<ulong, MergeLease> mergeLeases = new Dictionary<ulong, MergeLease>(128);
+        private readonly List<ulong> expiredLeases = new List<ulong>(128);
+        private readonly List<HumanOrcaMath.Agent> trafficSnapshot = new List<HumanOrcaMath.Agent>(128);
+        private readonly List<HumanCongestionRoute.Reservation> routeReservations = new List<HumanCongestionRoute.Reservation>(128);
+        private int routeCursor, routeBudgetFrame = -1, routeBudget;
+        private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
         private NativeArray<Request> requests;
         private NativeArray<HumanOrcaMath.Agent> points;
         private NativeArray<float2> results;
@@ -81,6 +92,9 @@ namespace BusPuzzle3D
                         Agent = new HumanOrcaMath.Agent { Position = Flat(c.Transform.position), Velocity = Flat(c.Motor.Velocity),
                             Radius = c.Sensor.AgentRadius, Id = c.HumanId, SnapshotIndex = i },
                         Preferred = Flat(item.Preferred), Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
+                        LateralSpacing = c.Steering.lateralSpacing,
+                        MergeScale = 1f,
+                        LateralStrength = c.Steering.lateralSpreadStrength * BoardingSpreadFade(c),
                         DeltaTime = item.DeltaTime, MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed), Start = i * 32,
                         MinSpeed = Mathf.Min(Mathf.Clamp(c.Motor.minSpeed, 0, c.Motor.maxSpeed), item.Preferred.magnitude),
                         OverlapRecoveryTime = Mathf.Max(.01f, c.Steering.overlapRecoveryTime),
@@ -117,6 +131,8 @@ namespace BusPuzzle3D
                     request.Count = count;
                     requests[i] = request;
                 }
+                PrepareRoutes();
+                PrepareMerges();
                 handle = new OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(pending.Count, 16);
                 handle.Complete();
                 // All solves see the same snapshot. No root is written until motion.Process.
@@ -131,10 +147,87 @@ namespace BusPuzzle3D
         private void OnDisable()
         {
             pending.Clear();
+            mergeLeases.Clear();
+            expiredLeases.Clear();
+            trafficSnapshot.Clear(); routeReservations.Clear();
+            routeBudgetFrame = -1; routeCursor = 0;
             if (requests.IsCreated) requests.Dispose();
             if (points.IsCreated) points.Dispose();
             if (results.IsCreated) results.Dispose();
             if (instance == this) instance = null;
+        }
+        private void PrepareRoutes()
+        {
+            using var marker = RouteMarker.Auto();
+            // Budget is shared across all humans AND repeated FixedUpdates in a render frame.
+            if (routeBudgetFrame != Time.frameCount) { routeBudgetFrame = Time.frameCount; routeBudget = 256; }
+            trafficSnapshot.Clear(); routeReservations.Clear();
+            for (int i = 0; i < pending.Count; i++) trafficSnapshot.Add(requests[i].Agent);
+            for (int i = 0; i < pending.Count; i++) pending[i].Context.PathGuide.PublishReservation(routeReservations);
+            int first = routeCursor % pending.Count;
+            for (int n = 0; n < pending.Count; n++)
+            {
+                int i = (first + n) % pending.Count;
+                var request = requests[i];
+                Vector3 preferred = new Vector3(request.Preferred.x, 0, request.Preferred.y);
+                pending[i].Context.PathGuide.ResolveCongestion(trafficSnapshot, routeReservations,
+                    ref routeBudget, ref preferred, out request.AllowQueue);
+                request.Preferred = Flat(preferred);
+                // Route selection must not be followed by a minimum-speed boost.
+                request.MinSpeed = 0;
+                requests[i] = request;
+            }
+            // A rotating first slice prevents a large early search monopolizing the frame budget.
+            routeCursor = (first + 16) % pending.Count;
+        }
+        private void PrepareMerges()
+        {
+            float now = GameSpeed.Time;
+            expiredLeases.Clear();
+            foreach (var pair in mergeLeases)
+                if (pair.Value.Until <= now) expiredLeases.Add(pair.Key);
+            foreach (ulong key in expiredLeases) mergeLeases.Remove(key);
+
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var a = requests[i];
+                if (!a.AllowQueue) continue;
+                for (int n = 0; n < a.Count; n++)
+                {
+                    var b = requests[points[a.Start + n].SnapshotIndex];
+                    if (a.Walls.Length == 0 && b.Walls.Length == 0) continue;
+                    int low = Mathf.Min(a.Agent.Id, b.Agent.Id), high = Mathf.Max(a.Agent.Id, b.Agent.Id);
+                    ulong key = ((ulong)(uint)low << 32) | (uint)high;
+                    float horizon = Mathf.Max(a.Horizon, b.Horizon);
+                    if (!mergeLeases.TryGetValue(key, out var lease))
+                    {
+                        if (!HumanOrcaMath.MergeConflict(a.Agent, b.Agent, a.Preferred, b.Preferred, horizon)) continue;
+                        lease = new MergeLease {
+                            Leader = HumanOrcaMath.MergeLeader(a.Agent, b.Agent, a.Preferred, b.Preferred),
+                            Until = now + Mathf.Max(.3f, horizon) };
+                        mergeLeases[key] = lease;
+                    }
+                    if (lease.Leader == a.Agent.Id) continue;
+                    // Release as soon as the winner has passed beyond the follower's route.
+                    float2 forward = math.normalizesafe(a.Preferred);
+                    float2 offset = b.Agent.Position - a.Agent.Position;
+                    float radii = a.Agent.Radius + b.Agent.Radius;
+                    if (math.dot(offset, forward) < -radii ||
+                        math.abs(HumanOrcaMath.Det(forward, offset)) > radii * 2f) continue;
+                    a.MergeYielding = true;
+                    a.MergeScale = math.min(a.MergeScale,
+                        HumanOrcaMath.MergeYieldScale(a.Agent, b.Agent, a.Preferred, horizon));
+                }
+                requests[i] = a;
+            }
+        }
+        private static float BoardingSpreadFade(HumanMovementContext context)
+        {
+            var magnet = context.Target != null ? context.Target.magnet : null;
+            if (magnet == null) return 0f;
+            float distance = math.distance(Flat(context.Transform.position), Flat(magnet.transform.position));
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(magnet.CaptureRadius,
+                magnet.CaptureRadius + context.Sensor.AgentRadius * 4f, distance));
         }
         [BurstCompile]
         internal struct OrcaJob : IJobParallelFor
@@ -149,14 +242,28 @@ namespace BusPuzzle3D
                 int wallCount = lines.Length;
 
                 float2 adjustedPreferred = request.Preferred;
+                if (request.LateralStrength > 0)
+                {
+                    var spreadNeighbours = new FixedList4096Bytes<HumanOrcaMath.Agent>();
+                    for (int i = 0; i < request.Count; i++) spreadNeighbours.Add(Neighbours[request.Start + i]);
+                    adjustedPreferred = HumanOrcaMath.SpreadPreference(request.Agent, adjustedPreferred,
+                        ref spreadNeighbours, ref lines, request.LateralSpacing,
+                        request.LateralStrength * (wallCount > 0 ? .2f : 1f), request.DeltaTime);
+                }
                 float currentMinSpeed = wallCount > 0 ? 0f : request.MinSpeed;
                 float preferredSpeed = math.length(adjustedPreferred);
                 float speedLimit = preferredSpeed;
+                if (request.MergeYielding)
+                {
+                    speedLimit *= request.MergeScale;
+                    currentMinSpeed = 0;
+                }
                 bool overlapping = false;
                 for (int i = 0; i < request.Count; i++)
                 {
                     var other = Neighbours[request.Start + i];
-                    speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, request.Preferred, request.Horizon));
+                    if (request.AllowQueue)
+                        speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, adjustedPreferred, request.Horizon));
                     float combined = request.Agent.Radius + other.Radius;
                     overlapping |= math.distancesq(request.Agent.Position, other.Position) <= combined * combined;
                     var otherRequest = Requests[other.SnapshotIndex];

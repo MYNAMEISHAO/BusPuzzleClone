@@ -13,6 +13,12 @@ namespace BusPuzzle3D
         [Min(.01f), Tooltip("ORCA disc radius at unit Human scale. Should match the visible footprint.")]
         public float agentRadius = .3f;
 
+        [Header("Lateral Spacing")]
+        [Min(1f), Tooltip("Desired lateral spacing as a multiple of the combined Human radii.")]
+        public float lateralSpacing = 1.6f;
+        [Range(0f, 1f), Tooltip("Sideways preference relative to forward speed. Zero disables spreading.")]
+        public float lateralSpreadStrength = .45f;
+
         [Header("Overlap Recovery")]
         [Min(.01f), Tooltip("Thời gian (giây) mong muốn để thoát khỏi trạng thái chồng lấp. Càng lớn đẩy càng mềm.")]
         public float overlapRecoveryTime = 0.5f;

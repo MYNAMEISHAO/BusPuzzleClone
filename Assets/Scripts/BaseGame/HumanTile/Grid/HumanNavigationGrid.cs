@@ -91,6 +91,39 @@ namespace BusPuzzle3D
             return TraceFraction(from, to, human) >= 1f;
         }
 
+        // Conservative swept footprint against occupied grid cells, including diagonal corners.
+        // Physics still validates actual colliders when committing motion.
+        internal bool CanTraverseRadius(Vector3 from, Vector3 to, TileHuman human, float radius)
+        {
+            if (!CanTraverse(from, to, human)) return false;
+            Vector2 a = GridPosition(from), b = GridPosition(to);
+            Vector2 x = GridPosition(from + Vector3.right * radius) - a;
+            Vector2 z = GridPosition(from + Vector3.forward * radius) - a;
+            Vector2 margin = new Vector2(Mathf.Sqrt(x.x * x.x + z.x * z.x), Mathf.Sqrt(x.y * x.y + z.y * z.y));
+            int minX = Mathf.FloorToInt(Mathf.Min(a.x, b.x) - margin.x + .5f);
+            int maxX = Mathf.FloorToInt(Mathf.Max(a.x, b.x) + margin.x + .5f);
+            int minY = Mathf.FloorToInt(Mathf.Min(a.y, b.y) - margin.y + .5f);
+            int maxY = Mathf.FloorToInt(Mathf.Max(a.y, b.y) + margin.y + .5f);
+            for (int cy = minY; cy <= maxY; cy++)
+            for (int cx = minX; cx <= maxX; cx++)
+            {
+                if (IsWalkable(new Vector2Int(cx, cy), human)) continue;
+                float enter = 0, exit = 1;
+                if (ClipSlab(a.x, b.x - a.x, cx - .5f - margin.x, cx + .5f + margin.x, ref enter, ref exit)
+                    && ClipSlab(a.y, b.y - a.y, cy - .5f - margin.y, cy + .5f + margin.y, ref enter, ref exit)) return false;
+            }
+            return true;
+        }
+
+        private static bool ClipSlab(float start, float delta, float min, float max, ref float enter, ref float exit)
+        {
+            if (Mathf.Abs(delta) < .000001f) return start > min && start < max;
+            float a = (min - start) / delta, b = (max - start) / delta;
+            enter = Mathf.Max(enter, Mathf.Min(a, b));
+            exit = Mathf.Min(exit, Mathf.Max(a, b));
+            return enter < exit;
+        }
+
         public float GetAllowedDistance(Vector3 from, Vector3 direction, float distance, TileHuman human)
         {
             float fraction = TraceFraction(from, from + direction * distance, human);

@@ -36,6 +36,7 @@ namespace BusPuzzle3D
                 ValidateCrowdIndices();
                 ValidateOrcaDynamics();
                 ValidateResponsibility();
+                ValidateMerge();
                 ValidatePhysics();
                 ValidateCommit();
                 File.WriteAllText(report, "PASS: " + checks + " assertions. Shared routes, ORCA, motion, static wall safety, lifecycle and transform modes.");
@@ -55,6 +56,23 @@ namespace BusPuzzle3D
                 SceneManager.SetActiveScene(previousScene);
                 EditorSceneManager.CloseScene(testScene, true);
             }
+        }
+
+        private static void ValidateMerge()
+        {
+            var a = new HumanOrcaMath.Agent { Id = 1, Radius = .3f, Position = new float2(-.6f, 0) };
+            var b = new HumanOrcaMath.Agent { Id = 2, Radius = .3f, Position = new float2(.6f, 0) };
+            var va = new float2(1, 2);
+            var vb = new float2(-1, 2);
+            Check(HumanOrcaMath.MergeConflict(a, b, va, vb, 1), "Converging streams detected before contact.");
+            Check(HumanOrcaMath.MergeLeader(a, b, va, vb) == HumanOrcaMath.MergeLeader(b, a, vb, va),
+                "Merge priority independent of pair traversal order.");
+            Check(!HumanOrcaMath.MergeConflict(a, b, va, va, 1), "Parallel streams do not yield unnecessarily.");
+            Check(!HumanOrcaMath.MergeConflict(a, b, va, -va, 1), "Opposing traffic is not treated as merging.");
+            Check(!HumanOrcaMath.MergeConflict(a, b, vb, va, 1), "Diverging streams do not yield.");
+            Check(HumanOrcaMath.MergeYieldScale(a, b, va, 1) < 1, "Yield begins before touching.");
+            b.Position = new float2(.6f, 1);
+            Check(HumanOrcaMath.MergeLeader(a, b, va, vb) == b.Id, "Forward human has priority.");
         }
 
         private static GameObject NewObject(string name)
