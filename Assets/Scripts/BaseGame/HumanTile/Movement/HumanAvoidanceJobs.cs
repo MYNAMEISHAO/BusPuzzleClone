@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -15,8 +15,9 @@ namespace BusPuzzle3D
             public HumanOrcaMath.Agent Agent;
             public float2 Preferred;
             public float Horizon, DeltaTime, MaxSpeed, MinSpeed;
+            public float OverlapRecoveryTime, MaxOverlapRecoverySpeed; // <--- Thêm mới
             public int Start, Count;
-            public FixedList4096Bytes<HumanOrcaMath.Line> Walls;
+            public Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> Walls;
         }
         private struct Pending
         {
@@ -98,13 +99,26 @@ namespace BusPuzzle3D
                         c.PathGuide.ReportBlockedStep();
                         break;
                     }
-                    requests[i] = new Request {
-                        Agent = new HumanOrcaMath.Agent { Position = Flat(origin), Velocity = Flat(c.Motor.Velocity),
-                            Radius = c.Sensor.AgentRadius, Id = c.HumanId },
-                        Preferred = Flat(item.Preferred), Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
-                        DeltaTime = item.DeltaTime, MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed), Start = start, Count = count,
+                    requests[i] = new Request
+                    {
+                        Agent = new HumanOrcaMath.Agent
+                        {
+                            Position = Flat(origin),
+                            Velocity = Flat(c.Motor.Velocity),
+                            Radius = c.Sensor.AgentRadius,
+                            Id = c.HumanId
+                        },
+                        Preferred = Flat(item.Preferred),
+                        Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
+                        DeltaTime = item.DeltaTime,
+                        MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed),
+                        Start = start,
+                        Count = count,
                         MinSpeed = Mathf.Min(Mathf.Clamp(c.Motor.minSpeed, 0f, c.Motor.maxSpeed), item.Preferred.magnitude),
-                        Walls = walls };
+                        OverlapRecoveryTime = Mathf.Max(.01f, c.Steering.overlapRecoveryTime), // <--- Gán giá trị mới
+                        MaxOverlapRecoverySpeed = c.Steering.maxOverlapRecoverySpeed,          // <--- Gán giá trị mới
+                        Walls = walls
+                    };
                 }
                 handle = new OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(pending.Count, 16);
                 handle.Complete();
@@ -137,7 +151,7 @@ namespace BusPuzzle3D
                 var lines = request.Walls;
                 int wallCount = lines.Length;
                 for (int i = 0; i < request.Count; i++)
-                    lines.Add(HumanOrcaMath.Constraint(request.Agent, Neighbours[request.Start + i], request.Horizon, request.DeltaTime));
+                    lines.Add(HumanOrcaMath.Constraint(request.Agent, Neighbours[request.Start + i], request.Horizon, request.DeltaTime, request.OverlapRecoveryTime, request.MaxOverlapRecoverySpeed));
                 Results[index] = HumanOrcaMath.Solve(ref lines, request.Preferred, request.MaxSpeed, wallCount, request.MinSpeed);
             }
         }

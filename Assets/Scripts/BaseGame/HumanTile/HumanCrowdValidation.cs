@@ -157,7 +157,7 @@ namespace BusPuzzle3D
         private static float2 SolvePair(HumanOrcaMath.Agent self, HumanOrcaMath.Agent other, float2 preferred)
         {
             FixedList4096Bytes<HumanOrcaMath.Line> lines = default;
-            lines.Add(HumanOrcaMath.Constraint(self, other, .8f, .02f));
+            lines.Add(HumanOrcaMath.Constraint(self, other, .8f, .02f, 0.5f, 2f));
             return HumanOrcaMath.Solve(ref lines, preferred, 2f);
         }
         private static void ValidateOrcaDynamics()
@@ -203,7 +203,7 @@ namespace BusPuzzle3D
                     b.Id = j + 2;
                     b.Position = new float2((float)random.NextDouble() * 4 - 2, (float)random.NextDouble() * 4 - 2);
                     b.Velocity = new float2((float)random.NextDouble() * 2 - 1, (float)random.NextDouble() * 2 - 1);
-                    lines.Add(HumanOrcaMath.Constraint(a, b, .8f, .02f));
+                    lines.Add(HumanOrcaMath.Constraint(a, b, .8f, .02f, 0.5f, 2f));
                 }
                 var result = HumanOrcaMath.Solve(ref lines, new float2(1, 0), 2);
                 Check(math.all(math.isfinite(result)) && math.length(result) <= 2.0001f, "Dense infeasible solve remains finite and bounded.");
