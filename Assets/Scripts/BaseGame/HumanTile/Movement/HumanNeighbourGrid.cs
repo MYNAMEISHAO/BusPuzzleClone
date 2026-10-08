@@ -13,7 +13,6 @@ namespace BusPuzzle3D
             public float Radius;
             public int Layers;
             public int Id;
-            public bool IsNearWall; // Thêm cờ trạng thái
         }
 
         private const float CellSize = 2f;
@@ -40,6 +39,8 @@ namespace BusPuzzle3D
         {
             if (sensors.Remove(sensor)) snapshotTime = double.NaN;
         }
+
+        internal static void InvalidateSnapshot() => snapshotTime = double.NaN;
 
         private static Vector2Int Cell(Vector3 position) => new Vector2Int(
             Mathf.FloorToInt(position.x / CellSize), Mathf.FloorToInt(position.z / CellSize));

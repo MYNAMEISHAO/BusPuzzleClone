@@ -9,14 +9,14 @@ namespace BusPuzzle3D
             public float2 Position, Velocity;
             public float Radius;
             public int Id;
-            public bool IsNearWall; // Thêm cờ trạng thái
+            public int SnapshotIndex;
         }
         internal struct Line { public float2 Point, Direction; }
         private const float Epsilon = 1e-6f;
         internal static float Det(float2 a, float2 b) => a.x * b.y - a.y * b.x;
 
         // Bổ sung thêm overlapRecoveryTime và maxOverlapRecoverySpeed vào tham số
-        internal static Line Constraint(Agent self, Agent other, float horizon, float dt, float overlapRecoveryTime, float maxOverlapRecoverySpeed)
+        internal static Line Constraint(Agent self, Agent other, float horizon, float dt, float overlapRecoveryTime, float maxOverlapRecoverySpeed, float responsibility = .5f)
         {
             float2 p = other.Position - self.Position;
             float2 v = self.Velocity - other.Velocity;
@@ -71,26 +71,62 @@ namespace BusPuzzle3D
 
                 correction = correctionMag * unit;
             }
-            // Mỗi Human tự chịu một nửa trách nhiệm hiệu chỉnh (correction * 0.5f)
-            float weight = 0.5f;
-            float mySpeedSq = math.lengthsq(self.Velocity);
-            float otherSpeedSq = math.lengthsq(other.Velocity);
-            float myApproach = math.dot(self.Velocity, p);
-            float otherApproach = math.dot(other.Velocity, -p);
-            float speedThresholdSq = 0.01f;
+            return new Line { Point = self.Velocity + correction * math.saturate(responsibility), Direction = direction };
+        }
 
-            if (mySpeedSq > otherSpeedSq + speedThresholdSq && myApproach > 0)
+        // Fraction of the actual velocity correction this agent can take without
+        // crossing any static half-plane or its speed disc. Opposing walls remain separate.
+        internal static float CorrectionCapacity(Agent agent, float2 correction,
+            ref FixedList4096Bytes<Line> walls, float maxSpeed)
+        {
+            float capacity = 1f;
+            for (int i = 0; i < walls.Length; i++)
             {
-                // Mình là kẻ húc. Nạn nhân là other. Chỉ gánh 100% lực nếu nạn nhân sát tường.
-                if (other.IsNearWall) weight = 1.0f;
+                float violation = Det(walls[i].Direction, walls[i].Point - agent.Velocity);
+                float slope = -Det(walls[i].Direction, correction);
+                if (slope > Epsilon)
+                    capacity = math.min(capacity, math.max(0, -violation) / slope);
             }
-            else if (otherSpeedSq > mySpeedSq + speedThresholdSq && otherApproach > 0)
+            float lengthSq = math.lengthsq(correction);
+            if (lengthSq > Epsilon)
             {
-                // Họ là kẻ húc. Mình là nạn nhân. Chỉ gánh 0% lực nếu mình sát tường.
-                if (self.IsNearWall) weight = 0.0f;
+                float dot = math.dot(agent.Velocity, correction);
+                float discriminant = dot * dot + lengthSq * (maxSpeed * maxSpeed - math.lengthsq(agent.Velocity));
+                capacity = math.min(capacity, math.max(0, (-dot + math.sqrt(math.max(0, discriminant))) / lengthSq));
             }
+            return math.saturate(capacity);
+        }
 
-            return new Line { Point = self.Velocity + correction * weight, Direction = direction };
+        internal static float Responsibility(Agent self, Agent other, float2 correction,
+            ref FixedList4096Bytes<Line> selfWalls, ref FixedList4096Bytes<Line> otherWalls,
+            float selfMaxSpeed, float otherMaxSpeed)
+        {
+            float own = CorrectionCapacity(self, correction, ref selfWalls, selfMaxSpeed);
+            float theirs = CorrectionCapacity(other, -correction, ref otherWalls, otherMaxSpeed);
+            float lower = 1f - theirs;
+            if (lower <= own) return math.clamp(.5f, lower, own);
+            // Both blocked: share the unsatisfied correction deterministically.
+            // Hard wall constraints still win during the solve.
+            return own + theirs > Epsilon ? own / (own + theirs) : .5f;
+        }
+
+        internal static float FollowingSpeed(Agent self, Agent other, float2 preferred, float horizon)
+        {
+            float speed = math.length(preferred);
+            if (speed < Epsilon) return speed;
+            float2 forward = preferred / speed;
+            float2 offset = other.Position - self.Position;
+            float longitudinal = math.dot(offset, forward);
+            float lateral = math.abs(Det(forward, offset));
+            float radii = self.Radius + other.Radius;
+            if (longitudinal <= 0 || longitudinal > radii * 3f || lateral >= radii * .8f) return speed;
+            float otherSpeed = math.length(other.Velocity);
+            // Crossing/opposing traffic belongs to ORCA, not the following controller.
+            if (otherSpeed > .05f && math.dot(other.Velocity / otherSpeed, forward) < .8f) return speed;
+            float aheadSpeed = math.max(0, math.dot(other.Velocity, forward));
+            float contactLength = math.sqrt(math.max(0, radii * radii - lateral * lateral));
+            float gap = math.max(0, longitudinal - contactLength);
+            return math.min(speed, aheadSpeed + gap / math.max(.05f, horizon * 1.2f));
         }
 
         // ... (Giữ nguyên OnLine, LinearProgram, WallConstraint) ...

@@ -68,3 +68,12 @@ Tools/Bus Puzzle/Validate Crowd Pipeline contains grid, ORCA pair, static cast, 
 Đã kiểm tra tham chiếu code và các liên kết Unity Event trong asset, và biên dịch runtime/Editor với thư viện Unity của dự án. Kiểm tra này không thay thế Play Mode hoặc đo hiệu năng trên điện thoại.
 
 Cần kiểm tra trực tiếp: tải lại level nhiều lần, chọn xe bị chặn, đỗ/rời slot, cửa, âm thanh, dispatch Human ở lối hẹp và màn hình Win/Lose.
+
+
+### Flow Field / ORCA review fixes
+
+- Flow Field caches a local target, recalculates the heading from current position each tick, and invalidates on current-cell changes. An occupied own start returns its verified adjacent escape cell; same-cell goals retain their actual target direction. Every selected segment is checked against the grid.
+- Avoidance captures all active request agents and their complete Wall half-plane sets before neighbour selection. Neighbour data references this batch snapshot by index; no aggregate Wall normal is used.
+- Pair responsibility is based on the feasible fraction of the actual velocity correction against each agent's Wall planes and speed limit. Reciprocal pairs use common horizon/recovery settings and complementary shares. A one-sided neighbour selection takes full responsibility. This is not a multi-iteration domino pressure solver; following response propagates through actual velocities on subsequent simulation steps.
+- Following only considers a narrow lane ahead and aligned or stationary leaders, using longitudinal speed and lateral footprint clearance. Crossing/opposing traffic remains ORCA's responsibility. Actual overlap explicitly disables minSpeed even if the linear program is feasible.
+- Added numeric tests for complementary shares, reversed pair order, opposing walls, tangential freedom, adjacent lanes and crossing traffic. Unity validation also includes verified Flow Field exits and same-cell targets.

@@ -30,6 +30,7 @@ namespace BusPuzzle3D
         private static HumanAvoidanceJobs instance;
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
+        private readonly Dictionary<int, int> snapshotIndices = new Dictionary<int, int>(128);
         private NativeArray<Request> requests;
         private NativeArray<HumanOrcaMath.Agent> points;
         private NativeArray<float2> results;
@@ -64,26 +65,47 @@ namespace BusPuzzle3D
                 Ensure(ref requests, pending.Count); Ensure(ref results, pending.Count);
                 Ensure(ref points, pending.Count * 32);
                 Physics.SyncTransforms();
+                snapshotIndices.Clear();
+                // Phase 1: every agent and static constraint is frozen before pair selection.
                 for (int i = 0; i < pending.Count; i++)
                 {
                     var item = pending[i]; var c = item.Context;
-                    var origin = c.Transform.position;
+                    var walls = c.Sensor.CollectWallConstraints(item.DeltaTime);
+                    for (int j = 0; j < walls.Length; j++)
+                    {
+                        if (HumanOrcaMath.Det(walls[j].Direction, walls[j].Point - Flat(item.Preferred)) <= .0001f) continue;
+                        c.PathGuide.ReportBlockedStep();
+                        break;
+                    }
+                    requests[i] = new Request {
+                        Agent = new HumanOrcaMath.Agent { Position = Flat(c.Transform.position), Velocity = Flat(c.Motor.Velocity),
+                            Radius = c.Sensor.AgentRadius, Id = c.HumanId, SnapshotIndex = i },
+                        Preferred = Flat(item.Preferred), Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
+                        DeltaTime = item.DeltaTime, MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed), Start = i * 32,
+                        MinSpeed = Mathf.Min(Mathf.Clamp(c.Motor.minSpeed, 0, c.Motor.maxSpeed), item.Preferred.magnitude),
+                        OverlapRecoveryTime = Mathf.Max(.01f, c.Steering.overlapRecoveryTime),
+                        MaxOverlapRecoverySpeed = c.Steering.maxOverlapRecoverySpeed, Walls = walls };
+                    snapshotIndices[c.HumanId] = i;
+                }
+                HumanNeighbourGrid.InvalidateSnapshot();
+                // Phase 2: nearest selection references the same frozen agent data at both ends.
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    var c = pending[i].Context;
+                    var request = requests[i];
                     int mask = c.Sensor.humanMask.value;
-                    if (mask == 0) mask = ~0;
-                    HumanNeighbourGrid.Collect(origin, c.Sensor.NeighbourDistance, mask, neighbours);
-                    // Partial insertion selection: bounded nearest set, deterministic ties.
-                    int start = i * 32, count = 0, limit = Mathf.Clamp(c.Steering.maxNeighbours, 1, 32);
+                    HumanNeighbourGrid.Collect(c.Transform.position, c.Sensor.NeighbourDistance, mask == 0 ? ~0 : mask, neighbours);
+                    int start = request.Start, count = 0, limit = Mathf.Clamp(c.Steering.maxNeighbours, 1, 32);
                     foreach (var other in neighbours)
                     {
-                        if (other.Id == c.HumanId) continue;
-                        var agent = new HumanOrcaMath.Agent { Position = Flat(other.Position), Velocity = Flat(other.Velocity),
-                            Radius = other.Radius, Id = other.Id };
-                        float distance = math.distancesq(agent.Position, Flat(origin));
+                        if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
+                        var agent = requests[otherIndex].Agent;
+                        float distance = math.distancesq(agent.Position, request.Agent.Position);
                         int at = count;
                         while (at > 0)
                         {
                             var previous = points[start + at - 1];
-                            float previousDistance = math.distancesq(previous.Position, Flat(origin));
+                            float previousDistance = math.distancesq(previous.Position, request.Agent.Position);
                             if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
                             at--;
                         }
@@ -92,34 +114,8 @@ namespace BusPuzzle3D
                         points[start + at] = agent;
                         count = Mathf.Min(count + 1, limit);
                     }
-                    var walls = c.Sensor.CollectWallConstraints(item.DeltaTime);
-                    for (int j = 0; j < walls.Length; j++)
-                    {
-                        if (HumanOrcaMath.Det(walls[j].Direction, walls[j].Point - Flat(item.Preferred)) <= .0001f) continue;
-                        c.PathGuide.ReportBlockedStep();
-                        break;
-                    }
-                    requests[i] = new Request
-                    {
-                        Agent = new HumanOrcaMath.Agent
-                        {
-                            Position = Flat(origin),
-                            Velocity = Flat(c.Motor.Velocity),
-                            Radius = c.Sensor.AgentRadius,
-                            Id = c.HumanId,
-                            IsNearWall = walls.Length > 0
-                        },
-                        Preferred = Flat(item.Preferred),
-                        Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
-                        DeltaTime = item.DeltaTime,
-                        MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed),
-                        Start = start,
-                        Count = count,
-                        MinSpeed = Mathf.Min(Mathf.Clamp(c.Motor.minSpeed, 0f, c.Motor.maxSpeed), item.Preferred.magnitude),
-                        OverlapRecoveryTime = Mathf.Max(.01f, c.Steering.overlapRecoveryTime), // <--- Gán giá trị mới
-                        MaxOverlapRecoverySpeed = c.Steering.maxOverlapRecoverySpeed,          // <--- Gán giá trị mới
-                        Walls = walls
-                    };
+                    request.Count = count;
+                    requests[i] = request;
                 }
                 handle = new OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(pending.Count, 16);
                 handle.Complete();
@@ -130,7 +126,7 @@ namespace BusPuzzle3D
                     if (item.Movement != null) item.Movement.ApplyOrca(item.Version, new Vector3(results[i].x, 0, results[i].y), item.DeltaTime);
                 }
             }
-            finally { handle.Complete(); pending.Clear(); }
+            finally { handle.Complete(); pending.Clear(); snapshotIndices.Clear(); }
         }
         private void OnDisable()
         {
@@ -153,51 +149,41 @@ namespace BusPuzzle3D
                 int wallCount = lines.Length;
 
                 float2 adjustedPreferred = request.Preferred;
-                float currentMinSpeed = request.MinSpeed;
-                float prefSpeedSq = math.lengthsq(adjustedPreferred);
-
-                // [BÁM ĐUÔI - FIX ĐẨY NHAU]: Giảm tốc độ thay vì tìm cách vượt ngang
-                if (prefSpeedSq > 0.0001f)
-                {
-                    float prefSpeed = math.sqrt(prefSpeedSq);
-                    float2 prefDir = adjustedPreferred / prefSpeed;
-                    float speedLimit = request.MaxSpeed;
-
-                    for (int i = 0; i < request.Count; i++)
-                    {
-                        var other = Neighbours[request.Start + i];
-                        float2 toOther = other.Position - request.Agent.Position;
-                        float distSq = math.lengthsq(toOther);
-                        float combinedRadius = request.Agent.Radius + other.Radius;
-
-                        // Chỉ quét người đi phía trước trong khoảng cách gần
-                        float lookAhead = combinedRadius * 3.0f;
-                        if (distSq > lookAhead * lookAhead || distSq <= 0.00001f) continue;
-
-                        float dist = math.sqrt(distSq);
-                        float2 dirToOther = toOther / dist;
-
-                        // Nằm trong góc nón phía trước mặt
-                        if (math.dot(prefDir, dirToOther) > 0.707f)
-                        {
-                            float otherSpeed = math.length(other.Velocity);
-                            float gap = math.max(0f, dist - combinedRadius);
-                            float allowed = otherSpeed + (gap / (request.Horizon * 1.2f));
-                            speedLimit = math.min(speedLimit, allowed);
-                        }
-                    }
-
-                    // Áp dụng giới hạn tốc độ và giảm minSpeed
-                    if (prefSpeed > speedLimit)
-                    {
-                        adjustedPreferred = prefDir * math.max(0f, speedLimit);
-                        currentMinSpeed = math.min(currentMinSpeed, speedLimit);
-                    }
-                }
-
-                // Chạy ORCA
+                float currentMinSpeed = wallCount > 0 ? 0f : request.MinSpeed;
+                float preferredSpeed = math.length(adjustedPreferred);
+                float speedLimit = preferredSpeed;
+                bool overlapping = false;
                 for (int i = 0; i < request.Count; i++)
-                    lines.Add(HumanOrcaMath.Constraint(request.Agent, Neighbours[request.Start + i], request.Horizon, request.DeltaTime, request.OverlapRecoveryTime, request.MaxOverlapRecoverySpeed));
+                {
+                    var other = Neighbours[request.Start + i];
+                    speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, request.Preferred, request.Horizon));
+                    float combined = request.Agent.Radius + other.Radius;
+                    overlapping |= math.distancesq(request.Agent.Position, other.Position) <= combined * combined;
+                    var otherRequest = Requests[other.SnapshotIndex];
+                    // Shared pair parameters prevent differing component settings from
+                    // producing two incompatible corrections for the same pair.
+                    float horizon = math.max(request.Horizon, otherRequest.Horizon);
+                    float recovery = math.max(request.OverlapRecoveryTime, otherRequest.OverlapRecoveryTime);
+                    float capA = request.MaxOverlapRecoverySpeed, capB = otherRequest.MaxOverlapRecoverySpeed;
+                    float cap = capA <= 0 ? capB : capB <= 0 ? capA : math.min(capA, capB);
+                    var line = HumanOrcaMath.Constraint(request.Agent, other, horizon, request.DeltaTime, recovery, cap, 1f);
+                    float2 correction = line.Point - request.Agent.Velocity;
+                    bool reciprocal = false;
+                    for (int j = 0; j < otherRequest.Count; j++)
+                        if (Neighbours[otherRequest.Start + j].Id == request.Agent.Id) { reciprocal = true; break; }
+                    var ownWalls = request.Walls;
+                    var otherWalls = otherRequest.Walls;
+                    float weight = reciprocal ? HumanOrcaMath.Responsibility(request.Agent, other, correction,
+                        ref ownWalls, ref otherWalls, request.MaxSpeed, otherRequest.MaxSpeed) : 1f;
+                    line.Point = request.Agent.Velocity + correction * weight;
+                    lines.Add(line);
+                }
+                if (speedLimit < preferredSpeed && preferredSpeed > .000001f)
+                {
+                    adjustedPreferred *= speedLimit / preferredSpeed;
+                    currentMinSpeed = 0;
+                }
+                if (overlapping) currentMinSpeed = 0;
 
                 Results[index] = HumanOrcaMath.Solve(ref lines, adjustedPreferred, request.MaxSpeed, wallCount, currentMinSpeed);
             }

@@ -100,60 +100,57 @@ namespace BusPuzzle3D
         public bool TryGetFlowDirection(TileHuman human, Vector3 currentPosition, Vector3 targetPosition, out Vector3 flowDirection)
         {
             flowDirection = Vector3.zero;
+            if (!TryGetFlowTarget(human, currentPosition, targetPosition, out Vector3 target)) return false;
+            flowDirection = HumanMovementMath.FlatDirection(currentPosition, target);
+            return true;
+        }
+
+        public bool TryGetFlowTarget(TileHuman human, Vector3 currentPosition, Vector3 targetPosition, out Vector3 flowTarget)
+        {
+            flowTarget = currentPosition;
             Vector2Int start = grid.WorldToCell(currentPosition);
             Vector2Int goal = grid.WorldToCell(targetPosition);
-
-            if (!grid.IsWalkable(start, human)) return false;
-            if (start == goal) return true; // Đã đến nơi
-
-            var field = GetIntegrationField(goal);
-
-            // Nếu ô hiện tại không nằm trong lưới (bị kẹt), thử tìm ô bên cạnh
-            if (!field.ContainsKey(start))
+            if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) return false;
+            if (start == goal)
             {
-                bool foundEscape = false;
+                if (!grid.CanTraverse(currentPosition, targetPosition, human)) return false;
+                flowTarget = targetPosition;
+                return true;
+            }
+            var field = GetIntegrationField(goal);
+            if (!field.TryGetValue(start, out int currentCost))
+            {
+                int escapeCost = int.MaxValue;
+                bool found = false;
                 foreach (var dir in EightDirections)
                 {
-                    if (field.ContainsKey(start + dir) && grid.CanTraverse(currentPosition, grid.CellWorld(start + dir, currentPosition.y), human))
-                    {
-                        start += dir;
-                        foundEscape = true;
-                        break;
-                    }
+                    Vector2Int cell = start + dir;
+                    if (!field.TryGetValue(cell, out int cost) || cost >= escapeCost) continue;
+                    Vector3 exit = grid.CellWorld(cell, currentPosition.y);
+                    if (!grid.CanTraverse(currentPosition, exit, human)) continue;
+                    escapeCost = cost;
+                    flowTarget = exit;
+                    found = true;
                 }
-                if (!foundEscape) return false;
+                // Return the verified exit itself, never skip to a second cell.
+                return found;
             }
-
-            int currentCost = field[start];
             int bestCost = currentCost;
-            Vector2Int bestCell = start;
-
-            // Nhìn sang 8 ô xung quanh, ô nào có điểm Cost nhỏ nhất (gần xe nhất) thì chĩa mũi tên về đó
+            bool selected = false;
             foreach (var direction in EightDirections)
             {
-                Vector2Int neighbor = start + direction;
-                if (!field.TryGetValue(neighbor, out int neighborCost)) continue;
-
-                // Nếu là ô chéo, phải đảm bảo không bị kẹt góc tường
-                if (direction.x != 0 && direction.y != 0)
-                {
-                    if (!grid.IsWalkable(start + new Vector2Int(direction.x, 0), human) ||
-                        !grid.IsWalkable(start + new Vector2Int(0, direction.y), human)) continue;
-                }
-
-                if (neighborCost < bestCost)
-                {
-                    bestCost = neighborCost;
-                    bestCell = neighbor;
-                }
+                Vector2Int cell = start + direction;
+                if (!field.TryGetValue(cell, out int cost) || cost >= bestCost) continue;
+                if (direction.x != 0 && direction.y != 0 &&
+                    (!grid.IsWalkable(start + new Vector2Int(direction.x, 0), human) ||
+                     !grid.IsWalkable(start + new Vector2Int(0, direction.y), human))) continue;
+                Vector3 candidate = grid.CellWorld(cell, currentPosition.y);
+                if (!grid.CanTraverse(currentPosition, candidate, human)) continue;
+                flowTarget = candidate;
+                bestCost = cost;
+                selected = true;
             }
-
-            if (bestCell == start) return false;
-
-            // Chuyển tọa độ ô Grid thành Vector3 trên thế giới thực
-            Vector3 targetWorld = grid.CellWorld(bestCell, currentPosition.y);
-            flowDirection = (targetWorld - currentPosition).normalized;
-            return true;
+            return selected;
         }
 
         private void RecycleReachable()

@@ -1,5 +1,4 @@
 using UnityEngine;
-
 namespace BusPuzzle3D
 {
     [DisallowMultipleComponent]
@@ -7,97 +6,59 @@ namespace BusPuzzle3D
     {
         private HumanMovementContext context;
         public bool IsLocalMode { get; private set; }
-
         private float nextRouteCheck;
         private int observedGridVersion = -1;
-        private Vector2Int observedGoal;
-        private bool routeDirectionValid;
-        private Vector3 currentFlowDirection;
-
+        private Vector2Int observedGoal, observedCell;
+        private bool routeTargetValid;
+        private Vector3 flowTarget;
+        private bool reportedBlock;
+        private Vector3 blockPosition;
+        private int blockVersion;
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
-
-        internal void Initialize(HumanMovementContext context)
-        {
-            this.context = context;
-        }
-
+        internal void Initialize(HumanMovementContext value) => context = value;
         public void ResetPath()
         {
-            nextRouteCheck = 0f;
-            routeDirectionValid = false;
+            nextRouteCheck = 0;
+            routeTargetValid = reportedBlock = false;
             IsLocalMode = false;
-            currentFlowDirection = Vector3.zero;
         }
-
-        // Bỏ ReportBlockedStep phức tạp của A*, Flow Field tự trôi qua lỗi
         internal void ReportBlockedStep()
         {
-            routeDirectionValid = false;
-            nextRouteCheck = 0f;
+            float threshold = Mathf.Max(.01f, Grid.WorldCellSize * .05f);
+            if (reportedBlock && blockVersion == Grid.Version &&
+                (context.Motor.Position - blockPosition).sqrMagnitude < threshold * threshold) return;
+            reportedBlock = true;
+            blockPosition = context.Motor.Position;
+            blockVersion = Grid.Version;
+            routeTargetValid = false;
+            nextRouteCheck = 0;
         }
-
         public Vector3 GetDesiredDirection()
         {
-            if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null)
-                return Vector3.zero;
-
-            var targetCell = Grid.WorldToCell(context.Target.ApproachPosition);
-
-            // Giữ lại hướng cũ nếu chưa đến kỳ hạn Check để tiết kiệm CPU
-            if (routeDirectionValid && GameSpeed.Time < nextRouteCheck
-                && observedGridVersion == Grid.Version && observedGoal == targetCell)
-                return currentFlowDirection;
-
-            currentFlowDirection = RecalculateDirection();
-
-            // Cập nhật Flow Field 10 lần/giây (0.1f) là quá đủ mượt
-            nextRouteCheck = GameSpeed.Time + .1f;
-            observedGridVersion = Grid.Version;
-            observedGoal = targetCell;
-            routeDirectionValid = currentFlowDirection.sqrMagnitude > .000001f;
-
-            return currentFlowDirection;
-        }
-
-        private Vector3 RecalculateDirection()
-        {
             if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
-
-            Vector3 position = context.Motor.Position;
-            Vector3 target = context.Target.ApproachPosition;
-
-            UpdateMovementMode(target);
-
-            // Giai đoạn Cắt Góc (Local Mode): Đi thẳng đến xe nếu không có tường
-            if (IsLocalMode)
-                return HumanMovementMath.FlatDirection(position, target);
-
-            Grid.Include(position);
-            Grid.Include(target);
-
-            // Giai đoạn Flow Field: Hỏi lưới lấy Vector chỉ hướng
-            if (context.Human.Owner.Pathfinder.TryGetFlowDirection(context.Human, position, target, out Vector3 flowDirection))
+            Vector3 position = context.Motor.Position, target = context.Target.ApproachPosition;
+            Vector2Int cell = Grid.WorldToCell(position), goal = Grid.WorldToCell(target);
+            if (!routeTargetValid || GameSpeed.Time >= nextRouteCheck || observedGridVersion != Grid.Version
+                || observedGoal != goal || observedCell != cell)
             {
-                if (HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(position + Vector3.up * .7f, flowDirection, Color.green);
-                return flowDirection;
+                IsLocalMode = context.Sensor.HasClearWallPath(target);
+                if (IsLocalMode) { flowTarget = target; routeTargetValid = true; }
+                else
+                {
+                    Grid.Include(position); Grid.Include(target);
+                    routeTargetValid = context.Human.Owner.Pathfinder.TryGetFlowTarget(context.Human, position, target, out flowTarget);
+                }
+                nextRouteCheck = GameSpeed.Time + .1f;
+                observedGridVersion = Grid.Version;
+                observedGoal = goal; observedCell = cell;
             }
-
-            return Vector3.zero; // Kẹt cứng không có lối thoát
+            if (!routeTargetValid) return Vector3.zero;
+            // Cache a destination, not an old heading; update from the current position every step.
+            Vector3 desired = HumanMovementMath.FlatDirection(position, IsLocalMode ? target : flowTarget);
+            if (HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(position + Vector3.up * .7f, desired, Color.green);
+            return desired;
         }
-
-        private void UpdateMovementMode(Vector3 target)
-        {
-            // Sensor bắn tia xem có nhìn thấy thẳng mặt chiếc xe không
-            bool useLocal = context.Sensor.HasClearWallPath(target);
-            if (useLocal == IsLocalMode) return;
-            ResetPath();
-            IsLocalMode = useLocal;
-        }
-
-        public float GetSteeringDistance()
-        {
-            if (context.Target == null) return 0f;
-            return HumanMovementMath.FlatDistance(context.Motor.Position, context.Target.ApproachPosition);
-        }
+        public float GetSteeringDistance() => context.Target != null
+            ? HumanMovementMath.FlatDistance(context.Motor.Position, context.Target.ApproachPosition) : 0;
     }
 }

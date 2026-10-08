@@ -35,6 +35,7 @@ namespace BusPuzzle3D
                 ValidateMotion();
                 ValidateCrowdIndices();
                 ValidateOrcaDynamics();
+                ValidateResponsibility();
                 ValidatePhysics();
                 ValidateCommit();
                 File.WriteAllText(report, "PASS: " + checks + " assertions. Shared routes, ORCA, motion, static wall safety, lifecycle and transform modes.");
@@ -94,6 +95,14 @@ namespace BusPuzzle3D
             // [FLOW FIELD UPDATE]: Kiểm tra hướng đi Flow Field thay vì dò mảng Waypoint
             Check(pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out Vector3 dir), "Own occupied start must be escapable.");
 
+            Check(pathfinder.TryGetFlowTarget(human, human.transform.position, goalWorld, out Vector3 exit), "Occupied own cell gets exit.");
+            Vector2Int exitCell = grid.WorldToCell(exit);
+            Check(Mathf.Abs(exitCell.x) <= 1 && Mathf.Abs(exitCell.y) <= 1 && exitCell != Vector2Int.zero,
+                "Flow escape returns immediate verified cell.");
+            Check(grid.CanTraverse(human.transform.position, exit, human), "Escape segment is traversable.");
+            Vector3 sameCellTarget = human.transform.position + Vector3.right * .2f;
+            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, sameCellTarget, out var inCellDirection)
+                && inCellDirection.x > .9f, "Same-cell goal retains direction until actual arrival.");
             var second = HumanAt(new Vector2Int(1, 0));
             Check(pathfinder.TryGetFlowDirection(second, second.transform.position, goalWorld, out _), "Second start shares the goal field.");
 
@@ -142,11 +151,11 @@ namespace BusPuzzle3D
             using var results = new NativeArray<float2>(2, Allocator.TempJob);
             for (int i = 0; i < 2; i++)
             {
-                var self = new HumanOrcaMath.Agent { Id = i, Radius = .3f,
+                var self = new HumanOrcaMath.Agent { Id = i, Radius = .3f, SnapshotIndex = i,
                     Position = new float2(i == 0 ? -.1f : .1f, 0) };
                 points[1 - i] = self;
                 requests[i] = new HumanAvoidanceJobs.Request { Agent = self, Start = i, Count = 1,
-                    MaxSpeed = 2, DeltaTime = .02f, Horizon = .8f };
+                    MaxSpeed = 2, DeltaTime = .02f, Horizon = .8f, OverlapRecoveryTime = .5f, MaxOverlapRecoverySpeed = 2 };
             }
             new HumanAvoidanceJobs.OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(2, 1).Complete();
             Check(results[0].x < 0 && results[1].x > 0, "Overlapping pair separates.");
@@ -212,6 +221,44 @@ namespace BusPuzzle3D
                 result = HumanOrcaMath.Solve(ref constrained, new float2(1, 1), 2, 2);
                 Check(math.all(math.isfinite(result)) && result.x <= .0001f && result.y <= .0001f,
                     "Crowd constraints cannot override static walls.");
+            }
+        }
+
+        private static void ValidateResponsibility()
+        {
+            FixedList4096Bytes<HumanOrcaMath.Line> wall = default, open = default;
+            wall.Add(HumanOrcaMath.WallConstraint(new float2(1, 0), 0, .25f));
+            var a = new HumanOrcaMath.Agent { Id = 1, Radius = .3f };
+            var b = new HumanOrcaMath.Agent { Id = 2, Radius = .3f, Position = new float2(.4f, 0) };
+            var correction = new float2(-.4f, 0);
+            float own = HumanOrcaMath.Responsibility(a, b, correction, ref wall, ref open, 2, 2);
+            float other = HumanOrcaMath.Responsibility(b, a, -correction, ref open, ref wall, 2, 2);
+            Check(own < .001f && other > .999f, "Agent against wall hands correction to free neighbour.");
+            Check(math.abs(own + other - 1) < 1e-5f, "Pair shares complementary responsibility.");
+            wall.Add(HumanOrcaMath.WallConstraint(new float2(-1, 0), 0, .25f));
+            Check(HumanOrcaMath.CorrectionCapacity(a, new float2(1, 0), ref wall, 2) == 0,
+                "Opposing walls must not cancel.");
+            Check(HumanOrcaMath.CorrectionCapacity(a, new float2(0, 1), ref wall, 2) > .99f,
+                "Agent can still slide along corridor.");
+            b.Position = new float2(1, 0); b.Velocity = new float2(.2f, 0);
+            Check(HumanOrcaMath.FollowingSpeed(a, b, new float2(2, 0), .8f) < 2, "Slower same-lane leader reduces preference.");
+            b.Position = new float2(1, .7f);
+            Check(HumanOrcaMath.FollowingSpeed(a, b, new float2(2, 0), .8f) == 2, "Adjacent row does not brake follower.");
+            b.Position = new float2(1, 0); b.Velocity = new float2(0, 1);
+            Check(HumanOrcaMath.FollowingSpeed(a, b, new float2(2, 0), .8f) == 2, "Crossing traffic is handled by ORCA.");
+            b.Velocity = new float2(-1, 0);
+            Check(HumanOrcaMath.FollowingSpeed(a, b, new float2(2, 0), .8f) == 2, "Opposing traffic is not a leader.");
+            var random = new System.Random(76);
+            for (int i = 0; i < 1000; i++)
+            {
+                FixedList4096Bytes<HumanOrcaMath.Line> wa = default, wb = default;
+                wa.Add(HumanOrcaMath.WallConstraint(new float2(1, 0), (float)random.NextDouble(), .25f));
+                wb.Add(HumanOrcaMath.WallConstraint(new float2(-1, 0), (float)random.NextDouble(), .25f));
+                a.Velocity = b.Velocity = float2.zero;
+                var u = new float2((float)random.NextDouble() * 4 - 2, (float)random.NextDouble() * 4 - 2);
+                float x = HumanOrcaMath.Responsibility(a, b, u, ref wa, ref wb, 2, 2);
+                float y = HumanOrcaMath.Responsibility(b, a, -u, ref wb, ref wa, 2, 2);
+                Check(math.abs(x + y - 1) < 1e-5f && x >= 0 && x <= 1, "Pair weight independent of traversal order.");
             }
         }
 

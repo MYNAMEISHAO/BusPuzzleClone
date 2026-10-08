@@ -163,7 +163,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
   maxSpeed: 4.5
-  minSpeed: 0.5
+  minSpeed: 0
   acceleration: 10
   startupDuration: 0.4
   rotationSpeed: 720
@@ -200,12 +200,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0145d63b9ad1f4d4d9e20c4b415083ec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
-  timeHorizon: 0.8
-  neighbourDistance: 3
-  maxNeighbours: 22
-  agentRadius: 0.35
+  timeHorizon: 1
+  neighbourDistance: 2
+  maxNeighbours: 20
+  agentRadius: 0.4
   overlapRecoveryTime: 0.8
-  maxOverlapRecoverySpeed: 1.5
+  maxOverlapRecoverySpeed: 1
 --- !u!114 &7879566316266636415
 MonoBehaviour:
   m_ObjectHideFlags: 0
