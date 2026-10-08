@@ -25,7 +25,7 @@ namespace BusPuzzle3D
             Motor = transform.GetComponent<HumanMovementMotor>();
             Motor.Initialize(this);
             Steering = transform.GetComponent<HumanSteeringSolver>();
-            Steering.Initialize(this);
+
             PathGuide = transform.GetComponent<HumanPathGuide>();
             PathGuide.Initialize(this);
         }

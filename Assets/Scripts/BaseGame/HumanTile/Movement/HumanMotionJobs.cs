@@ -79,7 +79,7 @@ namespace BusPuzzle3D
                         var item = pending[index];
                         var result = outputs[index];
                         if (!useTransformJobs) item.Motor.transform.SetPositionAndRotation(result.Position, result.Rotation);
-                        item.Motor.Commit(result, item.Input.Mode);
+                        item.Motor.Commit(result);
                     }
             }
             finally { Clear(); }

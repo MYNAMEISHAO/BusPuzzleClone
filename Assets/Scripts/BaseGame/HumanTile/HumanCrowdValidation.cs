@@ -34,9 +34,10 @@ namespace BusPuzzle3D
                 ValidatePaths();
                 ValidateMotion();
                 ValidateCrowdIndices();
+                ValidateOrcaDynamics();
                 ValidatePhysics();
                 ValidateCommit();
-                File.WriteAllText(report, "PASS: " + checks + " assertions. Shared routes, motion jobs, neighbour indices, physics batches, lifecycle and transform modes.");
+                File.WriteAllText(report, "PASS: " + checks + " assertions. Shared routes, ORCA, motion, static wall safety, lifecycle and transform modes.");
                 if (!Application.isBatchMode) EditorUtility.DisplayDialog("Crowd validation", "Passed " + checks + " checks.\n" + report, "OK");
             }
             catch (Exception error)
@@ -118,76 +119,94 @@ namespace BusPuzzle3D
             Check(pathfinder.TryBuildPath(human, Vector2Int.zero, Vector2Int.zero, path) && path.Count == 0, "Already at goal.");
         }
 
-        private static HumanMotionMath.Input MotionInput()
-        {
-            return new HumanMotionMath.Input { Position = new float3(1, 2, 3), Rotation = quaternion.identity,
-                Direction = new float3(0, 0, 1), Best = new float3(0, 0, 1), Desired = new float3(0, 0, 1),
-                DeltaTime = .02f, Allowed = 100f, SteeringDistance = 100f, Clearance = 1f,
-                MaxSpeed = 5f, MinSpeed = .8f, Acceleration = 8f, StartupDuration = .2f,
-                RotationSpeed = 720f, DirectionSmooth = 12f, MaxAngle = 170f, TurnSlow = .6f, ObstacleSlow = .8f, Mode = 1 };
-        }
+        private static HumanMotionMath.Input MotionInput() => new HumanMotionMath.Input {
+            Position = new float3(1, 2, 3), Velocity = new float3(0, 0, 2), Rotation = quaternion.identity,
+            DeltaTime = .02f, Allowed = 100, RotationSpeed = 720 };
         private static void ValidateMotion()
         {
-            const int count = 512;
-            using var inputsOwner = new NativeArray<HumanMotionMath.Input>(count, Allocator.TempJob);
-            var inputs = inputsOwner;
-            using var outputs = new NativeArray<HumanMotionMath.Output>(count, Allocator.TempJob);
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < 100; i++)
             {
-                var data = MotionInput();
-                float yaw = math.radians(i * 37f);
-                data.Best = new float3(math.sin(yaw), 0, math.cos(yaw));
-                data.Allowed = i % 9 * .007f;
-                data.SteeringDistance = i % 7 * .01f;
-                data.Speed = i % 6;
-                data.Startup = i % 3 == 0 ? 0f : 1f;
-                data.Mode = i % 2 + 1;
-                inputs[i] = data;
+                var input = MotionInput(); input.Allowed = i * .0005f;
+                var result = HumanMotionMath.Evaluate(input);
+                Check(result.Distance <= input.Allowed + 1e-6f, "Wall cap respected.");
+                Check(math.abs(result.Position.y - input.Position.y) < 1e-6f, "Height preserved.");
+                Check(math.distance(result.Velocity * input.DeltaTime, result.Position - input.Position) < 1e-6f, "Snapshot velocity is actual displacement.");
             }
-            new HumanMotionJobs.MotionJob { Inputs = inputs, Outputs = outputs }.Schedule(count, 16).Complete();
-            for (int i = 0; i < count; i++)
-            {
-                var data = inputs[i];
-                var result = outputs[i];
-                Check(math.all(math.isfinite(result.Position)) && math.all(math.isfinite(result.Rotation.value)), "Finite motion output.");
-                Check(result.Distance <= data.Allowed + 1e-6f && result.Distance <= data.SteeringDistance + 1e-6f, "Motion cannot exceed wall or waypoint clearance.");
-                Check(math.abs(result.Position.y - data.Position.y) < 1e-6f, "Planar travel preserves height.");
-                float angle = math.degrees(2f * math.acos(math.clamp(math.abs(math.dot(result.Rotation.value, data.Rotation.value)), 0f, 1f)));
-                Check(angle <= data.RotationSpeed * data.DeltaTime + .01f, "Rotation is bounded per step.");
-                var expected = HumanMotionMath.Evaluate(data);
-                Check(math.distance(result.Position, expected.Position) < .00001f, "Scheduled motion matches scalar reference.");
-            }
-            var initial = HumanMotionMath.Evaluate(MotionInput());
-            Check(initial.Speed > 0f && initial.Speed < .8f, "Startup must not force minimum run speed.");
-            var paused = MotionInput(); paused.DeltaTime = 0f;
-            Check(math.distance(HumanMotionMath.Evaluate(paused).Position, paused.Position) == 0f, "Paused motion stays still.");
-            var opposite = HumanMotionMath.BlendDirection(new float3(0, 0, 1), new float3(0, 0, -1), 12f, .02f);
-            Check(math.all(math.isfinite(opposite)) && math.abs(math.length(opposite) - 1f) < .00001f, "Opposite headings remain normalized.");
         }
-
         private static void ValidateCrowdIndices()
         {
-            using var pointsOwner = new NativeArray<HumanAvoidanceJobs.Neighbour>(2, Allocator.TempJob);
-            var points = pointsOwner;
-            using var indicesOwner = new NativeArray<int>(2, Allocator.TempJob);
-            var indices = indicesOwner;
             using var requestsOwner = new NativeArray<HumanAvoidanceJobs.Request>(2, Allocator.TempJob);
             var requests = requestsOwner;
-            using var results = new NativeArray<HumanAvoidanceJobs.Result>(2, Allocator.TempJob);
-            using var crowd = new NativeArray<float>(10, Allocator.TempJob);
-            points[0] = new HumanAvoidanceJobs.Neighbour { Id = 1, Position = new float3(-.1f, 0, 0) };
-            points[1] = new HumanAvoidanceJobs.Neighbour { Id = 2, Position = new float3(.1f, 0, 0) };
-            indices[0] = 1; indices[1] = 0;
-            for (int i = 0; i < 2; i++) requests[i] = new HumanAvoidanceJobs.Request
+            using var pointsOwner = new NativeArray<HumanOrcaMath.Agent>(2, Allocator.TempJob);
+            var points = pointsOwner;
+            using var results = new NativeArray<float2>(2, Allocator.TempJob);
+            for (int i = 0; i < 2; i++)
             {
-                Origin = points[i].Position, Id = points[i].Id, Heading = new float3(0, 0, 1), Desired = new float3(0, 0, 1),
-                Start = i, Count = 1, SampleStart = i * 5, SampleCount = 5, MaxAngle = 170f,
-                SeparationRadius = 1f, CrowdRadius = 1f, CrowdDistance = 0f, PushDistance = .6f
-            };
-            new HumanAvoidanceJobs.CrowdJob { Requests = requests, Neighbours = points, Indices = indices, Results = results, Crowd = crowd }.Schedule(2, 1).Complete();
-            Check(results[0].Push.x < 0 && results[1].Push.x > 0, "Shared indices retain opposite push directions.");
-            Check(math.length(results[0].Push + results[1].Push) < .00001f, "Pair push stays symmetric.");
-            for (int i = 0; i < 10; i++) Check(math.abs(crowd[i] - .5f) < .00001f, "Crowd scores use indexed neighbours.");
+                var self = new HumanOrcaMath.Agent { Id = i, Radius = .3f,
+                    Position = new float2(i == 0 ? -.1f : .1f, 0) };
+                points[1 - i] = self;
+                requests[i] = new HumanAvoidanceJobs.Request { Agent = self, Start = i, Count = 1,
+                    MaxSpeed = 2, DeltaTime = .02f, Horizon = .8f };
+            }
+            new HumanAvoidanceJobs.OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(2, 1).Complete();
+            Check(results[0].x < 0 && results[1].x > 0, "Overlapping pair separates.");
+            Check(math.length(results[0] + results[1]) < 1e-5f, "Reciprocal pair is symmetric.");
+            Check(math.length(results[0]) <= 2.00001f, "Infeasible constraints respect speed bound.");
+        }
+
+        private static float2 SolvePair(HumanOrcaMath.Agent self, HumanOrcaMath.Agent other, float2 preferred)
+        {
+            FixedList4096Bytes<HumanOrcaMath.Line> lines = default;
+            lines.Add(HumanOrcaMath.Constraint(self, other, .8f, .02f));
+            return HumanOrcaMath.Solve(ref lines, preferred, 2f);
+        }
+        private static void ValidateOrcaDynamics()
+        {
+            FixedList4096Bytes<HumanOrcaMath.Line> walls = default;
+            walls.Add(HumanOrcaMath.WallConstraint(new float2(-1, 0), 0, .25f));
+            var sliding = HumanOrcaMath.Solve(ref walls, new float2(1, 1), 2, 1);
+            Check(sliding.x <= .0001f && sliding.y > .9f, "Wall constraint preserves tangential travel.");
+            walls.Add(HumanOrcaMath.WallConstraint(new float2(0, -1), 0, .25f));
+            var corner = HumanOrcaMath.Solve(ref walls, new float2(1, 1), 2, 2);
+            Check(corner.x <= .0001f && corner.y <= .0001f, "Closed corner remains blocked.");
+            var a = new HumanOrcaMath.Agent { Id = 1, Radius = .3f, Position = new float2(-1, 0), Velocity = new float2(1, 0) };
+            var b = new HumanOrcaMath.Agent { Id = 2, Radius = .3f, Position = new float2(1, 0), Velocity = new float2(-1, 0) };
+            for (int i = 0; i < 200; i++)
+            {
+                var va = SolvePair(a, b, new float2(1, 0));
+                var vb = SolvePair(b, a, new float2(-1, 0));
+                a.Velocity = va; b.Velocity = vb;
+                a.Position += va * .02f; b.Position += vb * .02f;
+                Check(math.distance(a.Position, b.Position) >= .599f, "Opposing agents do not intersect.");
+            }
+            Check(a.Position.x > 0 && b.Position.x < 0, "Symmetric head-on pair passes rather than deadlocks.");
+            a.Position = b.Position = float2.zero; a.Velocity = b.Velocity = float2.zero;
+            var first = SolvePair(a, b, float2.zero); var second = SolvePair(b, a, float2.zero);
+            Check(math.all(math.isfinite(first)) && math.length(first) > 0, "Coincident agents get finite escape velocities.");
+            Check(math.length(first + second) < 1e-5f, "Coincident agents escape in opposite directions.");
+            a.Position = float2.zero; b.Position = new float2(1, 0);
+            a.Velocity = b.Velocity = new float2(1, 0);
+            Check(math.distance(SolvePair(a, b, a.Velocity), a.Velocity) < 1e-5f, "Free same-direction following does not slow.");
+            var random = new System.Random(42);
+            for (int n = 0; n < 1000; n++)
+            {
+                FixedList4096Bytes<HumanOrcaMath.Line> lines = default;
+                a.Position = float2.zero; a.Velocity = new float2(.2f, .4f);
+                for (int j = 0; j < 16; j++)
+                {
+                    b.Id = j + 2;
+                    b.Position = new float2((float)random.NextDouble() * 4 - 2, (float)random.NextDouble() * 4 - 2);
+                    b.Velocity = new float2((float)random.NextDouble() * 2 - 1, (float)random.NextDouble() * 2 - 1);
+                    lines.Add(HumanOrcaMath.Constraint(a, b, .8f, .02f));
+                }
+                var result = HumanOrcaMath.Solve(ref lines, new float2(1, 0), 2);
+                Check(math.all(math.isfinite(result)) && math.length(result) <= 2.0001f, "Dense infeasible solve remains finite and bounded.");
+                var constrained = walls;
+                for (int j = 0; j < lines.Length; j++) constrained.Add(lines[j]);
+                result = HumanOrcaMath.Solve(ref constrained, new float2(1, 1), 2, 2);
+                Check(math.all(math.isfinite(result)) && result.x <= .0001f && result.y <= .0001f,
+                    "Crowd constraints cannot override static walls.");
+            }
         }
 
         private static HumanMovementContext ContextFixture(out GameObject root)
@@ -222,14 +241,22 @@ namespace BusPuzzle3D
             box.size = new Vector3(2f, 2f, .1f);
             wall.SetActive(true);
             Physics.SyncTransforms();
-            using var batch = new HumanPhysicsBatch();
-            batch.Add(context.Sensor, Vector3.forward, 4f, false);
-            batch.Add(context.Sensor, Vector3.back, 1f, false);
-            batch.Run();
             float expected = context.Sensor.GetAllowedDistance(Vector3.forward, 4f);
             Check(expected > 0f && expected < 2f, "Thin wall detected.");
-            Check(Mathf.Abs(batch[0] - expected) < .001f, "Batch wall clearance matches synchronous cast.");
-            Check(Mathf.Abs(batch[1] - 1f) < .001f, "Clear probe retains requested distance.");
+            Check(context.Sensor.GetAllowedDistance(Vector3.back, 1f) > .99f, "Clear probe retains distance.");
+            wall.transform.position = root.transform.position + new Vector3(0, context.Sensor.ScaledProbeHeight, .6f);
+            Physics.SyncTransforms();
+            var walls = context.Sensor.CollectWallConstraints(.02f);
+            Check(walls.Length > 0, "Nearby static collider supplies velocity constraints.");
+            var safeVelocity = HumanOrcaMath.Solve(ref walls, new float2(1, 5), 5, walls.Length);
+            Check(safeVelocity.y < 5 && safeVelocity.x > .5f, "Static collider slows approach while allowing tangent travel.");
+            Set(context.PathGuide, "nextRetryTime", GameSpeed.Time + .5f);
+            context.PathGuide.ReportBlockedStep();
+            var retry = typeof(HumanPathGuide).GetField("nextRetryTime", BindingFlags.NonPublic | BindingFlags.Instance);
+            Check((float)retry.GetValue(context.PathGuide) == 0f, "First blocked step wakes route retry immediately.");
+            Set(context.PathGuide, "nextRetryTime", GameSpeed.Time + .5f);
+            context.PathGuide.ReportBlockedStep();
+            Check((float)retry.GetValue(context.PathGuide) > GameSpeed.Time, "Repeated stationary block does not bypass retry throttle.");
             wall.SetActive(false);
         }
 
@@ -239,8 +266,8 @@ namespace BusPuzzle3D
             root.SetActive(true);
             var input = MotionInput();
             input.Position = root.transform.position;
-            input.Startup = 1f;
-            input.Speed = 2f;
+
+
             input.Allowed = .03f;
             using var batch = new HumanMotionJobs();
             var versionField = typeof(HumanMovementMotor).GetField("motionVersion", BindingFlags.NonPublic | BindingFlags.Instance);

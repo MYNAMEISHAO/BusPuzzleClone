@@ -18,6 +18,14 @@ namespace BusPuzzle3D
         private bool hasPath;
         public bool IsLocalMode { get; private set; }
         private float nextRetryTime;
+        private float nextRouteCheck;
+        private int observedGridVersion = -1;
+        private Vector2Int observedGoal;
+        private bool routeDirectionValid;
+        private bool wallBlocked;
+        private bool reportedBlock;
+        private Vector3 lastBlockPosition;
+        private int lastBlockVersion = -1;
         private float bestDistance = float.MaxValue;
         private float lastProgressTime;
 
@@ -31,6 +39,9 @@ namespace BusPuzzle3D
 
         public void ResetPath()
         {
+            nextRouteCheck = 0f;
+            routeDirectionValid = false;
+            wallBlocked = reportedBlock = false;
             IsLocalMode = false;
             path.Clear();
             recovery.Clear();
@@ -42,7 +53,41 @@ namespace BusPuzzle3D
             ResetProgress();
         }
 
+        internal void ReportBlockedStep()
+        {
+            wallBlocked = true;
+            Vector3 position = context.Motor.Position;
+            float progress = Mathf.Max(.01f, ReachDistance * .5f);
+            if (reportedBlock && lastBlockVersion == Grid.Version
+                && (position - lastBlockPosition).sqrMagnitude < progress * progress) return;
+            reportedBlock = true;
+            lastBlockPosition = position;
+            lastBlockVersion = Grid.Version;
+            routeDirectionValid = false;
+            nextRouteCheck = nextRetryTime = 0f;
+        }
+
         public Vector3 GetDesiredDirection()
+        {
+            if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null)
+                return Vector3.zero;
+            var targetCell = Grid.WorldToCell(context.Target.ApproachPosition);
+            bool reached = !IsLocalMode && hasPath &&
+                ((recoveryIndex < recovery.Count && DistanceTo(recovery[recoveryIndex]) <= ReachDistance)
+                || (recoveryIndex >= recovery.Count && pathIndex < path.Count && DistanceTo(path[pathIndex]) <= ReachDistance));
+            if (routeDirectionValid && !reached && GameSpeed.Time < nextRouteCheck
+                && observedGridVersion == Grid.Version && observedGoal == targetCell)
+                return HumanMovementMath.FlatDirection(context.Motor.Position,
+                    IsLocalMode ? context.Target.ApproachPosition : GetWaypoint());
+            Vector3 desired = RecalculateDirection();
+            nextRouteCheck = GameSpeed.Time + .1f;
+            observedGridVersion = Grid.Version;
+            observedGoal = targetCell;
+            routeDirectionValid = desired.sqrMagnitude > .000001f;
+            return desired;
+        }
+
+        private Vector3 RecalculateDirection()
         {
             if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
             Vector3 position = context.Motor.Position;
@@ -103,7 +148,9 @@ namespace BusPuzzle3D
                 bestDistance = distance;
                 lastProgressTime = GameSpeed.Time;
             }
-            bool blocked = !Grid.CanTraverse(position, waypoint, context.Human);
+            bool blocked = !Grid.CanTraverse(position, waypoint, context.Human)
+                || (wallBlocked && !CanMoveDirectly(waypoint));
+            wallBlocked = false;
             bool stalled = GameSpeed.Time - lastProgressTime > 1.5f;
             if (blocked || stalled)
             {
@@ -113,7 +160,7 @@ namespace BusPuzzle3D
                 bool recovered = BuildPath(waypointCell, recovery);
                 recoveryIndex = 0;
                 ResetProgress();
-                context.Motor.Stop();
+
                 if (!recovered) return Vector3.zero;
                 waypoint = GetWaypoint();
             }

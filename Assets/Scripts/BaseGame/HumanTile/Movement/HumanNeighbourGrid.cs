@@ -9,7 +9,8 @@ namespace BusPuzzle3D
         internal struct Neighbour
         {
             public TileHuman Human;
-            public Vector3 Position;
+            public Vector3 Position, Velocity;
+            public float Radius;
             public int Layers;
             public int Id;
         }

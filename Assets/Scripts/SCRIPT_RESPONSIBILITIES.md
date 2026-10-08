@@ -27,35 +27,21 @@
 
 ## Human
 
-| Nhóm | Script | Trách nhiệm |
-|---|---|---|
-| Vòng đời | `TileHuman`, `TileHumanContainer`, `IHumanState`, `IdleState`, `RunState` | Trạng thái chờ/chạy/boarding, đăng ký grid, đếm người và pooling. |
-| Tìm đường | `HumanNavigationGrid`, `HumanGridPathfinder`, `HumanPathGuide` | Ô bị chặn, cache đường đi, waypoint và chuyển sang đi trực tiếp khi không có Wall. |
-| Bố cục | `HumanGridLayout` | Chia vùng MapBase thành size × size ô; tính vị trí, chiều rộng/dài ô và scale Human vừa ô. Runtime và preview dùng chung. |
-| Né | `HumanAvoidanceSensor`, `HumanSteeringSolver` | Dò vật cản/overlap, thử bước thoát và chấm điểm hướng né. |
-| Di chuyển | `HumanLocalMovement`, `HumanMovementMotor` | Điều phối cooldown/thoát overlap; tốc độ, quay và bước di chuyển. |
+- Grid/navigation, spawn, wave selection and boarding remain in their existing components.
+- HumanPathGuide supplies preferred directions from the shared grid paths. Reached waypoints advance immediately; expensive route visibility refreshes run at most every 0.1 game seconds unless the grid/goal changes or a waypoint is reached. Successful route recovery no longer resets the motor.
+- HumanSteeringSolver now contains only ORCA settings (same component GUID retained for prefab compatibility): timeHorizon, neighbourDistance, maxNeighbours (1–32), agentRadius. Distances scale with the spawned Human root, including parent scale.
+- HumanNeighbourGrid supplies one spatial snapshot per physics step. Nearest neighbours are selected deterministically before the job.
+- HumanAvoidanceJobs runs HumanOrcaMath in Burst jobs each physics step, including the first departure step. Each moving Human takes half of the pairwise correction. The 2D linear program selects a velocity closest to the preferred velocity, with a bounded fallback for infeasible dense/overlapping cases.
+- HumanAvoidanceSensor now handles static Wall/grid safety only. Idle Humans remain Walls. Physics runs on the main thread, separate from the numerical ORCA solve. Nearby static collider surfaces now supply local velocity half-planes before the ORCA solve. These have priority over moving-agent constraints. This is a local closest-surface approximation, not full polygon-obstacle ORCA; a final Physics/grid step check remains. Wall-limited preferred or actual steps wake route guidance on the next tick, throttled until position or grid changes; grid changes already clear failed-route retry timers. Dense corner cases still require Play Mode testing.
+- HumanMovementMotor ramps preferred walking speed, accepts the ORCA velocity without post-smoothing its heading, checks its actual step against static obstacles, and queues movement. Old directional sampling, separation, soft push, escape sampling, cast cache, and slowdown settings have been removed. HumanPhysicsBatch was retired.
+- HumanMotionJobs/HumanMotionMath apply the safe displacement and smooth facing. Velocity published to the next ORCA snapshot is the actual committed displacement per game second. Lifecycle/version checks reject stale results after Stop/boarding/pooling.
+- HumanUpdateManager orders simulation, ORCA, motion, then visual sampling. Transform Job application remains optional and off by default.
 
-| Hỗ trợ | `HumanMovementContext`, `HumanMovementMath`, `HumanMovementDebug` | Dữ liệu chung, phép tính và hiển thị đường dò trong Scene; không ghi Console. |
-| Hiển thị | `HumanVisual`, `HumanName` | Animation người và nhãn You. |
+Profiler markers: Human.ORCA.Batch, Human.Path.SharedDistanceField, Human.Motion.Compute, Human.Motion.ApplyMainThread, Human.Motion.ApplyTransformJob.
 
-Prefab Human gắn các component di chuyển riêng, do HumanLocalMovement điều phối. HumanAvoidanceJobs gom lượt quét thành batch Jobs/Burst; kết quả được áp dụng trước HumanVisual. HumanMovementContext chỉ giữ tham chiếu và trạng thái chung.
+ORCA formulation reference: https://gamma-web.iacs.umd.edu/ORCA/
 
-### Pipeline đám đông
-
-- `HumanUpdateManager`: tick Human đang chạy/boarding, gọi batch né, batch chuyển động rồi lấy mẫu hiển thị; visual Idle ổn định được ngủ và đánh thức khi đổi trạng thái/GameSpeed.
-- `HumanAvoidanceJobs`: một mảng vị trí/ID chung trong batch, mỗi Human giữ dải chỉ số hàng xóm; Burst tính separation, push và điểm crowd. Batch phía trước quyết định có cần thử hướng hay không.
-- `HumanPhysicsBatch`: batch các hướng né rồi các hướng tách ngang. Main thread xử lý grid trong lúc SpherecastCommand chạy. Collider cần bỏ qua dùng lại phép cast nhiều hit để không bỏ sót Wall phía sau.
-- `HumanGridPathfinder`: trường khoảng cách BFS dùng chung theo đích, grid version và bounds. Human dựng waypoint bằng cách đi xuống trường khoảng cách; A* còn dùng cho đích bị chiếm có ngoại lệ riêng cho Human.
-- `HumanMotionJobs`: Burst tính hướng, tăng tốc, giới hạn waypoint/vật cản và góc quay; chỉ ghi Transform sau khi tất cả kết quả hoàn tất và kiểm tra vòng đời. Boarding vẫn do TileHuman quản lý.
-- `HumanMovementMotor`: giữ trạng thái tốc độ, vị trí dự kiến và kiểm tra an toàn; không ghi root giữa vòng lặp đám đông. Điểm bắt đầu cast bao gồm bước push dự kiến đã được kiểm tra.
-
-`Apply Transforms In Job` trên HumanUpdateManager mặc định tắt: phần tính toán vẫn chạy Job, phần ghi root dùng SetPositionAndRotation trên main thread. Bật để đo so sánh Transform Job; các Human chung root không được đảm bảo phân phối việc ghi Transform trên nhiều worker. Không tách hierarchy hay sửa prefab để ép chạy song song.
-
-Các marker Profiler: `Human.Avoidance.Batch`, `Human.Physics.DirectionBatch`, `Human.Path.SharedDistanceField`, `Human.Motion.Compute`, `Human.Motion.ApplyMainThread`, `Human.Motion.ApplyTransformJob`. Đo sau warm-up, cùng level/số Human trên điện thoại; không suy ra FPS từ thời gian biên dịch C#.
-
-Menu `Tools/Bus Puzzle/Validate Crowd Pipeline` chạy kiểm tra trong scene tạm (ngoài Play Mode), báo cáo ở `%TEMP%/BusPuzzleCrowdValidation.txt`: đường bị chặn/mở, nhiều điểm đầu chung đích, mở rộng bounds, giới hạn bước/quay, startup, Job crowd với chỉ số chung, batch Physics và hai chế độ ghi Transform, từ chối kết quả cũ sau Stop.
-
-Kích thước vùng Human lấy từ BoxCollider của MapBase (size, center và Transform scale), không dùng distance của LevelData. Ô có thể là chữ nhật; Human giữ tỷ lệ đồng đều, collider chiếm tối đa 95% cạnh giới hạn của ô. HumanMapPainterWindow.Preview dùng cùng HumanGridLayout để hiển thị đúng vị trí và kích thước khi chạy.
+Tools/Bus Puzzle/Validate Crowd Pipeline contains grid, ORCA pair, static cast, motion and stale-commit checks in a temporary scene. Compilation and standalone numeric tests do not validate Unity Burst execution, native Physics, Play Mode or mobile FPS. Test narrow exits, parallel rows, opposing traffic, boarding and level reload on device.
 
 ## UI, dịch vụ và Editor
 
@@ -73,7 +59,7 @@ Kích thước vùng Human lấy từ BoxCollider của MapBase (size, center v�
 - Xóa `CarBumpState`, `UnityPool` và `BaseBooster` không còn tham chiếu; xóa kèm `.meta` sau khi kiểm tra scene/prefab.
 - Bỏ log Console, các khối `Logging disabled`, biến chỉ phục vụ log và hàm Warning không làm gì.
 - Bỏ setting đâm xe bằng code cũ, tốc độ xoay xe không dùng, curve xoay Human không dùng, palette/TextMesh cũ và các callback UI cũ không có liên kết.
-- Bỏ phép tính penetration có kết quả không được sử dụng; bỏ nhánh giảm tốc đám đông luôn nhận số lượng 0. Giữ nguyên chấm điểm né đám đông.
+- Bỏ phép tính penetration có kết quả không được sử dụng; bỏ nhánh giảm tốc đám đông luôn nhận số lượng 0. Chấm điểm né đám đông sau đó đã được thay bằng ORCA.
 - Bỏ dữ liệu Level chỉ được ghi mà không được đọc, số slot tối đa chưa sử dụng và sự kiện trạng thái không có bên đăng ký.
 - Sửa dọn hàng xe/pooling, tránh tạo lặp parking pad, bỏ spawn Human cho ô trống và đặt cờ khởi tạo UIManager sau khi nạp prefab.
 
