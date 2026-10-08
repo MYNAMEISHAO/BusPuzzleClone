@@ -92,7 +92,7 @@ GameObject:
   - component: {fileID: 7980724458704400186}
   - component: {fileID: 8093177053373467074}
   - component: {fileID: 7879566316266636415}
-  - component: {fileID: 6124033967995422262}
+  - component: {fileID: 2648023478074253393}
   m_Layer: 0
   m_Name: Human_Tile
   m_TagString: Untagged
@@ -162,7 +162,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b29619a6bd670e4ca7688c2082a5918, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
-  maxSpeed: 4
+  maxSpeed: 4.5
   minSpeed: 0.5
   acceleration: 10
   startupDuration: 0.4
@@ -179,7 +179,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2c8797a8eb95854c91a5a88bfbe8d12, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
-  probeRadius: 0.15
+  probeRadius: 0.2
   probeHeight: 0.15
   humanMask:
     serializedVersion: 2
@@ -187,7 +187,7 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 384
-  collisionSkin: 0.03
+  collisionSkin: 0.05
 --- !u!114 &8093177053373467074
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -203,9 +203,9 @@ MonoBehaviour:
   timeHorizon: 0.8
   neighbourDistance: 3
   maxNeighbours: 22
-  agentRadius: 0.45
-  overlapRecoveryTime: 0.7
-  maxOverlapRecoverySpeed: 2
+  agentRadius: 0.35
+  overlapRecoveryTime: 0.8
+  maxOverlapRecoverySpeed: 1.5
 --- !u!114 &7879566316266636415
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -218,9 +218,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1e5068b14c14ba946afb72b3839764db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanPathGuide
-  waypointReachDistance: 0.12
---- !u!65 &6124033967995422262
-BoxCollider:
+--- !u!136 &2648023478074253393
+CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -237,9 +236,11 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1, y: 1.5160537, z: 1}
-  m_Center: {x: 0, y: 0.77679384, z: 0}
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 2.341837
+  m_Direction: 1
+  m_Center: {x: 0, y: 0.67091846, z: -0}
 --- !u!1 &2706573635427991955
 GameObject:
   m_ObjectHideFlags: 0

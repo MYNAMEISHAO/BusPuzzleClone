@@ -9,6 +9,7 @@ namespace BusPuzzle3D
             public float2 Position, Velocity;
             public float Radius;
             public int Id;
+            public bool IsNearWall; // Thêm cờ trạng thái
         }
         internal struct Line { public float2 Point, Direction; }
         private const float Epsilon = 1e-6f;
@@ -71,7 +72,25 @@ namespace BusPuzzle3D
                 correction = correctionMag * unit;
             }
             // Mỗi Human tự chịu một nửa trách nhiệm hiệu chỉnh (correction * 0.5f)
-            return new Line { Point = self.Velocity + correction * .5f, Direction = direction };
+            float weight = 0.5f;
+            float mySpeedSq = math.lengthsq(self.Velocity);
+            float otherSpeedSq = math.lengthsq(other.Velocity);
+            float myApproach = math.dot(self.Velocity, p);
+            float otherApproach = math.dot(other.Velocity, -p);
+            float speedThresholdSq = 0.01f;
+
+            if (mySpeedSq > otherSpeedSq + speedThresholdSq && myApproach > 0)
+            {
+                // Mình là kẻ húc. Nạn nhân là other. Chỉ gánh 100% lực nếu nạn nhân sát tường.
+                if (other.IsNearWall) weight = 1.0f;
+            }
+            else if (otherSpeedSq > mySpeedSq + speedThresholdSq && otherApproach > 0)
+            {
+                // Họ là kẻ húc. Mình là nạn nhân. Chỉ gánh 0% lực nếu mình sát tường.
+                if (self.IsNearWall) weight = 0.0f;
+            }
+
+            return new Line { Point = self.Velocity + correction * weight, Direction = direction };
         }
 
         // ... (Giữ nguyên OnLine, LinearProgram, WallConstraint) ...

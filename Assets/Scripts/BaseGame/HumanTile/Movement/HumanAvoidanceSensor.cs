@@ -17,6 +17,7 @@ namespace BusPuzzle3D
         private HumanMovementContext context;
         private int wallMask;
         private bool tracking;
+        public bool IsNearWall { get; private set; } // Khai báo property
         private readonly Collider[] overlapBuffer = new Collider[64];
         private readonly RaycastHit[] hitBuffer = new RaycastHit[64];
         // Static constraints are captured on the main thread, then solved with
@@ -46,9 +47,10 @@ namespace BusPuzzle3D
                 float distance = away.magnitude;
                 if (distance < .00001f) { AddStopConstraints(ref lines); break; }
                 var normal = new Unity.Mathematics.float2(away.x / distance, away.z / distance);
-                float clearance = Mathf.Max(0, distance - ScaledProbeRadius - ScaledCollisionSkin);
+                float clearance = Mathf.Max(0, distance - ScaledProbeRadius - ScaledCollisionSkin); 
                 lines.Add(HumanOrcaMath.WallConstraint(normal, clearance, horizon));
             }
+            IsNearWall = lines.Length > 0;
             return lines;
         }
         private static void AddStopConstraints(ref Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> lines)
@@ -89,7 +91,7 @@ namespace BusPuzzle3D
                 || human.CurrentState != human.RunState) return false;
             entry = new HumanNeighbourGrid.Neighbour { Human = human, Position = context.Transform.position,
                 Velocity = context.Motor.Velocity, Radius = AgentRadius, Layers = 1 << human.gameObject.layer,
-                Id = context.HumanId };
+                Id = context.HumanId, IsNearWall = this.IsNearWall };
             return true;
         }
         public bool HasClearWallPath(Vector3 target)

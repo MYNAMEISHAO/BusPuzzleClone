@@ -118,7 +118,8 @@ namespace BusPuzzle3D
         }
         public bool CanDispatchTo(Car car)
         {
-            return CanStartForCar(car) && owner.Pathfinder.HasPath(this, car.ApproachPosition);
+            // [FLOW FIELD UPDATE]: Dùng TryGetFlowDirection thay vì HasPath của A*
+            return CanStartForCar(car) && owner.Pathfinder.TryGetFlowDirection(this, transform.position, car.ApproachPosition, out _);
         }
 
         private bool CanStartForCar(Car car)
@@ -142,7 +143,7 @@ namespace BusPuzzle3D
         {
             if (!CanStartForCar(car)) return false;
             if (owner.NavigationGrid.BlockingVersion != blockingVersion &&
-                !owner.Pathfinder.HasPath(this, car.ApproachPosition)) return false;
+                !owner.Pathfinder.TryGetFlowDirection(this, transform.position, car.ApproachPosition, out _)) return false;
             if (!car.TryReserveSeat(this)) return false;
             TargetCar = car;
             isClear = true;

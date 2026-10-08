@@ -1,4 +1,4 @@
-#if UNITY_EDITOR
+﻿#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -89,15 +89,18 @@ namespace BusPuzzle3D
             var pathfinder = new HumanGridPathfinder(grid);
             var human = HumanAt(Vector2Int.zero);
             grid.SetWall(human, true);
-            var path = new List<Vector2Int>();
-            var goal = new Vector2Int(4, 4);
-            Check(pathfinder.TryBuildPath(human, Vector2Int.zero, goal, path), "Own occupied start must be escapable.");
-            Check(path.Count == 8 && path[path.Count - 1] == goal, "Shared field shortest route.");
+            Vector3 goalWorld = grid.CellWorld(new Vector2Int(4, 4), 0f);
+
+            // [FLOW FIELD UPDATE]: Kiểm tra hướng đi Flow Field thay vì dò mảng Waypoint
+            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out Vector3 dir), "Own occupied start must be escapable.");
+
             var second = HumanAt(new Vector2Int(1, 0));
-            Check(pathfinder.TryBuildPath(second, new Vector2Int(1, 0), goal, path) && path.Count == 7, "Second start shares the goal field.");
+            Check(pathfinder.TryGetFlowDirection(second, second.transform.position, goalWorld, out _), "Second start shares the goal field.");
+
             var fields = (System.Collections.IDictionary)typeof(HumanGridPathfinder)
                 .GetField("reachableByGoal", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pathfinder);
             Check(fields.Count == 1, "One field per unchanged goal.");
+
             var blockers = new List<TileHuman>();
             foreach (var offset in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
             {
@@ -105,18 +108,15 @@ namespace BusPuzzle3D
                 blockers.Add(blocker);
                 grid.SetWall(blocker, true);
             }
-            Check(!pathfinder.TryBuildPath(human, Vector2Int.zero, goal, path) && path.Count == 0, "Enclosed start must fail after invalidation.");
+            Check(!pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out _), "Enclosed start must fail after invalidation.");
+
             grid.SetWall(blockers[0], false);
-            Check(pathfinder.TryBuildPath(human, Vector2Int.zero, goal, path), "Opening an exit invalidates failed field.");
-            Vector2Int previous = Vector2Int.zero;
-            foreach (var cell in path)
-            {
-                Check(grid.IsWalkable(cell, human) && Mathf.Abs(cell.x - previous.x) + Mathf.Abs(cell.y - previous.y) == 1, "Route crosses only adjacent walkable cells.");
-                previous = cell;
-            }
+            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out _), "Opening an exit invalidates failed field.");
+
             grid.Include(new Vector3(20, 0, 20));
-            Check(pathfinder.TryBuildPath(human, Vector2Int.zero, new Vector2Int(20, 20), path), "Bounds expansion supports a new goal.");
-            Check(pathfinder.TryBuildPath(human, Vector2Int.zero, Vector2Int.zero, path) && path.Count == 0, "Already at goal.");
+            Vector3 farGoal = grid.CellWorld(new Vector2Int(20, 20), 0f);
+            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, farGoal, out _), "Bounds expansion supports a new goal.");
+            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, human.transform.position, out _) == true, "Already at goal returns true.");
         }
 
         private static HumanMotionMath.Input MotionInput() => new HumanMotionMath.Input {
@@ -256,13 +256,13 @@ namespace BusPuzzle3D
             Check(walls.Length > 0, "Nearby static collider supplies velocity constraints.");
             var safeVelocity = HumanOrcaMath.Solve(ref walls, new float2(1, 5), 5, walls.Length);
             Check(safeVelocity.y < 5 && safeVelocity.x > .5f, "Static collider slows approach while allowing tangent travel.");
-            Set(context.PathGuide, "nextRetryTime", GameSpeed.Time + .5f);
+
+            // [FLOW FIELD UPDATE]: Cập nhật tên biến do logic Retry của A* đã bị xóa
+            Set(context.PathGuide, "nextRouteCheck", GameSpeed.Time + .5f);
             context.PathGuide.ReportBlockedStep();
-            var retry = typeof(HumanPathGuide).GetField("nextRetryTime", BindingFlags.NonPublic | BindingFlags.Instance);
-            Check((float)retry.GetValue(context.PathGuide) == 0f, "First blocked step wakes route retry immediately.");
-            Set(context.PathGuide, "nextRetryTime", GameSpeed.Time + .5f);
-            context.PathGuide.ReportBlockedStep();
-            Check((float)retry.GetValue(context.PathGuide) > GameSpeed.Time, "Repeated stationary block does not bypass retry throttle.");
+            var retry = typeof(HumanPathGuide).GetField("nextRouteCheck", BindingFlags.NonPublic | BindingFlags.Instance);
+            Check((float)retry.GetValue(context.PathGuide) == 0f, "Blocked step resets route check immediately.");
+
             wall.SetActive(false);
         }
 

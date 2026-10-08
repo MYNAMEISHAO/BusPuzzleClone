@@ -106,7 +106,8 @@ namespace BusPuzzle3D
                             Position = Flat(origin),
                             Velocity = Flat(c.Motor.Velocity),
                             Radius = c.Sensor.AgentRadius,
-                            Id = c.HumanId
+                            Id = c.HumanId,
+                            IsNearWall = walls.Length > 0
                         },
                         Preferred = Flat(item.Preferred),
                         Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
@@ -150,9 +151,55 @@ namespace BusPuzzle3D
                 var request = Requests[index];
                 var lines = request.Walls;
                 int wallCount = lines.Length;
+
+                float2 adjustedPreferred = request.Preferred;
+                float currentMinSpeed = request.MinSpeed;
+                float prefSpeedSq = math.lengthsq(adjustedPreferred);
+
+                // [BÁM ĐUÔI - FIX ĐẨY NHAU]: Giảm tốc độ thay vì tìm cách vượt ngang
+                if (prefSpeedSq > 0.0001f)
+                {
+                    float prefSpeed = math.sqrt(prefSpeedSq);
+                    float2 prefDir = adjustedPreferred / prefSpeed;
+                    float speedLimit = request.MaxSpeed;
+
+                    for (int i = 0; i < request.Count; i++)
+                    {
+                        var other = Neighbours[request.Start + i];
+                        float2 toOther = other.Position - request.Agent.Position;
+                        float distSq = math.lengthsq(toOther);
+                        float combinedRadius = request.Agent.Radius + other.Radius;
+
+                        // Chỉ quét người đi phía trước trong khoảng cách gần
+                        float lookAhead = combinedRadius * 3.0f;
+                        if (distSq > lookAhead * lookAhead || distSq <= 0.00001f) continue;
+
+                        float dist = math.sqrt(distSq);
+                        float2 dirToOther = toOther / dist;
+
+                        // Nằm trong góc nón phía trước mặt
+                        if (math.dot(prefDir, dirToOther) > 0.707f)
+                        {
+                            float otherSpeed = math.length(other.Velocity);
+                            float gap = math.max(0f, dist - combinedRadius);
+                            float allowed = otherSpeed + (gap / (request.Horizon * 1.2f));
+                            speedLimit = math.min(speedLimit, allowed);
+                        }
+                    }
+
+                    // Áp dụng giới hạn tốc độ và giảm minSpeed
+                    if (prefSpeed > speedLimit)
+                    {
+                        adjustedPreferred = prefDir * math.max(0f, speedLimit);
+                        currentMinSpeed = math.min(currentMinSpeed, speedLimit);
+                    }
+                }
+
+                // Chạy ORCA
                 for (int i = 0; i < request.Count; i++)
                     lines.Add(HumanOrcaMath.Constraint(request.Agent, Neighbours[request.Start + i], request.Horizon, request.DeltaTime, request.OverlapRecoveryTime, request.MaxOverlapRecoverySpeed));
-                Results[index] = HumanOrcaMath.Solve(ref lines, request.Preferred, request.MaxSpeed, wallCount, request.MinSpeed);
+
+                Results[index] = HumanOrcaMath.Solve(ref lines, adjustedPreferred, request.MaxSpeed, wallCount, currentMinSpeed);
             }
         }
     }

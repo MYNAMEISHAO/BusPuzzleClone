@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -13,6 +13,7 @@ namespace BusPuzzle3D
             public float Radius;
             public int Layers;
             public int Id;
+            public bool IsNearWall; // Thêm cờ trạng thái
         }
 
         private const float CellSize = 2f;
