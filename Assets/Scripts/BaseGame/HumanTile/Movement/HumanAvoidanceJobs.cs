@@ -14,7 +14,7 @@ namespace BusPuzzle3D
         {
             public HumanOrcaMath.Agent Agent;
             public float2 Preferred;
-            public float Horizon, DeltaTime, MaxSpeed;
+            public float Horizon, DeltaTime, MaxSpeed, MinSpeed;
             public int Start, Count;
             public FixedList4096Bytes<HumanOrcaMath.Line> Walls;
         }
@@ -103,6 +103,7 @@ namespace BusPuzzle3D
                             Radius = c.Sensor.AgentRadius, Id = c.HumanId },
                         Preferred = Flat(item.Preferred), Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
                         DeltaTime = item.DeltaTime, MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed), Start = start, Count = count,
+                        MinSpeed = Mathf.Min(Mathf.Clamp(c.Motor.minSpeed, 0f, c.Motor.maxSpeed), item.Preferred.magnitude),
                         Walls = walls };
                 }
                 handle = new OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(pending.Count, 16);
@@ -137,7 +138,7 @@ namespace BusPuzzle3D
                 int wallCount = lines.Length;
                 for (int i = 0; i < request.Count; i++)
                     lines.Add(HumanOrcaMath.Constraint(request.Agent, Neighbours[request.Start + i], request.Horizon, request.DeltaTime));
-                Results[index] = HumanOrcaMath.Solve(ref lines, request.Preferred, request.MaxSpeed, wallCount);
+                Results[index] = HumanOrcaMath.Solve(ref lines, request.Preferred, request.MaxSpeed, wallCount, request.MinSpeed);
             }
         }
     }

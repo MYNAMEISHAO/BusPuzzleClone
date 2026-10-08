@@ -103,7 +103,7 @@ namespace BusPuzzle3D
             return new Line { Point = -normal * (math.max(0, clearance) / math.max(.0001f, horizon)),
                 Direction = new float2(normal.y, -normal.x) };
         }
-        internal static float2 Solve(ref FixedList4096Bytes<Line> lines, float2 preferred, float maxSpeed, int wallCount = 0)
+        internal static float2 Solve(ref FixedList4096Bytes<Line> lines, float2 preferred, float maxSpeed, int wallCount = 0, float minSpeed = 0f)
         {
             float radius = math.max(0, maxSpeed);
             // Break perfectly symmetric head-on deadlocks with a small, consistent
@@ -152,6 +152,16 @@ namespace BusPuzzle3D
             if (math.lengthsq(result) > radius * radius) result = math.normalizesafe(result) * radius;
             for (int i = 0; i < wallCount; i++)
                 if (Det(lines[i].Direction, lines[i].Point - result) > .0001f) return float2.zero;
+            float minimum = math.clamp(minSpeed, 0f, radius);
+            float length = math.length(result);
+            if (length > Epsilon && length < minimum)
+            {
+                float2 candidate = result * (minimum / length);
+                bool safe = true;
+                for (int i = 0; i < lines.Length; i++)
+                    if (Det(lines[i].Direction, lines[i].Point - candidate) > Epsilon) { safe = false; break; }
+                if (safe) result = candidate;
+            }
             return result;
         }
     }

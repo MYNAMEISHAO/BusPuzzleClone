@@ -163,6 +163,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
   maxSpeed: 4
+  minSpeed: 0.5
   acceleration: 10
   startupDuration: 0.4
   rotationSpeed: 720
@@ -178,8 +179,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2c8797a8eb95854c91a5a88bfbe8d12, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
-  probeRadius: 0.18
-  probeHeight: 0.1
+  probeRadius: 0.15
+  probeHeight: 0.15
   humanMask:
     serializedVersion: 2
     m_Bits: 64
@@ -199,10 +200,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0145d63b9ad1f4d4d9e20c4b415083ec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
-  timeHorizon: 0.8
+  timeHorizon: 0.6
   neighbourDistance: 3
   maxNeighbours: 22
-  agentRadius: 0.5
+  agentRadius: 0.45
 --- !u!114 &7879566316266636415
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -5,6 +5,8 @@ namespace BusPuzzle3D
     public sealed class HumanMovementMotor : MonoBehaviour
     {
         [Min(.1f)] public float maxSpeed = 5f;
+        [Min(0f), Tooltip("Try to maintain this speed after avoidance only when all ORCA/Wall constraints allow it. Startup, waypoints and blocked paths may move slower or stop.")]
+        public float minSpeed = .8f;
         [Min(.1f)] public float acceleration = 8f;
         [Min(.01f)] public float startupDuration = .2f;
         [Min(1f)] public float rotationSpeed = 720f;

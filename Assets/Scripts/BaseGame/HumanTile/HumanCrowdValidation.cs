@@ -162,6 +162,12 @@ namespace BusPuzzle3D
         }
         private static void ValidateOrcaDynamics()
         {
+            FixedList4096Bytes<HumanOrcaMath.Line> minimumLines = default;
+            var minimum = HumanOrcaMath.Solve(ref minimumLines, new float2(.2f, 0), 2, 0, .8f);
+            Check(math.abs(math.length(minimum) - .8f) < 1e-5f, "Unconstrained minimum speed is applied.");
+            minimumLines.Add(HumanOrcaMath.WallConstraint(new float2(-1, 0), .05f, .25f));
+            minimum = HumanOrcaMath.Solve(ref minimumLines, new float2(1, 0), 2, 1, .8f);
+            Check(minimum.x <= .20001f, "Minimum speed cannot override a wall constraint.");
             FixedList4096Bytes<HumanOrcaMath.Line> walls = default;
             walls.Add(HumanOrcaMath.WallConstraint(new float2(-1, 0), 0, .25f));
             var sliding = HumanOrcaMath.Solve(ref walls, new float2(1, 1), 2, 1);

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 namespace BusPuzzle3D
 {
     // Retains the existing component GUID so authored prefabs migrate without missing scripts.
@@ -12,5 +12,11 @@ namespace BusPuzzle3D
         [Range(1, 32)] public int maxNeighbours = 16;
         [Min(.01f), Tooltip("ORCA disc radius at unit Human scale. Should match the visible footprint.")]
         public float agentRadius = .3f;
+
+        [Header("Overlap Recovery")]
+        [Min(.01f), Tooltip("Thời gian (giây) mong muốn để thoát khỏi trạng thái chồng lấp. Càng lớn đẩy càng mềm.")]
+        public float overlapRecoveryTime = 0.5f;
+        [Min(0f), Tooltip("Vận tốc tương đối tối đa để tách nhau. Giá trị 0 là vô hạn.")]
+        public float maxOverlapRecoverySpeed = 2f;
     }
 }
