@@ -19,6 +19,8 @@ namespace BusPuzzle3D
             public float MergeScale;
             public bool MergeYielding;
             public bool AllowQueue;
+            public bool NarrowPassage;
+            public bool LaneMotion;
             public float OverlapRecoveryTime, MaxOverlapRecoverySpeed; // <--- Thêm mới
             public int Start, Count;
             public Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> Walls;
@@ -93,6 +95,7 @@ namespace BusPuzzle3D
                             Radius = c.Sensor.AgentRadius, Id = c.HumanId, SnapshotIndex = i },
                         Preferred = Flat(item.Preferred), Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
                         LateralSpacing = c.Steering.lateralSpacing,
+                        NarrowPassage = c.PathGuide.IsNarrowPassage(item.Preferred),
                         MergeScale = 1f,
                         LateralStrength = c.Steering.lateralSpreadStrength * BoardingSpreadFade(c),
                         DeltaTime = item.DeltaTime, MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed), Start = i * 32,
@@ -133,6 +136,7 @@ namespace BusPuzzle3D
                 }
                 PrepareRoutes();
                 PrepareMerges();
+                PrepareLaneModes();
                 handle = new OrcaJob { Requests = requests, Neighbours = points, Results = results }.Schedule(pending.Count, 16);
                 handle.Complete();
                 // All solves see the same snapshot. No root is written until motion.Process.
@@ -221,6 +225,18 @@ namespace BusPuzzle3D
                 requests[i] = a;
             }
         }
+        private void PrepareLaneModes()
+        {
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var a = requests[i];
+                a.NarrowPassage = pending[i].Context.PathGuide.IsNarrowPassage(new Vector3(a.Preferred.x, 0, a.Preferred.y));
+                bool stuck = pending[i].Movement != null && pending[i].Movement.BypassOrcaWhileStuck;
+                a.LaneMotion = a.NarrowPassage || stuck;
+                pending[i].Movement?.LogNavigationState(a.NarrowPassage, stuck);
+                requests[i] = a;
+            }
+        }
         private static float BoardingSpreadFade(HumanMovementContext context)
         {
             var magnet = context.Target != null ? context.Target.magnet : null;
@@ -238,11 +254,23 @@ namespace BusPuzzle3D
             public void Execute(int index)
             {
                 var request = Requests[index];
+                if (request.LaneMotion)
+                {
+                    float speed = math.min(
+                        math.length(request.Preferred),
+                        request.MaxSpeed);
+
+                    float2 heading = math.normalizesafe(request.Preferred);
+
+                    // Không ORCA, không giãn ngang, không giới hạn bởi Human đang chạy.
+                    Results[index] = heading * speed;
+                    return;
+                }
                 var lines = request.Walls;
                 int wallCount = lines.Length;
 
                 float2 adjustedPreferred = request.Preferred;
-                if (request.LateralStrength > 0)
+                if (request.LateralStrength > 0 && !request.NarrowPassage)
                 {
                     var spreadNeighbours = new FixedList4096Bytes<HumanOrcaMath.Agent>();
                     for (int i = 0; i < request.Count; i++) spreadNeighbours.Add(Neighbours[request.Start + i]);
@@ -262,7 +290,9 @@ namespace BusPuzzle3D
                 for (int i = 0; i < request.Count; i++)
                 {
                     var other = Neighbours[request.Start + i];
-                    if (request.AllowQueue)
+                    if (request.NarrowPassage)
+                        speedLimit = math.min(speedLimit, HumanOrcaMath.NarrowFollowingSpeed(request.Agent, other, adjustedPreferred, request.Horizon));
+                    else if (request.AllowQueue)
                         speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, adjustedPreferred, request.Horizon));
                     float combined = request.Agent.Radius + other.Radius;
                     overlapping |= math.distancesq(request.Agent.Position, other.Position) <= combined * combined;
@@ -280,7 +310,7 @@ namespace BusPuzzle3D
                         if (Neighbours[otherRequest.Start + j].Id == request.Agent.Id) { reciprocal = true; break; }
                     var ownWalls = request.Walls;
                     var otherWalls = otherRequest.Walls;
-                    float weight = reciprocal ? HumanOrcaMath.Responsibility(request.Agent, other, correction,
+                    float weight = reciprocal && !otherRequest.LaneMotion ? HumanOrcaMath.Responsibility(request.Agent, other, correction,
                         ref ownWalls, ref otherWalls, request.MaxSpeed, otherRequest.MaxSpeed) : 1f;
                     line.Point = request.Agent.Velocity + correction * weight;
                     lines.Add(line);

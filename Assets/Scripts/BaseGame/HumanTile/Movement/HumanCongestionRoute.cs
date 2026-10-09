@@ -5,8 +5,8 @@ using UnityEngine;
 namespace BusPuzzle3D
 {
     // Incremental A* only for a predicted blocked step. Buffers survive pooling/reset.
-    // Optimal on this eight-connected grid under the frozen, short-horizon occupancy estimate;
-    // not an assertion of optimality for future real crowd motion.
+    // Shortest-length search with an estimated arrival per cell. Dynamic occupancy is approximate:
+    // this single-label search is not a time-expanded planner or a proof of future optimality.
     internal sealed class HumanCongestionRoute
     {
         internal enum State { Clear, Searching, Detour, NoAlternative, Deferred }

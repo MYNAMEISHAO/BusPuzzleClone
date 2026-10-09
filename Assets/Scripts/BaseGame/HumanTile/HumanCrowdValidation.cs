@@ -37,9 +37,11 @@ namespace BusPuzzle3D
                 ValidateOrcaDynamics();
                 ValidateResponsibility();
                 ValidateMerge();
+                ValidateCongestion();
+                ValidateLaneMode();
                 ValidatePhysics();
                 ValidateCommit();
-                File.WriteAllText(report, "PASS: " + checks + " assertions. Shared routes, ORCA, motion, static wall safety, lifecycle and transform modes.");
+                File.WriteAllText(report, "PASS: " + checks + " assertions. Shared routes, ORCA, motion, static wall safety, lifecycle and main-thread transform application.");
                 if (!Application.isBatchMode) EditorUtility.DisplayDialog("Crowd validation", "Passed " + checks + " checks.\n" + report, "OK");
             }
             catch (Exception error)
@@ -56,6 +58,63 @@ namespace BusPuzzle3D
                 SceneManager.SetActiveScene(previousScene);
                 EditorSceneManager.CloseScene(testScene, true);
             }
+        }
+
+        private static void ValidateLaneMode()
+        {
+            var grid = new HumanNavigationGrid(NewObject("Lane grid").transform, Vector3.zero, Vector2.one, 4, 2);
+            grid.SetWall(HumanAt(new Vector2Int(0, -1)), true);
+            grid.SetWall(HumanAt(new Vector2Int(0, 1)), true);
+            Check(grid.IsNarrowPassage(Vector3.zero, Vector3.right, null), "Side Wall pair enables lane mode.");
+            Check(!grid.IsNarrowPassage(Vector3.right * 3, Vector3.right, null), "Leaving Wall pair restores ORCA.");
+            var self = new HumanOrcaMath.Agent { Radius = .3f };
+            var other = new HumanOrcaMath.Agent { Radius = .3f, Position = new float2(.65f, 0) };
+            float speed = HumanOrcaMath.LaneStepSpeed(self, other, new float2(1, 0), 4, .02f);
+            Check(speed > 0 && speed * .02f <= .05f, "Lane movement fits immediate gap.");
+            other.Position = new float2(2, 0);
+            Check(HumanOrcaMath.LaneStepSpeed(self, other, new float2(1, 0), 4, .02f) == 4,
+                "Lane mode does not brake for distant leader.");
+        }
+
+        private static void ValidateCongestion()
+        {
+            var root = NewObject("Congestion grid").transform;
+            var grid = new HumanNavigationGrid(root, Vector3.zero, Vector2.one, 4, 2);
+            var agents = new List<HumanOrcaMath.Agent>();
+            var reservations = new List<HumanCongestionRoute.Reservation>();
+            var blocker = new HumanOrcaMath.Agent { Id = 2, Radius = .2f, Position = new float2(1, 0), Velocity = new float2(0, 2) };
+            Check(!HumanOrcaMath.OccupiesAtArrival(new float2(1, 0), .2f, blocker, .5f), "Vacating agent does not block arrival.");
+            blocker.Velocity = float2.zero; agents.Add(blocker);
+            Check(HumanOrcaMath.OccupiesAtArrival(new float2(1, 0), .2f, blocker, .5f), "Stationary agent blocks arrival.");
+            var route = new HumanCongestionRoute();
+            Vector3 goal = new Vector3(3, 0, 0);
+            route.Begin(grid, null, 1, Vector3.zero, goal, Vector3.right, .2f, 2, 2, agents, reservations, 0);
+            int budget = 0; route.Advance(ref budget);
+            Check(route.Status == HumanCongestionRoute.State.Searching, "Budget exhaustion is not no alternative.");
+            for (int i = 0; i < 100 && route.Status == HumanCongestionRoute.State.Searching; i++)
+            { budget = 4; route.Advance(ref budget, 4); }
+            Check(route.Status == HumanCongestionRoute.State.Detour, "Detour found incrementally.");
+            Vector3 position = Vector3.zero;
+            for (int i = 0; i < 40 && route.TryWaypoint(position, out var point); i++)
+            {
+                Check(grid.CanTraverseRadius(position, point, null, .2f), "Detour fits footprint.");
+                Check(grid.WorldToCell(point) != Vector2Int.right, "Detour does not rejoin blocked cell.");
+                position = point;
+            }
+            Check((position - goal).sqrMagnitude < .001f, "Detour reaches destination.");
+            route.Reset();
+            Check(route.Status == HumanCongestionRoute.State.Clear, "Pooling clears congestion state.");
+            // Closed corridor: the blocked cell is its only exit towards the goal.
+            for (int x = -1; x <= 4; x++)
+            { grid.SetWall(HumanAt(new Vector2Int(x, -1)), true); grid.SetWall(HumanAt(new Vector2Int(x, 1)), true); }
+            grid.SetWall(HumanAt(new Vector2Int(-1, 0)), true); grid.SetWall(HumanAt(new Vector2Int(4, 0)), true);
+            route.Begin(grid, null, 1, Vector3.zero, goal, Vector3.right, .2f, 2, 2, agents, reservations, 0);
+            for (int i = 0; i < 100 && route.Status == HumanCongestionRoute.State.Searching; i++)
+            { budget = 4; route.Advance(ref budget, 4); }
+            Check(route.Status == HumanCongestionRoute.State.NoAlternative, "Only corridor must queue.");
+            reservations.Add(new HumanCongestionRoute.Reservation { Id = 9, Position = new float2(0, 1), Radius = .2f, Arrival = .5f });
+            Check(HumanCongestionRoute.Occupied(Vector3.forward, .5f, .2f, 1, agents, reservations, 0, 2), "Shared route arrival is reserved.");
+            Check(!HumanCongestionRoute.Occupied(Vector3.forward, 1f, .2f, 1, agents, reservations, 0, 2), "Reservation is not a permanent wall.");
         }
 
         private static void ValidateMerge()
@@ -345,19 +404,19 @@ namespace BusPuzzle3D
             int version = (int)versionField.GetValue(context.Motor);
             context.Motor.BeginSimulationStep();
             batch.Enqueue(context.Motor, version, input);
-            batch.Process(false);
+            batch.Process();
             Vector3 expected = root.transform.position;
             Check(Vector3.Distance(expected, input.Position) > 0f, "Main-thread apply moved the valid runner.");
             root.transform.position = input.Position;
             context.Motor.BeginSimulationStep();
             batch.Enqueue(context.Motor, version, input);
-            batch.Process(true);
-            Check(Vector3.Distance(root.transform.position, expected) < .00001f, "Transform job matches main-thread apply.");
+            batch.Process();
+            Check(Vector3.Distance(root.transform.position, expected) < .00001f, "Repeated main-thread apply matches prior result.");
             root.transform.position = input.Position;
             context.Motor.BeginSimulationStep();
             batch.Enqueue(context.Motor, version, input);
             context.Motor.Stop();
-            batch.Process(false);
+            batch.Process();
             Check(Vector3.Distance(root.transform.position, input.Position) == 0f, "Stopped/pooled runner rejects stale output.");
             root.SetActive(false);
         }

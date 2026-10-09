@@ -37,7 +37,7 @@
 - HumanMotionJobs/HumanMotionMath apply the safe displacement and smooth facing. Velocity published to the next ORCA snapshot is the actual committed displacement per game second. Lifecycle/version checks reject stale results after Stop/boarding/pooling.
 - HumanUpdateManager orders simulation, ORCA, motion, then visual sampling. Transform Job application remains optional and off by default.
 
-Profiler markers: Human.ORCA.Batch, Human.Path.SharedDistanceField, Human.Motion.Compute, Human.Motion.ApplyMainThread, Human.Motion.ApplyTransformJob.
+Profiler markers: Human.ORCA.Batch, Human.Path.SharedDistanceField, Human.Motion.Compute, Human.Motion.ApplyMainThread.
 
 ORCA formulation reference: https://gamma-web.iacs.umd.edu/ORCA/
 

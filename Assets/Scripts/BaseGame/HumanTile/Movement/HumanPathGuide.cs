@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using System.Collections.Generic;
 using Unity.Mathematics;
 namespace BusPuzzle3D
@@ -20,7 +20,10 @@ namespace BusPuzzle3D
         private float nextCongestionCheck;
         private Vector2Int congestionCell;
         private Vector3 searchOrigin;
+        private float searchStartedAt;
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
+        internal bool IsNarrowPassage(Vector3 direction) => context.Human?.Owner?.NavigationGrid != null
+            && Grid.IsNarrowPassage(context.Motor.Position, direction, context.Human);
         internal void Initialize(HumanMovementContext value) => context = value;
         public void ResetPath()
         {
@@ -64,7 +67,7 @@ namespace BusPuzzle3D
                 if (IsLocalMode) { flowTarget = target; routeTargetValid = true; }
                 else
                 {
-                    Grid.Include(position); Grid.Include(target);
+                    Grid.Include(position); Grid.Include(target);  //Thêm 2 điểm này vào Grid nếu cần mở rộng phạm vi
                     routeTargetValid = context.Human.Owner.Pathfinder.TryGetFlowTarget(context.Human, position, target, out flowTarget);
                 }
                 nextRouteCheck = GameSpeed.Time + .1f;
@@ -89,8 +92,37 @@ namespace BusPuzzle3D
             float horizon = Mathf.Max(.2f, context.Steering.timeHorizon * 2f);
             if (congestion.Status != HumanCongestionRoute.State.Clear && !congestion.Matches(Grid, target)) congestion.Reset();
             if (congestion.Status == HumanCongestionRoute.State.Searching
-                && HumanMovementMath.FlatDistance(position, searchOrigin) > Grid.WorldCellSize) congestion.Reset();
+                && (HumanMovementMath.FlatDistance(position, searchOrigin) > Grid.WorldCellSize
+                    || now - searchStartedAt > Mathf.Max(1f, horizon * 2f)))
+            { congestion.Reset(); nextCongestionCheck = 0; }
             if (speed < .05f) return;
+
+            // Keep the selected route while the closest same-lane leader is progressing.
+            // A stopped leader does not suppress the congestion search.
+            if (IsNarrowPassage(preferred))
+            {
+                var self = new HumanOrcaMath.Agent { Position = new float2(position.x, position.z), Radius = radius };
+                float2 heading = new float2(preferred.x, preferred.z);
+                float nearest = float.PositiveInfinity;
+                bool progressing = false;
+                for (int i = 0; i < snapshot.Count; i++)
+                {
+                    var other = snapshot[i];
+                    if (other.Id == context.HumanId) continue;
+                    float2 offset = other.Position - self.Position;
+                    float ahead = math.dot(offset, math.normalizesafe(heading));
+                    if (ahead <= 0 || ahead >= nearest || ahead > (radius + other.Radius) * 3f
+                        || math.abs(HumanOrcaMath.Det(math.normalizesafe(heading), offset)) >= (radius + other.Radius) * .8f) continue;
+                    nearest = ahead;
+                    progressing = HumanOrcaMath.MovingLeader(self, other, heading, out _, out _);
+                }
+                if (progressing)
+                {
+                    if (congestion.Status != HumanCongestionRoute.State.Detour) congestion.Reset();
+                    nextCongestionCheck = now + .1f;
+                    return;
+                }
+            }
 
             if (congestion.TryWaypoint(position, out Vector3 waypoint))
             {
@@ -99,7 +131,11 @@ namespace BusPuzzle3D
                     nextCongestionCheck = now + .1f;
                     float arrival = HumanMovementMath.FlatDistance(position, waypoint) / speed;
                     if (HumanCongestionRoute.Occupied(waypoint, arrival, radius, context.HumanId, snapshot, reservations, now, horizon))
+                    {
                         congestion.Reset();
+                        routeTargetValid = false; // Refresh base flow before selecting another route.
+                        return;
+                    }
                 }
                 if (congestion.Status == HumanCongestionRoute.State.Detour)
                 {
@@ -125,10 +161,15 @@ namespace BusPuzzle3D
                     congestion.Begin(Grid, context.Human, context.HumanId, position, target, step,
                         radius, speed, horizon, snapshot, reservations, now);
                     searchOrigin = position;
+                    searchStartedAt = now;
                 }
                 else congestion.Reset();
             }
+            var previousStatus = congestion.Status;
             congestion.Advance(ref budget);
+            if (previousStatus == HumanCongestionRoute.State.Searching
+                && congestion.Status == HumanCongestionRoute.State.NoAlternative)
+                nextCongestionCheck = now + Mathf.Max(.25f, horizon * .5f);
             if (congestion.TryWaypoint(position, out waypoint))
             {
                 // Revalidate against this step's snapshot/reservations before accepting a stale search result.

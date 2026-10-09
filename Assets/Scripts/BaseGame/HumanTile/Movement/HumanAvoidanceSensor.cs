@@ -19,11 +19,14 @@ namespace BusPuzzle3D
         private bool tracking;
         private readonly Collider[] overlapBuffer = new Collider[64];
         private readonly RaycastHit[] hitBuffer = new RaycastHit[64];
+        private readonly int[] nearbyWallIds = new int[64];
+        internal int NearbyWallCount { get; private set; }
         // Static constraints are captured on the main thread, then solved with
         // moving-neighbour constraints in Burst. No Physics calls inside jobs.
         internal Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> CollectWallConstraints(float dt)
         {
             Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> lines = default;
+            NearbyWallCount = 0;
 
             float horizon = Mathf.Max(dt, Mathf.Min(.25f, context.Steering.timeHorizon));
             float reach = Mathf.Max(.1f, context.Motor.maxSpeed) * horizon;
@@ -31,20 +34,24 @@ namespace BusPuzzle3D
             int count = Physics.OverlapSphereNonAlloc(origin, reach + ScaledProbeRadius + ScaledCollisionSkin,
                 overlapBuffer, obstacleMask.value | wallMask, QueryTriggerInteraction.Ignore);
 
-            if (count == overlapBuffer.Length)
-            {
-                AddStopConstraints(ref lines);
-                return lines;
-            }
+            bool mustStop = count == overlapBuffer.Length;
             for (int i = 0; i < count; i++)
             {
                 Collider collider = overlapBuffer[i];
                 if (ShouldIgnoreObstacle(collider)) continue;
                 Vector3 away = origin - collider.ClosestPoint(origin);
                 if (Mathf.Abs(away.y) > ScaledProbeRadius) continue;
+                TileHuman wallHuman = ComponentCache.HumanOwner(collider);
+                if (wallHuman != null || (wallMask & (1 << collider.gameObject.layer)) != 0)
+                {
+                    int id = wallHuman != null ? wallHuman.GetInstanceID() : collider.gameObject.GetInstanceID();
+                    bool duplicate = false;
+                    for (int j = 0; j < NearbyWallCount; j++) if (nearbyWallIds[j] == id) { duplicate = true; break; }
+                    if (!duplicate) nearbyWallIds[NearbyWallCount++] = id;
+                }
                 away.y = 0f;
                 float distance = away.magnitude;
-                if (distance < .00001f) { AddStopConstraints(ref lines); break; }
+                if (distance < .00001f) { mustStop = true; continue; }
                 var normal = new Unity.Mathematics.float2(away.x / distance, away.z / distance);
 
 
@@ -52,6 +59,7 @@ namespace BusPuzzle3D
                 lines.Add(HumanOrcaMath.WallConstraint(normal, clearance, horizon));
             }
 
+            if (mustStop) AddStopConstraints(ref lines);
             return lines;
         }
         private static void AddStopConstraints(ref Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> lines)

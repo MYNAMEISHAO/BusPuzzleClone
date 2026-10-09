@@ -421,7 +421,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6241aa920d71117499611b9a690cce02, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.GameManager
-  currentLevelData: {fileID: 11400000, guid: 00b4a193a68396b4985a054d821b2875, type: 2}
+  currentLevelData: {fileID: 11400000, guid: 2f872c55f7147b6409606592fda3444a, type: 2}
   levels:
   - {fileID: 11400000, guid: 2062d848f5d013440b5a786e27050223, type: 2}
   - {fileID: 11400000, guid: eedfd2a9e19b98c4da41ffa255413948, type: 2}

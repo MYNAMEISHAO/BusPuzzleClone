@@ -30,8 +30,6 @@ namespace BusPuzzle3D
         private readonly Registry<HumanVisual> awakeVisuals = new Registry<HumanVisual>();
         private readonly Registry<HumanVisual> interpolation = new Registry<HumanVisual>();
         private float lastSpeed = float.NaN;
-        [SerializeField, Tooltip("Compare Transform job application against main-thread SetPositionAndRotation. Shared-root hierarchies may not benefit.")]
-        private bool applyTransformsInJob;
         private readonly HumanMotionJobs motion = new HumanMotionJobs();
 
         internal static void QueueMotion(HumanMovementMotor motor, int version, HumanMotionMath.Input input)
@@ -87,7 +85,7 @@ namespace BusPuzzle3D
             foreach (var item in humans)
                 if (simulation.Valid(item)) item.Key.ManualFixedUpdate();
             HumanAvoidanceJobs.ProcessPending();
-            motion.Process(applyTransformsInJob);
+            motion.Process();
             var models = interpolation.Capture();
             foreach (var item in models)
                 if (interpolation.Valid(item)) item.Key.ManualFixedUpdate();

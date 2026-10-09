@@ -19,6 +19,10 @@ namespace BusPuzzle3D
         [Range(0f, 1f), Tooltip("Sideways preference relative to forward speed. Zero disables spreading.")]
         public float lateralSpreadStrength = .45f;
 
+        [Header("Stuck Recovery")]
+        [Min(0f), Tooltip("Game seconds without movement before bypassing ORCA until entering another grid cell. Zero disables this check.")]
+        public float stuckTimeout = 1f;
+
         [Header("Overlap Recovery")]
         [Min(.01f), Tooltip("Thời gian (giây) mong muốn để thoát khỏi trạng thái chồng lấp. Càng lớn đẩy càng mềm.")]
         public float overlapRecoveryTime = 0.5f;

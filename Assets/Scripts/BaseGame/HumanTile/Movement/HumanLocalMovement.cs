@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 namespace BusPuzzle3D
 {
     [DisallowMultipleComponent]
@@ -12,6 +12,8 @@ namespace BusPuzzle3D
         private bool isRunning;
         private int version;
         private HumanMovementMotor cachedMotor;
+        private HumanOrcaMath.StuckTracker stuck;
+        internal bool BypassOrcaWhileStuck => stuck.Bypass;
         public float ActualSpeed => context != null ? context.Motor.ActualSpeed : 0f;
         public float MaxSpeed
         {
@@ -24,6 +26,7 @@ namespace BusPuzzle3D
         }
         public void Initialize(TileHuman owner)
         {
+            stuck = default;
             HumanAvoidanceJobs.EnsureCreated();
             context ??= new HumanMovementContext(transform, this);
             context.Initialize(owner);
@@ -35,6 +38,7 @@ namespace BusPuzzle3D
         {
             if (context == null || car == null || car.magnet == null || !car.IsParked) return false;
             context.SetTarget(car);
+            stuck = default;
             context.PathGuide.ResetPath();
             context.Motor.BeginMove();
             version++;
@@ -54,6 +58,16 @@ namespace BusPuzzle3D
             Vector3 preferred = desired * context.Motor.PreferredSpeed(deltaTime);
             float distance = context.PathGuide.GetSteeringDistance();
             preferred = Vector3.ClampMagnitude(preferred, Mathf.Max(0f, distance) / deltaTime);
+            var grid = context.Human.Owner?.NavigationGrid;
+            if (grid != null)
+            {
+                Vector3 position = context.Motor.Position;
+                Vector2Int cell = grid.WorldToCell(position);
+                stuck.Tick(new Unity.Mathematics.float2(position.x, position.z),
+                    new Unity.Mathematics.int2(cell.x, cell.y), preferred.sqrMagnitude > .0001f,
+                    deltaTime, context.Steering.stuckTimeout, Mathf.Max(.001f, context.Sensor.AgentRadius * .03f));
+            }
+            else stuck = default;
             HumanAvoidanceJobs.Enqueue(this, version, context, preferred, deltaTime);
         }
         internal void ApplyOrca(int generation, Vector3 velocity, float dt)
@@ -64,6 +78,7 @@ namespace BusPuzzle3D
         }
         public void Stop()
         {
+            stuck = default;
             version++;
             isRunning = false;
             context?.Sensor.SetTrackingMovement(false);
@@ -71,5 +86,44 @@ namespace BusPuzzle3D
             context?.ClearTarget();
         }
         public void Shutdown() { Stop(); context?.Reset(); }
+        private void OnDisable() => stuck = default;
+    
+         
+        private bool hasLoggedNavigation;
+        private bool lastLoggedNarrow;
+        private bool lastLoggedStuck;
+        private Vector2Int lastLoggedCell;
+
+        internal void LogNavigationState(bool narrow, bool stuck)
+        {
+            if (!debugMovement || context?.Human?.Owner?.NavigationGrid == null)
+            {
+                hasLoggedNavigation = false;
+                return;
+            }
+
+            var cell = context.Human.Owner.NavigationGrid
+                .WorldToCell(context.Motor.Position);
+
+            bool stateChanged = !hasLoggedNavigation
+                || narrow != lastLoggedNarrow
+                || stuck != lastLoggedStuck;
+
+            bool activeCellChanged = (narrow || stuck) && cell != lastLoggedCell;
+
+            if (!stateChanged && !activeCellChanged)
+                return;
+
+            Debug.Log(
+                $"[Human {name} | ID={context.HumanId}] " +
+                $"Ô hiện tại={cell} | Ngõ hẹp={narrow} | Kẹt={stuck} | " +
+                $"ORCA={(narrow || stuck ? "TẮT" : "BẬT")}",
+                this);
+
+            hasLoggedNavigation = true;
+            lastLoggedCell = cell;
+            lastLoggedNarrow = narrow;
+            lastLoggedStuck = stuck;
+        }
     }
 }

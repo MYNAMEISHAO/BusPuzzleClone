@@ -91,6 +91,26 @@ namespace BusPuzzle3D
             return TraceFraction(from, to, human) >= 1f;
         }
 
+        internal bool IsNarrowPassage(Vector3 position, Vector3 direction, TileHuman human)
+        {
+            Vector2 heading = GridPosition(position + direction) - GridPosition(position);
+            float largest = Mathf.Max(Mathf.Abs(heading.x), Mathf.Abs(heading.y));
+            if (largest < .00001f) return false;
+            // Eight local grid headings, so rotated/scaled maps use their own axes.
+            Vector2Int forward = new Vector2Int(
+                Mathf.Abs(heading.x) >= largest * .414214f ? (heading.x > 0 ? 1 : -1) : 0,
+                Mathf.Abs(heading.y) >= largest * .414214f ? (heading.y > 0 ? 1 : -1) : 0);
+            Vector2Int side = new Vector2Int(-forward.y, forward.x);
+            Vector2Int cell = WorldToCell(position);
+            // Either side may be alongside us or one step ahead (including staggered pairs).
+            bool left = HasWall(cell + side, human) || HasWall(cell + forward + side, human);
+            bool right = HasWall(cell - side, human) || HasWall(cell + forward - side, human);
+            return left && right;
+        }
+
+        private bool HasWall(Vector2Int cell, TileHuman human) => walls.TryGetValue(cell, out var occupants)
+            && (occupants.Count > 1 || !occupants.Contains(human));
+
         // Conservative swept footprint against occupied grid cells, including diagonal corners.
         // Physics still validates actual colliders when committing motion.
         internal bool CanTraverseRadius(Vector3 from, Vector3 to, TileHuman human, float radius)

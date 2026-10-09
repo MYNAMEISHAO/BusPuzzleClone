@@ -12,8 +12,43 @@ namespace BusPuzzle3D
             public int SnapshotIndex;
         }
         internal struct Line { public float2 Point, Direction; }
+        internal struct StuckTracker
+        {
+            private bool sampled;
+            private float2 anchor;
+            private float elapsed;
+            private int2 stuckCell;
+            internal bool Bypass { get; private set; }
+            internal void Tick(float2 position, int2 cell, bool wantsMovement, float dt, float timeout, float tolerance)
+            {
+                if (timeout <= 0) { this = default; return; }
+                if (Bypass)
+                {
+                    if (math.all(cell == stuckCell)) return;
+                    Bypass = false; anchor = position; elapsed = 0; sampled = true;
+                    return;
+                }
+                if (!sampled || !wantsMovement || math.distancesq(position, anchor) > tolerance * tolerance)
+                { anchor = position; elapsed = 0; sampled = true; return; }
+                elapsed += math.max(0, dt);
+                if (elapsed >= timeout) { Bypass = true; stuckCell = cell; }
+            }
+        }
         private const float Epsilon = 1e-6f;
         internal static float Det(float2 a, float2 b) => a.x * b.y - a.y * b.x;
+
+        // Immediate swept disc clearance, not a prediction-horizon slowdown.
+        internal static float LaneStepSpeed(Agent self, Agent other, float2 direction, float speed, float dt)
+        {
+            float2 offset = other.Position - self.Position;
+            float ahead = math.dot(offset, direction);
+            if (ahead <= 0) return speed; // Allow existing overlaps to separate forwards.
+            float radius = self.Radius + other.Radius;
+            float sidewaysSq = math.max(0, math.lengthsq(offset) - ahead * ahead);
+            if (sidewaysSq >= radius * radius) return speed;
+            float clearance = ahead - math.sqrt(math.max(0, radius * radius - sidewaysSq));
+            return math.min(speed, math.max(0, clearance - radius * .02f) / math.max(.0001f, dt));
+        }
 
         internal static bool OccupiesAtArrival(float2 point, float radius, Agent other, float arrival)
         {
@@ -195,6 +230,28 @@ namespace BusPuzzle3D
             // Both blocked: share the unsatisfied correction deterministically.
             // Hard wall constraints still win during the solve.
             return own + theirs > Epsilon ? own / (own + theirs) : .5f;
+        }
+
+        internal static bool MovingLeader(Agent self, Agent other, float2 preferred, out float gap, out float leaderSpeed)
+        {
+            float2 forward = math.normalizesafe(preferred);
+            float2 offset = other.Position - self.Position;
+            float ahead = math.dot(offset, forward), lateral = math.abs(Det(forward, offset));
+            float radius = self.Radius + other.Radius;
+            leaderSpeed = math.dot(other.Velocity, forward);
+            gap = ahead - math.sqrt(math.max(0, radius * radius - lateral * lateral));
+            return ahead > 0 && ahead < radius * 3f && lateral < radius * .8f
+                && leaderSpeed > .05f && math.dot(math.normalizesafe(other.Velocity), forward) > .85f;
+        }
+
+        internal static float NarrowFollowingSpeed(Agent self, Agent other, float2 preferred, float horizon)
+        {
+            float speed = math.length(preferred);
+            if (!MovingLeader(self, other, preferred, out float gap, out float leaderSpeed)) return speed;
+            // Only close the speed difference when this preference would shrink the gap.
+            if (speed <= leaderSpeed) return speed;
+            float margin = (self.Radius + other.Radius) * .1f;
+            return math.min(speed, leaderSpeed + math.max(0, gap - margin) / math.max(.1f, horizon));
         }
 
         internal static float FollowingSpeed(Agent self, Agent other, float2 preferred, float horizon)
