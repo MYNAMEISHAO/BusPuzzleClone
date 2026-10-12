@@ -152,7 +152,119 @@ namespace BusPuzzle3D
             }
             return selected;
         }
+        public bool TryGetSpreadFlowTarget(TileHuman human, Vector3 currentPosition, Vector3 targetPosition, float radius, out Vector3 flowTarget)
+        {
+            // Giữ thuật toán chọn ô và kiểm tra góc của Flow Field hiện tại.
+            if (!TryGetFlowTarget(
+                    human,
+                    currentPosition,
+                    targetPosition,
+                    out flowTarget))
+            {
+                return false;
+            }
 
+            Vector2Int start = grid.WorldToCell(currentPosition);
+            Vector2Int next = grid.WorldToCell(flowTarget);
+            Vector2Int goal = grid.WorldToCell(targetPosition);
+
+            // Gần cửa xe: hướng về đích chính xác, không giữ làn lệch.
+            if (start == goal || next == goal)
+                return true;
+
+            // Gần Wall hoặc biên grid: giữ điểm đến đã được kiểm tra bởi hàm cũ.
+            if (!IsOpenArea(start, human) || !IsOpenArea(next, human))
+                return true;
+
+            Vector3 startCenter = grid.CellWorld(start, currentPosition.y);
+            Vector3 nextCenter = grid.CellWorld(next, currentPosition.y);
+
+            Vector3 forward = nextCenter - startCenter;
+            forward.y = 0f;
+
+            if (forward.sqrMagnitude < .000001f)
+                return true;
+
+            forward.Normalize();
+
+            Vector3 side = new Vector3(-forward.z, 0f, forward.x);
+
+            // Giữ phần lớn vị trí ngang hiện tại, tránh kéo tất cả về tâm ô.
+            float currentOffset = Vector3.Dot(
+                currentPosition - startCenter,
+                side);
+
+            // Giới hạn điểm lệch để vẫn nằm gần vùng giữa ô.
+            float maxOffset = grid.WorldCellSize * .3f;
+
+            currentOffset = Mathf.Clamp(
+                currentOffset,
+                -maxOffset,
+                maxOffset);
+
+            // Mỗi Human có một sở thích ngang ổn định.
+            float personalOffset = StableSide(human.GetInstanceID()) * maxOffset;
+
+            float offset = Mathf.Lerp(
+                currentOffset,
+                personalOffset,
+                .25f);
+
+            // Thử lệch đầy đủ, rồi giảm lệch nếu không hợp lệ.
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                Vector3 candidate = nextCenter + side * offset;
+
+                // Không cho điểm lệch rơi sang ô khác.
+                if (grid.WorldToCell(candidate) == next &&
+                    grid.CanTraverseRadius(
+                        currentPosition,
+                        candidate,
+                        human,
+                        Mathf.Max(0f, radius)))
+                {
+                    flowTarget = candidate;
+                    return true;
+                }
+
+                offset *= .5f;
+            }
+
+            // Không áp dụng được độ lệch: dùng nguyên đích Flow Field cũ.
+            return true;
+        }
+
+        private bool IsOpenArea(Vector2Int center, TileHuman human)
+        {
+            for (int y = -1; y <= 1; y++)
+            {
+                for (int x = -1; x <= 1; x++)
+                {
+                    Vector2Int cell = center + new Vector2Int(x, y);
+
+                    if (!grid.IsWalkable(cell, human))
+                        return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static float StableSide(int id)
+        {
+            unchecked
+            {
+                uint value = (uint)id;
+
+                value ^= value >> 16;
+                value *= 0x7feb352du;
+                value ^= value >> 15;
+                value *= 0x846ca68bu;
+                value ^= value >> 16;
+
+                return (value & 65535u) / 65535f * 2f - 1f;
+            }
+        }
         private void RecycleReachable()
         {
             foreach (var reachable in reachableByGoal.Values)

@@ -7,7 +7,6 @@ namespace BusPuzzle3D
     public sealed class HumanPathGuide : MonoBehaviour
     {
         private HumanMovementContext context;
-        public bool IsLocalMode { get; private set; }
         private float nextRouteCheck;
         private int observedGridVersion = -1;
         private Vector2Int observedGoal, observedCell;
@@ -29,7 +28,6 @@ namespace BusPuzzle3D
         {
             nextRouteCheck = 0;
             routeTargetValid = reportedBlock = false;
-            IsLocalMode = false;
             congestion.Reset();
             nextCongestionCheck = 0;
         }
@@ -51,33 +49,11 @@ namespace BusPuzzle3D
         }
         public Vector3 GetDesiredDirection()
         {
-            if (context == null)
+            if (context == null ||
+                context.Human == null ||
+                context.Target == null ||
+                context.Human.Owner?.NavigationGrid == null)
             {
-                Debug.Log($"[{name}] GetDesiredDirection = 0: context chưa được khởi tạo.", this);
-                return Vector3.zero;
-            }
-
-            if (context.Human == null)
-            {
-                Debug.Log($"[{name}] GetDesiredDirection = 0: Human null.", this);
-                return Vector3.zero;
-            }
-
-            if (context.Target == null)
-            {
-                Debug.Log($"[{name}] GetDesiredDirection = 0: không có xe đích.", this);
-                return Vector3.zero;
-            }
-
-            if (context.Human.Owner == null)
-            {
-                Debug.Log($"[{name}] GetDesiredDirection = 0: Owner null.", this);
-                return Vector3.zero;
-            }
-
-            if (context.Human.Owner.NavigationGrid == null)
-            {
-                Debug.Log($"[{name}] GetDesiredDirection = 0: NavigationGrid null.", this);
                 return Vector3.zero;
             }
 
@@ -93,23 +69,10 @@ namespace BusPuzzle3D
                 congestion.Reset();
             }
 
+            // Giữ đường vòng đang hợp lệ.
             if (congestion.TryWaypoint(position, out Vector3 detour))
             {
-                IsLocalMode = false;
-
-                Vector3 detourDirection =
-                    HumanMovementMath.FlatDirection(position, detour);
-
-                if (detourDirection.sqrMagnitude == 0f)
-                {
-                    Debug.Log(
-                        $"[{name}] GetDesiredDirection = 0: hướng tới waypoint đường vòng bằng 0. " +
-                        $"Cell={cell}, Position={position.ToString("F4")}, " +
-                        $"Detour={detour.ToString("F4")}, Congestion={congestion.Status}",
-                        this);
-                }
-
-                return detourDirection;
+                return HumanMovementMath.FlatDirection(position, detour);
             }
 
             if (!routeTargetValid ||
@@ -118,25 +81,22 @@ namespace BusPuzzle3D
                 observedGoal != goal ||
                 observedCell != cell)
             {
-                IsLocalMode = context.Sensor.HasClearWallPath(target);
+                Grid.Include(position);
+                Grid.Include(target);
 
-                if (IsLocalMode)
-                {
-                    flowTarget = target;
-                    routeTargetValid = true;
-                }
-                else
-                {
-                    Grid.Include(position);
-                    Grid.Include(target);
+                float radius =
+                    Mathf.Max(
+                        context.Sensor.AgentRadius,
+                        context.Sensor.ScaledProbeRadius) +
+                    Mathf.Max(0f, context.Sensor.ScaledCollisionSkin);
 
-                    routeTargetValid =
-                        context.Human.Owner.Pathfinder.TryGetFlowTarget(
-                            context.Human,
-                            position,
-                            target,
-                            out flowTarget);
-                }
+                routeTargetValid =
+                    context.Human.Owner.Pathfinder.TryGetSpreadFlowTarget(
+                        context.Human,
+                        position,
+                        target,
+                        radius,
+                        out flowTarget);
 
                 nextRouteCheck = GameSpeed.Time + .1f;
                 observedGridVersion = Grid.Version;
@@ -145,36 +105,9 @@ namespace BusPuzzle3D
             }
 
             if (!routeTargetValid)
-            {
-                bool startWalkable = Grid.IsWalkable(cell, context.Human);
-                bool goalWalkable = Grid.IsWalkable(goal, context.Human);
-
-                Debug.Log(
-                    $"[{name}] GetDesiredDirection = 0: đường thẳng không thông, " +
-                    $"TryGetFlowTarget không trả được đích hợp lệ. " +
-                    $"Cell={cell}, Goal={goal}, " +
-                    $"StartWalkable={startWalkable}, GoalWalkable={goalWalkable}, " +
-                    $"GridVersion={Grid.Version}, Congestion={congestion.Status}, " +
-                    $"Position={position.ToString("F4")}, Target={target.ToString("F4")}",
-                    this);
-
                 return Vector3.zero;
-            }
 
-            Vector3 destination = IsLocalMode ? target : flowTarget;
-            Vector3 desired = HumanMovementMath.FlatDirection(position, destination);
-
-            if (desired.sqrMagnitude == 0f)
-            {
-                Debug.Log(
-                    $"[{name}] GetDesiredDirection = 0: hướng tới " +
-                    $"{(IsLocalMode ? "điểm tiếp cận xe" : "đích Flow Field")} bằng 0. " +
-                    $"Cell={cell}, Goal={goal}, " +
-                    $"Position={position.ToString("F4")}, " +
-                    $"Destination={destination.ToString("F4")}",
-                    this);
-            }
-            return desired;
+            return HumanMovementMath.FlatDirection(position, flowTarget);
         }
         internal void ResolveCongestion(List<HumanOrcaMath.Agent> snapshot,
             List<HumanCongestionRoute.Reservation> reservations, ref int budget, ref Vector3 preferred, out bool allowQueue)
@@ -237,7 +170,6 @@ namespace BusPuzzle3D
                 {
                     preferred = HumanMovementMath.FlatDirection(position, waypoint) * Mathf.Min(speed,
                         HumanMovementMath.FlatDistance(position, waypoint) / Mathf.Max(.001f, GameSpeed.FixedDeltaTime));
-                    IsLocalMode = false;
                     Reserve(reservations, waypoint, speed, now);
                     return;
                 }
@@ -247,8 +179,7 @@ namespace BusPuzzle3D
             {
                 nextCongestionCheck = now + .1f + (math.hash(new uint2((uint)context.HumanId, 7u)) % 5u) * .02f;
                 congestionCell = cell;
-                Vector3 step = IsLocalMode ? position + preferred.normalized * Mathf.Min(Grid.WorldCellSize,
-                    HumanMovementMath.FlatDistance(position, target)) : flowTarget;
+                Vector3 step = flowTarget;
                 float arrival = HumanMovementMath.FlatDistance(position, step) / speed;
                 if (routeTargetValid && HumanCongestionRoute.Occupied(step, arrival, radius,
                     context.HumanId, snapshot, reservations, now, horizon))
@@ -272,7 +203,6 @@ namespace BusPuzzle3D
                 float arrival = HumanMovementMath.FlatDistance(position, waypoint) / speed;
                 if (HumanCongestionRoute.Occupied(waypoint, arrival, radius, context.HumanId, snapshot, reservations, now, horizon))
                 { congestion.Reset(); return; }
-                IsLocalMode = false;
                 preferred = HumanMovementMath.FlatDirection(position, waypoint) * Mathf.Min(speed,
                     HumanMovementMath.FlatDistance(position, waypoint) / Mathf.Max(.001f, GameSpeed.FixedDeltaTime));
                 Reserve(reservations, waypoint, speed, now);
