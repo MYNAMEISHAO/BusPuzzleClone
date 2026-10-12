@@ -221,6 +221,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1e5068b14c14ba946afb72b3839764db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanPathGuide
+  detourSearchCooldown: 0.5
 --- !u!136 &2648023478074253393
 CapsuleCollider:
   m_ObjectHideFlags: 0

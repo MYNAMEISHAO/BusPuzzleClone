@@ -19,9 +19,14 @@ namespace BusPuzzle3D
         private int blockVersion;
         private readonly HumanCongestionRoute congestion = new HumanCongestionRoute();
         private float nextCongestionCheck;
-        private Vector2Int congestionCell;
         private Vector3 searchOrigin;
         private float searchStartedAt;
+
+        [Header("Congestion")]
+        [SerializeField, Min(0f)]
+        private float detourSearchCooldown = 0.5f;
+
+        private float nextDetourSearchTime;
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
         internal bool IsNarrowPassage(Vector3 direction) => context.Human?.Owner?.NavigationGrid != null
             && Grid.IsNarrowPassage(context.Motor.Position, direction, context.Human);
@@ -32,6 +37,7 @@ namespace BusPuzzle3D
             routeTargetValid = reportedBlock = false;
             congestion.Reset();
             nextCongestionCheck = 0;
+            nextDetourSearchTime = 0f;
         }
         internal void ReportBlockedStep()
         {
@@ -157,7 +163,6 @@ namespace BusPuzzle3D
             if (context.Target == null || context.Human?.Owner?.NavigationGrid == null) return;
             float now = GameSpeed.Time, speed = preferred.magnitude;
             Vector3 position = context.Motor.Position, target = context.Target.ApproachPosition;
-            Vector2Int cell = Grid.WorldToCell(position);
             float radius = Mathf.Max(context.Sensor.AgentRadius, context.Sensor.ScaledProbeRadius) + context.Sensor.ScaledCollisionSkin;
             float horizon = Mathf.Max(.2f, context.Steering.timeHorizon * 2f);
             if (congestion.Status != HumanCongestionRoute.State.Clear && !congestion.Matches(Grid, target)) congestion.Reset();
@@ -166,7 +171,14 @@ namespace BusPuzzle3D
                     || now - searchStartedAt > Mathf.Max(1f, horizon * 2f)))
             { congestion.Reset(); nextCongestionCheck = 0; }
             if (speed < .05f) return;
-
+            if (congestion.Status != HumanCongestionRoute.State.Searching &&
+                congestion.Status != HumanCongestionRoute.State.Detour &&
+                now < nextDetourSearchTime)
+            {
+                allowQueue =
+                    congestion.Status == HumanCongestionRoute.State.NoAlternative;
+                return;
+            }
             // Keep the selected route while the closest same-lane leader is progressing.
             // A stopped leader does not suppress the congestion search.
             if (IsNarrowPassage(preferred))
@@ -216,10 +228,17 @@ namespace BusPuzzle3D
                 }
             }
             if (congestion.Status != HumanCongestionRoute.State.Searching &&
-                (now >= nextCongestionCheck || congestionCell != cell))
+                now >= nextCongestionCheck &&
+                now >= nextDetourSearchTime)
             {
-                nextCongestionCheck = now + .1f + (math.hash(new uint2((uint)context.HumanId, 7u)) % 5u) * .02f;
-                congestionCell = cell;
+                // Lệch nhẹ theo ID để các Human không kiểm tra lại cùng lúc.
+                float stagger =
+                    (math.hash(new uint2((uint)context.HumanId, 7u)) % 5u) * .02f;
+
+                nextDetourSearchTime =
+                    now + Mathf.Max(0f, detourSearchCooldown) + stagger;
+
+                nextCongestionCheck = now + .1f;
                 Vector3 step = flowTarget;
                 float arrival = HumanMovementMath.FlatDistance(position, step) / speed;
                 if (routeTargetValid && HumanCongestionRoute.Occupied(step, arrival, radius,
@@ -235,6 +254,11 @@ namespace BusPuzzle3D
             }
             var previousStatus = congestion.Status;
             congestion.Advance(ref budget);
+            if (previousStatus == HumanCongestionRoute.State.Searching &&
+                congestion.Status != HumanCongestionRoute.State.Searching)
+            {
+                nextDetourSearchTime = Mathf.Max(nextDetourSearchTime,now + Mathf.Max(0f, detourSearchCooldown));
+            }
             if (previousStatus == HumanCongestionRoute.State.Searching
                 && congestion.Status == HumanCongestionRoute.State.NoAlternative)
                 nextCongestionCheck = now + Mathf.Max(.25f, horizon * .5f);
