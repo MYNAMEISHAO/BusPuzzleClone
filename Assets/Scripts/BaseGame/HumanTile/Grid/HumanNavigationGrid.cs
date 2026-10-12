@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -17,7 +17,7 @@ namespace BusPuzzle3D
         public int BlockingVersion { get; private set; }
         public float WorldCellSize => Mathf.Min(root.TransformVector(Vector3.right * cellSize.x).magnitude,
             root.TransformVector(Vector3.forward * cellSize.y).magnitude);
-
+        internal HumanGridWallQuery WallQuery { get; }
         public HumanNavigationGrid(Transform root, Vector3 origin, Vector2 cellSize, int size, int padding)
         {
             this.root = root;
@@ -25,6 +25,7 @@ namespace BusPuzzle3D
             this.cellSize = new Vector2(Mathf.Max(.001f, cellSize.x), Mathf.Max(.001f, cellSize.y));
             this.padding = Mathf.Max(2, padding);
             Bounds = new RectInt(-this.padding, -this.padding, size + this.padding * 2, size + this.padding * 2);
+            WallQuery = new HumanGridWallQuery(this, walls);
         }
 
         public Vector2Int WorldToCell(Vector3 world)
@@ -52,29 +53,49 @@ namespace BusPuzzle3D
 
         public bool SetWall(TileHuman human, bool blocked)
         {
-            if (human == null) return false;
+            if (human == null)
+                return false;
+
             Vector2Int cell = WorldToCell(human.transform.position);
             bool existed = wallCells.TryGetValue(human, out Vector2Int previous);
-            if (existed && blocked && previous == cell) return false;
-            if (!existed && !blocked) return false;
+
+            if (existed && blocked && previous == cell)
+                return false;
+
+            if (!existed && !blocked)
+                return false;
+
+            // Đọc/cache hình dạng trước khi thay đổi trạng thái grid.
+            if (blocked)
+                WallQuery.Register(human, cell);
+            else
+                WallQuery.Unregister(human);
+
             if (existed)
             {
                 walls[previous].Remove(human);
-                if (walls[previous].Count == 0) walls.Remove(previous);
+
+                if (walls[previous].Count == 0)
+                    walls.Remove(previous);
+
                 wallCells.Remove(human);
             }
+
             if (blocked)
             {
                 BlockingVersion++;
                 Include(human.transform.position);
+
                 if (!walls.TryGetValue(cell, out HashSet<TileHuman> occupants))
                 {
                     occupants = new HashSet<TileHuman>();
                     walls.Add(cell, occupants);
                 }
+
                 occupants.Add(human);
                 wallCells.Add(human, cell);
             }
+
             Version++;
             return true;
         }

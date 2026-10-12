@@ -15,72 +15,37 @@ namespace BusPuzzle3D
         internal float AgentRadius { get; private set; }
         internal float NeighbourDistance { get; private set; }
         private HumanMovementContext context;
-        private int wallMask;
         private bool tracking;
-        private readonly Collider[] overlapBuffer = new Collider[64];
-        private readonly int[] nearbyWallIds = new int[64];
         internal int NearbyWallCount { get; private set; }
         // Static constraints are captured on the main thread, then solved with
         // moving-neighbour constraints in Burst. No Physics calls inside jobs.
         internal Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> CollectWallConstraints(float dt)
         {
-            Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> lines = default;
             NearbyWallCount = 0;
 
-            float horizon = Mathf.Max(dt, Mathf.Min(.25f, context.Steering.timeHorizon));
-            float reach = Mathf.Max(.1f, context.Motor.maxSpeed) * horizon;
-            Vector3 origin = context.Motor.Position + Vector3.up * ScaledProbeHeight;
-            int count = Physics.OverlapSphereNonAlloc(origin, reach + ScaledProbeRadius + ScaledCollisionSkin,
-                overlapBuffer, obstacleMask.value | wallMask, QueryTriggerInteraction.Ignore);
+            var grid = context.Human.Owner?.NavigationGrid;
 
-            bool mustStop = count == overlapBuffer.Length;
-            if (mustStop && HumanMovementDebug.IsEnabled(context))
-            {
-                Debug.Log(
-                    $"[{name}] WALL LOCK: overlapBuffer đầy, " +
-                    $"sắp thêm ràng buộc khóa bốn hướng. Count={count}",
-                    this);
-            }
-            for (int i = 0; i < count; i++)
-            {
-                Collider collider = overlapBuffer[i];
-                if (ShouldIgnoreObstacle(collider)) continue;
-                Vector3 away = origin - collider.ClosestPoint(origin);
-                if (Mathf.Abs(away.y) > ScaledProbeRadius) continue;
-                TileHuman wallHuman = ComponentCache.HumanOwner(collider);
-                if (wallHuman != null || (wallMask & (1 << collider.gameObject.layer)) != 0)
-                {
-                    int id = wallHuman != null ? wallHuman.GetInstanceID() : collider.gameObject.GetInstanceID();
-                    bool duplicate = false;
-                    for (int j = 0; j < NearbyWallCount; j++) if (nearbyWallIds[j] == id) { duplicate = true; break; }
-                    if (!duplicate) nearbyWallIds[NearbyWallCount++] = id;
-                }
-                away.y = 0f;
-                float distance = away.magnitude;
-                if (distance < .00001f)
-                {
-                    if (HumanMovementDebug.IsEnabled(context))
-                    {
-                        Debug.Log(
-                            $"[{name}] WALL LOCK: ClosestPoint trùng điểm dò, " +
-                            $"sắp thêm ràng buộc khóa bốn hướng. " +
-                            $"Collider={collider.name}, " +
-                            $"Origin={origin.ToString("F6")}, " +
-                            $"Position={context.Motor.Position.ToString("F6")}",
-                            this);
-                    }
+            if (grid == null)
+                return default;
 
-                    mustStop = true;
-                    continue;
-                }
-                var normal = new Unity.Mathematics.float2(away.x / distance, away.z / distance);
+            float horizon = Mathf.Max(
+                .0001f,
+                Mathf.Max(dt, Mathf.Min(.25f, context.Steering.timeHorizon)));
 
+            float reach =
+                Mathf.Max(.1f, context.Motor.maxSpeed) * horizon;
 
-                float clearance = Mathf.Max(0, distance - ScaledProbeRadius - ScaledCollisionSkin);
-                lines.Add(HumanOrcaMath.WallConstraint(normal, clearance, horizon));
-            }
+            var lines = grid.WallQuery.Collect(
+                context.Human,
+                context.Motor.Position,
+                context.Transform.forward,
+                ScaledProbeRadius,
+                ScaledCollisionSkin,
+                reach,
+                horizon,
+                out int count);
 
-            if (mustStop) AddStopConstraints(ref lines);
+            NearbyWallCount = count;
             return lines;
         }
         private static void AddStopConstraints(ref Unity.Collections.FixedList4096Bytes<HumanOrcaMath.Line> lines)
@@ -102,8 +67,7 @@ namespace BusPuzzle3D
             ScaledCollisionSkin = collisionSkin * scale;
             AgentRadius = Mathf.Max(ScaledProbeRadius, context.Steering.agentRadius * scale);
             NeighbourDistance = Mathf.Max(AgentRadius * 2, context.Steering.neighbourDistance * scale);
-            int layer = LayerMask.NameToLayer(GlobalStringConfig.LAYER_WALL);
-            wallMask = layer < 0 ? 0 : 1 << layer;
+
         }
         internal void SetTrackingMovement(bool value)
         {

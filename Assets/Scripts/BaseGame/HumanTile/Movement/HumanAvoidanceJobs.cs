@@ -150,9 +150,6 @@ namespace BusPuzzle3D
                 Ensure(ref points, pending.Count * 32);
                 Ensure(ref pairWeights, pending.Count * 32);
 
-                // Sensor hiện vẫn dùng Physics cho bước an toàn với Wall.
-                Physics.SyncTransforms();
-
                 snapshotIndices.Clear();
 
                 // 1. Chốt vị trí, vận tốc và ràng buộc Wall.
