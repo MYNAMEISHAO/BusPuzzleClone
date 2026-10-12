@@ -12,6 +12,8 @@ namespace BusPuzzle3D
         private Vector2Int observedGoal, observedCell;
         private bool routeTargetValid;
         private Vector3 flowTarget;
+        private Vector3 lookAheadTarget;
+        private Vector3 observedTargetPosition;
         private bool reportedBlock;
         private Vector3 blockPosition;
         private int blockVersion;
@@ -69,17 +71,39 @@ namespace BusPuzzle3D
                 congestion.Reset();
             }
 
-            // Giữ đường vòng đang hợp lệ.
+            // Đường vòng vẫn dùng waypoint đã được kiểm tra của nó.
             if (congestion.TryWaypoint(position, out Vector3 detour))
             {
                 return HumanMovementMath.FlatDirection(position, detour);
             }
 
-            if (!routeTargetValid ||
-                GameSpeed.Time >= nextRouteCheck ||
-                observedGridVersion != Grid.Version ||
+            float now = GameSpeed.Time;
+
+            bool gridChanged = observedGridVersion != Grid.Version;
+            bool cellChanged = observedCell != cell;
+
+            // Xe có thể đổi vị trí nhưng vẫn ở cùng một ô.
+            bool targetChanged =
                 observedGoal != goal ||
-                observedCell != cell)
+                (target - observedTargetPosition).sqrMagnitude > .000001f;
+
+            float reachTolerance = Mathf.Max(.01f, Grid.WorldCellSize * .05f);
+
+            bool reachedLookAhead =
+                routeTargetValid &&
+                HumanMovementMath.FlatDistance(position, lookAheadTarget)
+                    <= reachTolerance;
+
+            // Khi đã có điểm hợp lệ, không tính lại theo timer mỗi 0.1 giây.
+            // Timer chỉ dùng để hạn chế việc thử lại khi không tìm được đường.
+            bool retryMissingRoute =
+                !routeTargetValid && now >= nextRouteCheck;
+
+            if (gridChanged ||
+                cellChanged ||
+                targetChanged ||
+                reachedLookAhead ||
+                retryMissingRoute)
             {
                 Grid.Include(position);
                 Grid.Include(target);
@@ -90,6 +114,7 @@ namespace BusPuzzle3D
                         context.Sensor.ScaledProbeRadius) +
                     Mathf.Max(0f, context.Sensor.ScaledCollisionSkin);
 
+                // Giữ ô kế tiếp cho ResolveCongestion.
                 routeTargetValid =
                     context.Human.Owner.Pathfinder.TryGetSpreadFlowTarget(
                         context.Human,
@@ -98,16 +123,32 @@ namespace BusPuzzle3D
                         radius,
                         out flowTarget);
 
-                nextRouteCheck = GameSpeed.Time + .1f;
+                if (routeTargetValid)
+                {
+                    lookAheadTarget =
+                        context.Human.Owner.Pathfinder.GetLookAheadTarget(
+                            context.Human,
+                            position,
+                            target,
+                            flowTarget,
+                            radius);
+                }
+                else
+                {
+                    lookAheadTarget = position;
+                }
+
+                nextRouteCheck = now + .1f;
                 observedGridVersion = Grid.Version;
                 observedGoal = goal;
                 observedCell = cell;
+                observedTargetPosition = target;
             }
 
             if (!routeTargetValid)
                 return Vector3.zero;
 
-            return HumanMovementMath.FlatDirection(position, flowTarget);
+            return HumanMovementMath.FlatDirection(position, lookAheadTarget);
         }
         internal void ResolveCongestion(List<HumanOrcaMath.Agent> snapshot,
             List<HumanCongestionRoute.Reservation> reservations, ref int budget, ref Vector3 preferred, out bool allowQueue)
@@ -227,10 +268,20 @@ namespace BusPuzzle3D
         }
         public float GetSteeringDistance()
         {
-            if (context.Target == null) return 0;
-            Vector3 target = context.Target.ApproachPosition;
-            if (congestion.TryWaypoint(context.Motor.Position, out Vector3 waypoint)) target = waypoint;
-            return HumanMovementMath.FlatDistance(context.Motor.Position, target);
+            if (context.Target == null)
+                return 0f;
+
+            Vector3 position = context.Motor.Position;
+
+            if (congestion.TryWaypoint(position, out Vector3 waypoint))
+            {
+                return HumanMovementMath.FlatDistance(position, waypoint);
+            }
+
+            if (!routeTargetValid)
+                return 0f;
+
+            return HumanMovementMath.FlatDistance(position, lookAheadTarget);
         }
     }
 }

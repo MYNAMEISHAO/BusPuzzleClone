@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 
@@ -8,6 +8,8 @@ namespace BusPuzzle3D
     {
         [SerializeField, Min(2)] private int navigationPadding = 6;
         [SerializeField] private bool drawNavigationGrid;
+        [Header("Tường cố định của bãi")]
+        [SerializeField] private BoxCollider[] parkingWalls;
         private readonly HashSet<TileHuman> running = new HashSet<TileHuman>();
         private HumanGridLayout layout;
         private bool isClearing;
@@ -39,6 +41,7 @@ namespace BusPuzzle3D
             }
             TileHuman selectedHuman = null;
             int humanCount = 0;
+            float staticWallPadding = 0f;
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
@@ -49,13 +52,22 @@ namespace BusPuzzle3D
                     tile.transform.localRotation = GlobalPrefabConfig.Instance.HumanPrefab.transform.localRotation;
                     layout.PlaceHuman(tile.transform, x, y);
                     tile.OnInit(x, y, data.colors[y * size + x], this);
+                    HumanAvoidanceSensor sensor = tile.GetComponent<HumanAvoidanceSensor>();
+                    if (sensor != null)
+                    {
+                        staticWallPadding = Mathf.Max(
+                            staticWallPadding,
+                            sensor.AgentRadius + Mathf.Max(0f, sensor.ScaledCollisionSkin));
+                    }
                     Grid[x, y] = tile;
                     if (tile.isClear) continue;
                     Remaining++;
                     humanCount++;
                     if (Random.Range(0, humanCount) == 0) selectedHuman = tile;
+
                 }
             }
+            NavigationGrid.SetStaticWalls(parkingWalls, staticWallPadding);
             if (selectedHuman != null) selectedHuman.SelectAsYou();
         }
 

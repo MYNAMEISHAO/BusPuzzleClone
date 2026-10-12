@@ -11,6 +11,7 @@ namespace BusPuzzle3D
         private readonly int padding;
         private readonly Dictionary<TileHuman, Vector2Int> wallCells = new Dictionary<TileHuman, Vector2Int>();
         private readonly Dictionary<Vector2Int, HashSet<TileHuman>> walls = new Dictionary<Vector2Int, HashSet<TileHuman>>();
+        private readonly HumanStaticWallMap staticWalls = new HumanStaticWallMap();
 
         public RectInt Bounds { get; private set; }
         public int Version { get; private set; }
@@ -40,7 +41,18 @@ namespace BusPuzzle3D
             world.y = height;
             return world;
         }
+        internal void SetStaticWalls(BoxCollider[] sources, float padding)
+        {
+            staticWalls.Rebuild(sources, padding);
 
+            Version++;
+            BlockingVersion++;
+        }
+
+        internal bool CanCrossStaticWalls(Vector3 from, Vector3 to)
+        {
+            return staticWalls.GetAllowedFraction(from, to) >= 1f;
+        }
         public void Include(Vector3 world)
         {
             Vector2Int cell = WorldToCell(world);
@@ -102,14 +114,20 @@ namespace BusPuzzle3D
 
         public bool IsWalkable(Vector2Int cell, TileHuman human)
         {
-            if (!Bounds.Contains(cell)) return false;
-            if (!walls.TryGetValue(cell, out HashSet<TileHuman> occupants)) return true;
+            if (!Bounds.Contains(cell))
+                return false;
+            // Chỉ kiểm tra tâm ô, không đánh dấu cả ô vì tường chạm mép ô.
+            if (staticWalls.Contains(CellWorld(cell, 0f)))
+                return false;
+            if (!walls.TryGetValue(cell, out HashSet<TileHuman> occupants))
+                return true;
             return occupants.Count == 1 && occupants.Contains(human);
         }
 
         public bool CanTraverse(Vector3 from, Vector3 to, TileHuman human)
         {
-            return TraceFraction(from, to, human) >= 1f;
+            return CanCrossStaticWalls(from, to) &&
+                   TraceFraction(from, to, human) >= 1f;
         }
 
         internal bool IsNarrowPassage(Vector3 position, Vector3 direction, TileHuman human)
@@ -167,8 +185,19 @@ namespace BusPuzzle3D
 
         public float GetAllowedDistance(Vector3 from, Vector3 direction, float distance, TileHuman human)
         {
-            float fraction = TraceFraction(from, from + direction * distance, human);
-            return fraction >= 1f ? distance : Mathf.Max(0f, distance * fraction - .001f);
+            if (distance <= 0f)
+                return 0f;
+
+            Vector3 destination = from + direction * distance;
+
+            float gridFraction = TraceFraction(from, destination, human);
+            float wallFraction = staticWalls.GetAllowedFraction(from, destination);
+
+            float fraction = Mathf.Min(gridFraction, wallFraction);
+
+            return fraction >= 1f
+                ? distance
+                : Mathf.Max(0f, distance * fraction - .001f);
         }
 
         private Vector2 GridPosition(Vector3 world)

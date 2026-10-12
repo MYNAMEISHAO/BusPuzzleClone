@@ -36,22 +36,29 @@ namespace BusPuzzle3D
             exitCandidates.Clear();
             foreach (TileHuman human in humans)
             {
-                if (human == null || !human.CanDispatch || human.color != color) continue;
+                if (human == null ||
+                    !human.CanDispatch ||
+                    human.color != color)
+                {
+                    continue;
+                }
                 exitCandidates.Add(human);
                 grid.Include(human.transform.position);
             }
-            if (exitCandidates.Count == 0) return false;
+            if (exitCandidates.Count == 0)
+                return false;
             grid.Include(target);
-            Vector2Int goal = grid.WorldToCell(target);
-            var reachable = grid.IsWalkable(goal, null) ? GetIntegrationField(goal) : null;
             foreach (TileHuman human in exitCandidates)
             {
-                Vector2Int start = grid.WorldToCell(human.transform.position);
-                if (!grid.IsWalkable(goal, human)) continue;
-                if (start == goal || (reachable != null && reachable.ContainsKey(start))) return true;
-                foreach (Vector2Int direction in Directions)
+                // Dùng cùng phép kiểm tra đường với dispatch,
+                // tránh coi ô bên kia tường là lối thoát hợp lệ.
+                if (TryGetFlowTarget(
+                        human,
+                        human.transform.position,
+                        target,
+                        out _))
                 {
-                    if (reachable != null && reachable.ContainsKey(start + direction)) return true;
+                    return true;
                 }
             }
             return false;
@@ -85,7 +92,15 @@ namespace BusPuzzle3D
                 {
                     Vector2Int next = current + direction;
                     // Ô không đi được hoặc đã có giá trị thì bỏ qua
-                    if (!grid.IsWalkable(next, null) || reachable.ContainsKey(next)) continue;
+                    if (!grid.IsWalkable(next, null) || reachable.ContainsKey(next))
+                        continue;
+
+                    // Hai tâm ô đều trống nhưng giữa chúng vẫn có thể có tường mỏng.
+                    Vector3 from = grid.CellWorld(current, 0f);
+                    Vector3 to = grid.CellWorld(next, 0f);
+
+                    if (!grid.CanCrossStaticWalls(from, to))
+                        continue;
 
                     reachable.Add(next, reachable[current] + 1);
                     exitFrontier.Enqueue(next);
@@ -233,7 +248,81 @@ namespace BusPuzzle3D
             // Không áp dụng được độ lệch: dùng nguyên đích Flow Field cũ.
             return true;
         }
+        public Vector3 GetLookAheadTarget(TileHuman human,Vector3 position, Vector3 destination, Vector3 firstTarget, float radius)
+        {
+            // Bao gồm ô kế tiếp đã chọn: nhìn trước tối đa 3 bước.
+            const int maxSteps = 3;
 
+            Vector3 best = firstTarget;
+            Vector3 cursor = firstTarget;
+            Vector2Int goal = grid.WorldToCell(destination);
+
+            var field = GetIntegrationField(goal);
+
+            // Giữ nguyên đường thoát đặc biệt nếu điểm đầu chưa có trong field.
+            Vector2Int start = grid.WorldToCell(position);
+
+            if (!field.ContainsKey(start))
+                return best;
+
+            for (int step = 1; step < maxSteps; step++)
+            {
+                Vector2Int cursorCell = grid.WorldToCell(cursor);
+
+                if (cursorCell == goal)
+                {
+                    // Đã nhìn tới ô đích: thử nhắm đúng điểm tiếp cận xe.
+                    if (grid.CanTraverseRadius(
+                            position, destination, human, radius))
+                    {
+                        best = destination;
+                    }
+
+                    break;
+                }
+
+                if (!field.TryGetValue(cursorCell, out int currentCost))
+                    break;
+
+                // Đọc tiếp từ Flow Field hiện có, không chạy A*.
+                if (!TryGetSpreadFlowTarget(
+                        human,
+                        cursor,
+                        destination,
+                        radius,
+                        out Vector3 candidate))
+                {
+                    break;
+                }
+
+                Vector2Int candidateCell = grid.WorldToCell(candidate);
+
+                // Chỉ đi tiếp tới ô có chi phí thấp hơn.
+                // Không quay lại hoặc lặp trong cùng ô.
+                if (candidateCell == cursorCell ||
+                    !field.TryGetValue(candidateCell, out int candidateCost) ||
+                    candidateCost >= currentCost)
+                {
+                    break;
+                }
+
+                // Kiểm tra từ vị trí THẬT, không chỉ từ ô trung gian.
+                // Nếu cắt góc Wall thì giữ điểm gần hơn.
+                if (!grid.CanTraverseRadius(
+                        position,
+                        candidate,
+                        human,
+                        radius))
+                {
+                    break;
+                }
+
+                best = candidate;
+                cursor = candidate;
+            }
+
+            return best;
+        }
         private bool IsOpenArea(Vector2Int center, TileHuman human)
         {
             for (int y = -1; y <= 1; y++)
