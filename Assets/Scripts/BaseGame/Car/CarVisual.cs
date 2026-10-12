@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 [DisallowMultipleComponent]
 public class CarVisual : MonoBehaviour
@@ -46,6 +46,7 @@ public class CarVisual : MonoBehaviour
     private float currentLean;
     private float lastTurnLean;
     public bool IsBraking => CanAnimate() && (brakeRequested || IsStateActive(GlobalStringConfig.ANIM_BRAKE_HASH));
+    public bool IsReadyToLeave { get; private set; } // Biến cờ chờ Animation Event
     public bool IsBlocking => samplingBlockMovement || (CanAnimate() && IsStateActive(BlockHash));
     public bool CanAcceptClick()
     {
@@ -288,18 +289,38 @@ public class CarVisual : MonoBehaviour
         scaleParkingSway = false;
         brakeRequested = true;
         brakeInputLocked = true;
+        IsReadyToLeave = false;
         ResetTriggers();
         // Restart even while Brake is still playing or blending out.
         carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
     }
-    // Animation Event on Brake at 0.25 seconds.
     public void OnBrakeInputUnlocked()
     {
         brakeInputLocked = false;
     }
+    // Animation Event on Brake at 0.25 seconds.
+    public void ReverseBrake()
+    {
+        if (!CanAnimate()) return;
 
+        scaleParkingSway = false;
+        brakeRequested = true;
+        brakeInputLocked = true;
+
+        IsReadyToLeave = false; // Reset cờ chờ
+
+        ResetTriggers();
+        // Gọi thẳng state anim mới, Animator sẽ tự lo phần ngóc đầu xe
+        carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_REVERSE_HASH, 0, 0f);
+    }
+    public void OnReadyToLeave()
+    {   
+        IsReadyToLeave = true;    
+    }
+    
     public void ResetAnimations()
     {
+        IsReadyToLeave = false;
         blockMovedAway = false;
         blockInputLocked = false;
         samplingBlockMovement = false;

@@ -58,6 +58,17 @@ namespace BusPuzzle3D
             Vector3 preferred = desired * context.Motor.PreferredSpeed(deltaTime);
             float distance = context.PathGuide.GetSteeringDistance();
             preferred = Vector3.ClampMagnitude(preferred, Mathf.Max(0f, distance) / deltaTime);
+            if (HumanMovementDebug.IsEnabled(context))
+            {
+                Debug.Log(
+                    $"[{name}][INPUT] " +
+                    $"Frame={Time.frameCount}, FixedTime={Time.fixedTime:F4}, " +
+                    $"Desired={desired.ToString("F4")}, " +
+                    $"PreferredSpeed={preferred.magnitude:F6}, " +
+                    $"SteeringDistance={distance:F6}, " +
+                    $"ActualSpeedPreviousStep={context.Motor.ActualSpeed:F6}",
+                    this);
+            }
             var grid = context.Human.Owner?.NavigationGrid;
             if (grid != null)
             {

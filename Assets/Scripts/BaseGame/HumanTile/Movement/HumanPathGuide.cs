@@ -51,33 +51,129 @@ namespace BusPuzzle3D
         }
         public Vector3 GetDesiredDirection()
         {
-            if (context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
-            Vector3 position = context.Motor.Position, target = context.Target.ApproachPosition;
-            Vector2Int cell = Grid.WorldToCell(position), goal = Grid.WorldToCell(target);
-            if (congestion.Status != HumanCongestionRoute.State.Clear && !congestion.Matches(Grid, target)) congestion.Reset();
+            if (context == null)
+            {
+                Debug.Log($"[{name}] GetDesiredDirection = 0: context chưa được khởi tạo.", this);
+                return Vector3.zero;
+            }
+
+            if (context.Human == null)
+            {
+                Debug.Log($"[{name}] GetDesiredDirection = 0: Human null.", this);
+                return Vector3.zero;
+            }
+
+            if (context.Target == null)
+            {
+                Debug.Log($"[{name}] GetDesiredDirection = 0: không có xe đích.", this);
+                return Vector3.zero;
+            }
+
+            if (context.Human.Owner == null)
+            {
+                Debug.Log($"[{name}] GetDesiredDirection = 0: Owner null.", this);
+                return Vector3.zero;
+            }
+
+            if (context.Human.Owner.NavigationGrid == null)
+            {
+                Debug.Log($"[{name}] GetDesiredDirection = 0: NavigationGrid null.", this);
+                return Vector3.zero;
+            }
+
+            Vector3 position = context.Motor.Position;
+            Vector3 target = context.Target.ApproachPosition;
+
+            Vector2Int cell = Grid.WorldToCell(position);
+            Vector2Int goal = Grid.WorldToCell(target);
+
+            if (congestion.Status != HumanCongestionRoute.State.Clear &&
+                !congestion.Matches(Grid, target))
+            {
+                congestion.Reset();
+            }
+
             if (congestion.TryWaypoint(position, out Vector3 detour))
             {
                 IsLocalMode = false;
-                return HumanMovementMath.FlatDirection(position, detour);
+
+                Vector3 detourDirection =
+                    HumanMovementMath.FlatDirection(position, detour);
+
+                if (detourDirection.sqrMagnitude == 0f)
+                {
+                    Debug.Log(
+                        $"[{name}] GetDesiredDirection = 0: hướng tới waypoint đường vòng bằng 0. " +
+                        $"Cell={cell}, Position={position.ToString("F4")}, " +
+                        $"Detour={detour.ToString("F4")}, Congestion={congestion.Status}",
+                        this);
+                }
+
+                return detourDirection;
             }
-            if (!routeTargetValid || GameSpeed.Time >= nextRouteCheck || observedGridVersion != Grid.Version
-                || observedGoal != goal || observedCell != cell)
+
+            if (!routeTargetValid ||
+                GameSpeed.Time >= nextRouteCheck ||
+                observedGridVersion != Grid.Version ||
+                observedGoal != goal ||
+                observedCell != cell)
             {
                 IsLocalMode = context.Sensor.HasClearWallPath(target);
-                if (IsLocalMode) { flowTarget = target; routeTargetValid = true; }
+
+                if (IsLocalMode)
+                {
+                    flowTarget = target;
+                    routeTargetValid = true;
+                }
                 else
                 {
-                    Grid.Include(position); Grid.Include(target);  //Thêm 2 điểm này vào Grid nếu cần mở rộng phạm vi
-                    routeTargetValid = context.Human.Owner.Pathfinder.TryGetFlowTarget(context.Human, position, target, out flowTarget);
+                    Grid.Include(position);
+                    Grid.Include(target);
+
+                    routeTargetValid =
+                        context.Human.Owner.Pathfinder.TryGetFlowTarget(
+                            context.Human,
+                            position,
+                            target,
+                            out flowTarget);
                 }
+
                 nextRouteCheck = GameSpeed.Time + .1f;
                 observedGridVersion = Grid.Version;
-                observedGoal = goal; observedCell = cell;
+                observedGoal = goal;
+                observedCell = cell;
             }
-            if (!routeTargetValid) return Vector3.zero;
-            // Cache a destination, not an old heading; update from the current position every step.
-            Vector3 desired = HumanMovementMath.FlatDirection(position, IsLocalMode ? target : flowTarget);
-            if (HumanMovementDebug.IsEnabled(context)) Debug.DrawRay(position + Vector3.up * .7f, desired, Color.green);
+
+            if (!routeTargetValid)
+            {
+                bool startWalkable = Grid.IsWalkable(cell, context.Human);
+                bool goalWalkable = Grid.IsWalkable(goal, context.Human);
+
+                Debug.Log(
+                    $"[{name}] GetDesiredDirection = 0: đường thẳng không thông, " +
+                    $"TryGetFlowTarget không trả được đích hợp lệ. " +
+                    $"Cell={cell}, Goal={goal}, " +
+                    $"StartWalkable={startWalkable}, GoalWalkable={goalWalkable}, " +
+                    $"GridVersion={Grid.Version}, Congestion={congestion.Status}, " +
+                    $"Position={position.ToString("F4")}, Target={target.ToString("F4")}",
+                    this);
+
+                return Vector3.zero;
+            }
+
+            Vector3 destination = IsLocalMode ? target : flowTarget;
+            Vector3 desired = HumanMovementMath.FlatDirection(position, destination);
+
+            if (desired.sqrMagnitude == 0f)
+            {
+                Debug.Log(
+                    $"[{name}] GetDesiredDirection = 0: hướng tới " +
+                    $"{(IsLocalMode ? "điểm tiếp cận xe" : "đích Flow Field")} bằng 0. " +
+                    $"Cell={cell}, Goal={goal}, " +
+                    $"Position={position.ToString("F4")}, " +
+                    $"Destination={destination.ToString("F4")}",
+                    this);
+            }
             return desired;
         }
         internal void ResolveCongestion(List<HumanOrcaMath.Agent> snapshot,

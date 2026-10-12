@@ -619,14 +619,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e4956cd476dba884080445c756e9e8af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLocalMovement
-  queueSpeed: 10
-  parkingSpeed: 20
+  queueSpeed: 20
+  parkingSpeed: 25
+  acceleration: 60
   parkingCurveBend: 0.4
   parkingStraightDistance: 1.5
   parkingBrakeSoundDistance: 2
   pullOutDistance: 7
-  pullOutSpeed: 10
-  driveAwaySpeed: 20
+  pullOutSpeed: 60
+  driveAwaySpeed: 80
   turnAngle: -90
 --- !u!114 &4863966902366171326
 MonoBehaviour:
@@ -761,8 +762,8 @@ MonoBehaviour:
   turnLeanSpeed: 12
   distanceMultiplier: 1
   smallSwingAngle: 30
-  normalSwingAngle: 90
-  bigSwingAngle: 120
+  normalSwingAngle: 180
+  bigSwingAngle: 360
   smallSwingParkingMultiplier: {x: 0.5, y: 0, z: 0}
   normalSwingParkingMultiplier: {x: 1, y: 1, z: 1}
   bigSwingParkingMultiplier: {x: 1.5, y: 1.5, z: 1.5}

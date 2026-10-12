@@ -53,9 +53,31 @@ namespace BusPuzzle3D
             && hasPreparedPosition && (context.Transform.position - originalPosition).sqrMagnitude < .00000001f;
         internal void Commit(HumanMotionMath.Output result)
         {
+            Vector3 previousVelocity = Velocity;
+            float previousSpeed = ActualSpeed;
+
+            float actualDisplacement = Vector3.Distance(
+                originalPosition,
+                context.Transform.position);
+
             hasPreparedPosition = false;
             Velocity = result.Velocity;
             ActualSpeed = Velocity.magnitude;
+
+            if (HumanMovementDebug.IsEnabled(context))
+            {
+                Debug.Log(
+                    $"[{name}] COMMIT | " +
+                    $"Frame={Time.frameCount}, FixedTime={Time.fixedTime:F4}, " +
+                    $"PreviousSpeed={previousSpeed:F6}, " +
+                    $"ActualSpeed={ActualSpeed:F6}, " +
+                    $"PreviousVelocity={previousVelocity.ToString("F6")}, " +
+                    $"Velocity={Velocity.ToString("F6")}, " +
+                    $"JobDistance={result.Distance:F6}, " +
+                    $"TransformMoved={actualDisplacement:F6}, " +
+                    $"Position={context.Transform.position.ToString("F6")}",
+                    this);
+            }
         }
         public void Stop()
         {

@@ -162,7 +162,6 @@ namespace BusPuzzle3D
             Vector2 delta = GridPosition(to) - start;
             Vector2Int cell = WorldToCell(from);
             Vector2Int end = WorldToCell(to);
-            if (!IsWalkable(cell, human)) return 0f;
             int stepX = delta.x > 0f ? 1 : -1;
             int stepY = delta.y > 0f ? 1 : -1;
             float intervalX = Mathf.Abs(delta.x) > .000001f ? 1f / Mathf.Abs(delta.x) : float.PositiveInfinity;

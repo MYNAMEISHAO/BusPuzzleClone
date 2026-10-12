@@ -18,7 +18,6 @@ namespace BusPuzzle3D
         private int wallMask;
         private bool tracking;
         private readonly Collider[] overlapBuffer = new Collider[64];
-        private readonly RaycastHit[] hitBuffer = new RaycastHit[64];
         private readonly int[] nearbyWallIds = new int[64];
         internal int NearbyWallCount { get; private set; }
         // Static constraints are captured on the main thread, then solved with
@@ -35,6 +34,13 @@ namespace BusPuzzle3D
                 overlapBuffer, obstacleMask.value | wallMask, QueryTriggerInteraction.Ignore);
 
             bool mustStop = count == overlapBuffer.Length;
+            if (mustStop && HumanMovementDebug.IsEnabled(context))
+            {
+                Debug.Log(
+                    $"[{name}] WALL LOCK: overlapBuffer đầy, " +
+                    $"sắp thêm ràng buộc khóa bốn hướng. Count={count}",
+                    this);
+            }
             for (int i = 0; i < count; i++)
             {
                 Collider collider = overlapBuffer[i];
@@ -51,7 +57,22 @@ namespace BusPuzzle3D
                 }
                 away.y = 0f;
                 float distance = away.magnitude;
-                if (distance < .00001f) { mustStop = true; continue; }
+                if (distance < .00001f)
+                {
+                    if (HumanMovementDebug.IsEnabled(context))
+                    {
+                        Debug.Log(
+                            $"[{name}] WALL LOCK: ClosestPoint trùng điểm dò, " +
+                            $"sắp thêm ràng buộc khóa bốn hướng. " +
+                            $"Collider={collider.name}, " +
+                            $"Origin={origin.ToString("F6")}, " +
+                            $"Position={context.Motor.Position.ToString("F6")}",
+                            this);
+                    }
+
+                    mustStop = true;
+                    continue;
+                }
                 var normal = new Unity.Mathematics.float2(away.x / distance, away.z / distance);
 
 
@@ -106,43 +127,39 @@ namespace BusPuzzle3D
         }
         public bool HasClearWallPath(Vector3 target)
         {
-            if (wallMask == 0) return false;
-            Vector3 delta = target - context.Motor.Position;
-            delta.y = 0f;
-            float distance = delta.magnitude;
-            if (distance <= .001f) return true;
-            Vector3 origin = context.Motor.Position + Vector3.up * context.Sensor.ScaledProbeHeight;
-            int overlaps = Physics.OverlapSphereNonAlloc(origin, context.Sensor.ScaledProbeRadius,
-                overlapBuffer, wallMask, QueryTriggerInteraction.Ignore);
-            if (overlaps == overlapBuffer.Length) return false;
-            for (int i = 0; i < overlaps; i++)
-                if (!ShouldIgnoreObstacle(overlapBuffer[i])) return false;
-            int hits = Physics.SphereCastNonAlloc(origin, context.Sensor.ScaledProbeRadius,
-                delta / distance, hitBuffer, distance + Mathf.Max(0f, context.Sensor.ScaledCollisionSkin),
-                wallMask, QueryTriggerInteraction.Ignore);
-            if (hits == hitBuffer.Length) return false;
-            for (int i = 0; i < hits; i++)
-                if (!ShouldIgnoreObstacle(hitBuffer[i].collider)) return false;
-            return true;
+            var grid = context.Human.Owner?.NavigationGrid;
+            if (grid == null) return false;
+
+            Vector3 position = context.Motor.Position;
+
+            grid.Include(position);
+            grid.Include(target);
+
+            return grid.CanTraverse(position, target, context.Human);
         }
         public float GetAllowedDistance(Vector3 direction, float wantedDistance)
         {
             if (wantedDistance <= 0f) return 0f;
+
+            var grid = context.Human.Owner?.NavigationGrid;
+            if (grid == null) return 0f;
+
+            direction.y = 0f;
+            if (direction.sqrMagnitude < .000001f) return 0f;
+            direction.Normalize();
+
             Vector3 position = context.Motor.Position;
-            Vector3 origin = position + Vector3.up * context.Sensor.ScaledProbeHeight;
-            float skin = context.Sensor.ScaledCollisionSkin;
-            int mask = context.Sensor.obstacleMask.value | wallMask;
-            int count = Physics.SphereCastNonAlloc(origin, context.Sensor.ScaledProbeRadius, direction, hitBuffer, wantedDistance + skin, mask, QueryTriggerInteraction.Ignore);
-            if (count >= hitBuffer.Length) return 0f;
-            float allowed = wantedDistance;
-            for (int i = 0; i < count; i++)
-            {
-                if (ShouldIgnoreObstacle(hitBuffer[i].collider)) continue;
-                allowed = Mathf.Min(allowed, Mathf.Max(0f, hitBuffer[i].distance - skin));
-            }
-            HumanNavigationGrid grid = context.Human.Owner.NavigationGrid;
-            if (!context.PathGuide.IsLocalMode && grid != null) allowed = Mathf.Min(allowed, grid.GetAllowedDistance(position, direction, wantedDistance, context.Human));
-            return allowed;
+            Vector3 destination = position + direction * wantedDistance;
+
+            grid.Include(position);
+            grid.Include(destination);
+
+            // Kiểm tra grid cả khi IsLocalMode đang bật.
+            return grid.GetAllowedDistance(
+                position,
+                direction,
+                wantedDistance,
+                context.Human);
         }
         private bool ShouldIgnoreObstacle(Collider collider)
         {

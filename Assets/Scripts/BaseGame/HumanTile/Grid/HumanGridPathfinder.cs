@@ -47,7 +47,7 @@ namespace BusPuzzle3D
             foreach (TileHuman human in exitCandidates)
             {
                 Vector2Int start = grid.WorldToCell(human.transform.position);
-                if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) continue;
+                if (!grid.IsWalkable(goal, human)) continue;
                 if (start == goal || (reachable != null && reachable.ContainsKey(start))) return true;
                 foreach (Vector2Int direction in Directions)
                 {
