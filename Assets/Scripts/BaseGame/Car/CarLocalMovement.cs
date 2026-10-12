@@ -224,14 +224,25 @@ namespace BusPuzzle3D
 
             previousPosition = transform.position;
         }
-
-        private void OnDisable()
+        public void StopForPool()
         {
             blockMovementActive = false;
+
+            OnArrivalCallback = null;
+            OnDriveAwayDone = null;
+
+            ChangeState(null);
+
+            TargetSlot = null;
+            TargetLocalPosition = Vector3.zero;
             ResetSpeed();
 
             if (effects != null)
                 effects.StopCarSmoke(transform);
+        }
+        private void OnDisable()
+        {
+            StopForPool();
         }
 
         public Vector3 LimitQueuePosition(Vector3 wanted)

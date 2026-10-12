@@ -8,6 +8,8 @@ namespace BusPuzzle3D
     [RequireComponent(typeof(CarLocalMovement))]
     public class Car : MonoBehaviour
     {
+        private CarContainer carContainer;
+        private bool returnedToPool;
         public CarVisual Visual { get; private set; }
         private DoorVisual doorVisual;
         public BoxCollider QueueBody { get; private set; }
@@ -90,6 +92,8 @@ namespace BusPuzzle3D
 
         public void OnInit(CarData data, CarLine line)
         {
+            UnregisterFromContainer();
+            returnedToPool = false;
             if (Visual == null) Visual = GetComponentInChildren<CarVisual>(true);
             Visual?.ResetAnimations();
             if (doorVisual == null) doorVisual = GetComponentInChildren<DoorVisual>(true);
@@ -135,6 +139,8 @@ namespace BusPuzzle3D
             if (number != null) number.UpdateNumber(Remaining);
             movement.Initialize(this);
             QueueBody = GetComponent<BoxCollider>();
+            carContainer = Level.Instance.Cars;
+            carContainer.Register(this);
         }
 
         private void ApplyColor()
@@ -178,7 +184,7 @@ namespace BusPuzzle3D
             departureRequested = false;
             if (Slot != null && Slot.Car == this) Slot.Release();
             if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
-            movement.DriveAway(() => SimplePool.DeSpawn(gameObject));
+            movement.DriveAway(ReturnToPool);
         }
 
         private void OnDisable()
@@ -218,6 +224,41 @@ namespace BusPuzzle3D
             {
                 movement.MoveInQueue(localPos);
             }
+        }
+        private void UnregisterFromContainer()
+        {
+            if (carContainer != null)
+                carContainer.Unregister(this);
+
+            carContainer = null;
+        }
+
+        public void ReturnToPool()
+        {
+            if (returnedToPool)
+                return;
+
+            returnedToPool = true;
+
+            movement?.StopForPool();
+            UnregisterFromContainer();
+
+            departureRequested = false;
+            IsParked = false;
+            isFirstRow = false;
+            reservations.Clear();
+
+            // Khi reset, slot và hàng sẽ xóa tham chiếu ngay sau đó.
+            Line = null;
+            Slot = null;
+
+            if (gameObject.activeSelf)
+                SimplePool.DeSpawn(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            UnregisterFromContainer();
         }
     }
 }

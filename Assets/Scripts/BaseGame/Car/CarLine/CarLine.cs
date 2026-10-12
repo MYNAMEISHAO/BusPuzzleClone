@@ -24,9 +24,8 @@ namespace BusPuzzle3D {
         {
             foreach (Car car in Cars)
             {
-                if (car == null) continue;
-                car.Line = null;
-                SimplePool.DeSpawn(car.gameObject);
+                if (car != null && car.Line == this)
+                    car.Line = null;
             }
             Cars.Clear();
         }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
@@ -21,6 +21,8 @@ namespace BusPuzzle3D
         public CarLineContainer CarLines { get; private set; }
         [field: SerializeField]
         public WaitSlotContainer WaitSlots { get; private set; }
+        [field: SerializeField]
+        public CarContainer Cars { get; private set; }
         private bool initialized;
         private Camera view;
         private CancellationTokenSource dispatchCancellation;
@@ -33,30 +35,37 @@ namespace BusPuzzle3D
         private bool dispatchRequested;
         private readonly List<KeyValuePair<TileHuman, Car>> dispatchWave = new List<KeyValuePair<TileHuman, Car>>();
         private readonly Dictionary<Car, int> dispatchSeats = new Dictionary<Car, int>();
+        private readonly List<Car> allCars = new List<Car>();
+        private readonly List<Car> clearCarBuffer = new List<Car>();
+
+        public IReadOnlyList<Car> AllCars => allCars;
+
         private void Awake()
         {
             Instance = this;
         }
         public void OnInit(LevelData data)
         {
-            ComponentCache.ClearColliderOwners();
-            StopDispatch();
-            initialized = false;
-            if (Humans == null || CarLines == null || WaitSlots == null)
+            if (Humans == null ||
+                Cars == null ||
+                CarLines == null ||
+                WaitSlots == null)
             {
-                throw new System.InvalidOperationException("Level needs authored containers.");
+                throw new InvalidOperationException(
+                    "Level cần Humans, Cars, CarLines và WaitSlots.");
             }
-            Humans.ClearHumans();
+            ClearLevel();
             WaitSlots.OnInit(data.maxSlot);
-            CarLines.ClearLines();
             Humans.OnInit(data);
             foreach (var lineData in data.lines)
             {
                 if (lineData.cars.Length == 0)
-                {
                     continue;
-                }
-                CarLine line = SimplePool.Spawn<CarLine>(GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform);
+
+                CarLine line = SimplePool.Spawn<CarLine>(
+                    GlobalPrefabConfig.Instance.CarLinePrefab,
+                    CarLines.transform);
+
                 line.OnInit(lineData);
                 CarLines.Add(line);
             }
@@ -350,12 +359,14 @@ namespace BusPuzzle3D
         }
         public void ClearLevel()
         {
-            ComponentCache.ClearColliderOwners();
             StopDispatch();
             initialized = false;
             Humans?.ClearHumans();
+            Cars?.ClearCars();
             CarLines?.ClearLines();
             WaitSlots?.OnInit();
+            ComponentCache.ClearColliderOwners();
+
         }
         private void StopDispatch()
         {

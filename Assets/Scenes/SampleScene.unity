@@ -198,6 +198,50 @@ Transform:
   - {fileID: 1945810588}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &146478436
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 146478437}
+  - component: {fileID: 146478438}
+  m_Layer: 0
+  m_Name: Cars
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &146478437
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 146478436}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4314723078369869676}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &146478438
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 146478436}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: be5a5610c26463d4f9d13e3f1be16ffd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarContainer
 --- !u!1 &185355015
 GameObject:
   m_ObjectHideFlags: 0
@@ -1661,6 +1705,7 @@ MonoBehaviour:
   <Humans>k__BackingField: {fileID: 6282393214028896038}
   <CarLines>k__BackingField: {fileID: 2830366649993960377}
   <WaitSlots>k__BackingField: {fileID: 741719644144840116}
+  <Cars>k__BackingField: {fileID: 146478438}
   dispatchWaveDelay: 0.2
   timeToDispatchAWave: 0.3
   maxHumanDispatchInFrame: 15
@@ -1713,6 +1758,7 @@ Transform:
   - {fileID: 9007144017522250890}
   - {fileID: 4123636968226377953}
   - {fileID: 194372205021301410}
+  - {fileID: 146478437}
   m_Father: {fileID: 9001491}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &4775698198856900008

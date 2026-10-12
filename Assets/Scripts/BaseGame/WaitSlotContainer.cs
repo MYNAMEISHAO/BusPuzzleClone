@@ -15,26 +15,29 @@ namespace BusPuzzle3D
         public float SlotSpacing => slotSpacing;
         public void OnInit(int count = 5)
         {
-            loseWarning = false;
+            ClearSlots();
+
             int slotCount = Mathf.Max(1, count);
-            foreach (var s in Slots)
-            {
-                if (s.Car != null)
-                {
-                    SimplePool.DeSpawn(s.Car.gameObject);
-                }
-            }
+
+            for (int i = 0; i < slotCount; i++)
+                CreateNewSlot();
+
+            SortSlots();
+        }
+        public void ClearSlots()
+        {
+            loseWarning = false;
+
             foreach (WaitSlot slot in Slots)
             {
+                if (slot == null)
+                    continue;
+
                 slot.ResetBeforeDespawn();
                 SimplePool.DeSpawn(slot.gameObject);
             }
+
             Slots.Clear();
-            for (int i = 0; i < slotCount; i++)
-            {
-                CreateNewSlot();
-            }
-            SortSlots();
         }
 
         public void SetLoseWarning(bool enabled)
