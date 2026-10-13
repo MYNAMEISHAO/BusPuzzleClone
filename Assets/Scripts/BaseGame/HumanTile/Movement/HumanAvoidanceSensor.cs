@@ -1,18 +1,11 @@
 ﻿using Unity.Collections;
 using UnityEngine;
-using System.Collections.Generic;
 
 namespace BusPuzzle3D
 {
     [DisallowMultipleComponent]
     public sealed class HumanAvoidanceSensor : MonoBehaviour
     {
-        [Header("Neighbour Refresh")]
-        [SerializeField, Min(.02f)] private float neighbourRefreshCooldown = .1f;
-        internal readonly List<int> CachedNeighbourIds = new List<int>(32);
-        private float nextNeighbourRefresh;
-
-        internal bool ShouldRefreshNeighbours => GameSpeed.Time >= nextNeighbourRefresh;
         [Min(.01f)] public float probeRadius = .18f;
         [Min(0f)] public float collisionSkin = .03f;
         public LayerMask humanMask;
@@ -55,7 +48,6 @@ namespace BusPuzzle3D
         internal void SetTrackingMovement(bool value)
         {
             tracking = value;
-            ClearNeighbourCache();
             if (tracking && isActiveAndEnabled) HumanNeighbourGrid.Register(this);
             else HumanNeighbourGrid.Unregister(this);
         }
@@ -67,7 +59,6 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
-            ClearNeighbourCache();
             HumanNeighbourGrid.Unregister(this);
         }
 
@@ -92,16 +83,6 @@ namespace BusPuzzle3D
             grid.Include(position);
             grid.Include(position + direction * wantedDistance);
             return grid.GetAllowedDistance(position, direction, wantedDistance, context.Human);
-        }
-        internal void FinishNeighbourRefresh()
-        {
-            nextNeighbourRefresh = GameSpeed.Time + Mathf.Max(.02f, neighbourRefreshCooldown);
-        }
-
-        internal void ClearNeighbourCache()
-        {
-            CachedNeighbourIds.Clear();
-            nextNeighbourRefresh = float.NegativeInfinity;
         }
     }
 }

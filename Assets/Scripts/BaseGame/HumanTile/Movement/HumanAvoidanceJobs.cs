@@ -173,12 +173,10 @@ namespace BusPuzzle3D
             for (int i = 0; i < pending.Count; i++)
             {
                 var c = pending[i].Context;
-                var sensor = c.Sensor;
                 var request = requests[i];
 
                 if (request.LaneMotion)
                 {
-                    sensor.ClearNeighbourCache();
                     request.Count = 0;
                     requests[i] = request;
                     continue;
@@ -186,39 +184,14 @@ namespace BusPuzzle3D
 
                 int count = 0;
                 int limit = Mathf.Clamp(c.Steering.maxNeighbours, 1, NeighbourCapacity);
-                int mask = sensor.humanMask.value;
-                if (mask == 0) mask = ~0;
+                int mask = c.Sensor.humanMask.value;
 
-                if (sensor.ShouldRefreshNeighbours)
+                HumanNeighbourGrid.Collect(c.Transform.position, c.Sensor.NeighbourDistance, mask == 0 ? ~0 : mask, neighbours);
+
+                foreach (var other in neighbours)
                 {
-                    // Hết cooldown: quét grid và chọn lại hàng xóm gần nhất.
-                    HumanNeighbourGrid.Collect(c.Transform.position, sensor.NeighbourDistance, mask, neighbours);
-
-                    foreach (var other in neighbours)
-                    {
-                        if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
-                        InsertNeighbour(request, requests[otherIndex].Agent, limit, ref count);
-                    }
-
-                    sensor.CachedNeighbourIds.Clear();
-                    for (int n = 0; n < count; n++) sensor.CachedNeighbourIds.Add(points[request.Start + n].Id);
-                    sensor.FinishNeighbourRefresh();
-                }
-                else
-                {
-                    // Chưa hết cooldown: chỉ cập nhật dữ liệu những ID đã chọn.
-                    float radiusSquared = sensor.NeighbourDistance * sensor.NeighbourDistance;
-
-                    foreach (int id in sensor.CachedNeighbourIds)
-                    {
-                        if (!snapshotIndices.TryGetValue(id, out int otherIndex)) continue;
-                        var otherContext = pending[otherIndex].Context;
-                        if ((mask & (1 << otherContext.Human.gameObject.layer)) == 0) continue;
-
-                        var agent = requests[otherIndex].Agent;
-                        if (math.distancesq(agent.Position, request.Agent.Position) > radiusSquared) continue;
-                        InsertNeighbour(request, agent, limit, ref count);
-                    }
+                    if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
+                    InsertNeighbour(request, requests[otherIndex].Agent, limit, ref count);
                 }
 
                 request.Count = count;
