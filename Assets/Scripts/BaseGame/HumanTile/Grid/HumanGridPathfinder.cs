@@ -91,15 +91,13 @@ namespace BusPuzzle3D
                 foreach (Vector2Int direction in Directions)
                 {
                     Vector2Int next = current + direction;
-                    // Ô không đi được hoặc đã có giá trị thì bỏ qua
+                    
+                    // IsWalkable giờ đây chạy siêu nhanh nhờ đã nhúng FastIsStaticCenterBlocked
                     if (!grid.IsWalkable(next, null) || reachable.ContainsKey(next))
                         continue;
 
-                    // Hai tâm ô đều trống nhưng giữa chúng vẫn có thể có tường mỏng.
-                    Vector3 from = grid.CellWorld(current, 0f);
-                    Vector3 to = grid.CellWorld(next, 0f);
-
-                    if (!grid.CanCrossStaticWalls(from, to))
+                    // ĐÃ THAY ĐỔI: Thay vì gọi grid.CanCrossStaticWalls(from, to) cực nặng
+                    if (!grid.FastCanCrossStaticEdge(current, direction))
                         continue;
 
                     reachable.Add(next, reachable[current] + 1);

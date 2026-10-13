@@ -5,6 +5,11 @@ namespace BusPuzzle3D
 {
     public sealed class HumanNavigationGrid
     {
+        // Thêm các biến này vào phần khai báo đầu class HumanNavigationGrid
+        public int StaticWallVersion { get; private set; }
+        private byte[] staticWallCache;
+        private RectInt cacheBounds;
+        private int lastStaticVersion = -1;
         private readonly Transform root;
         private readonly Vector3 origin;
         private readonly Vector2 cellSize;
@@ -44,7 +49,7 @@ namespace BusPuzzle3D
         internal void SetStaticWalls(BoxCollider[] sources, float padding)
         {
             staticWalls.Rebuild(sources, padding);
-
+            StaticWallVersion++; // Cờ hiệu báo cho Cache biết Map vừa thay đổi
             Version++;
             BlockingVersion++;
         }
@@ -116,9 +121,11 @@ namespace BusPuzzle3D
         {
             if (!Bounds.Contains(cell))
                 return false;
-            // Chỉ kiểm tra tâm ô, không đánh dấu cả ô vì tường chạm mép ô.
-            if (staticWalls.Contains(CellWorld(cell, 0f)))
+                
+            // ĐÃ THAY ĐỔI: Dùng Cache thay vì gọi staticWalls.Contains(CellWorld(cell, 0f))
+            if (FastIsStaticCenterBlocked(cell))
                 return false;
+                
             if (!walls.TryGetValue(cell, out HashSet<TileHuman> occupants))
                 return true;
             return occupants.Count == 1 && occupants.Contains(human);
@@ -243,6 +250,79 @@ namespace BusPuzzle3D
                 if (!IsWalkable(cell, human)) return Mathf.Clamp(crossing, 0f, .999999f);
             }
             return 1f;
+        }
+        private void EnsureStaticCache()
+        {
+            // Nếu dữ liệu tường tĩnh không đổi và Bounds không nở ra, bỏ qua.
+            if (lastStaticVersion == StaticWallVersion && cacheBounds.Equals(Bounds) && staticWallCache != null)
+                return;
+
+            int width = Bounds.width;
+            int height = Bounds.height;
+            byte[] newCache = new byte[width * height];
+
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    Vector2Int cell = new Vector2Int(Bounds.xMin + x, Bounds.yMin + y);
+                    byte mask = 0;
+
+                    // Nếu chỉ mở rộng Bounds, lấy lại dữ liệu cũ của những ô đã tính
+                    if (lastStaticVersion == StaticWallVersion && staticWallCache != null && cacheBounds.Contains(cell))
+                    {
+                        int oldIndex = (cell.y - cacheBounds.yMin) * cacheBounds.width + (cell.x - cacheBounds.xMin);
+                        newCache[y * width + x] = staticWallCache[oldIndex];
+                        continue;
+                    }
+
+                    Vector3 center = CellWorld(cell, 0f);
+                    
+                    // 1. Kiểm tra tâm ô (Thay cho staticWalls.Contains)
+                    if (staticWalls.Contains(center))
+                    {
+                        mask |= 16;
+                    }
+                    else
+                    {
+                        // 2. Cắt cạnh bằng cách tái sử dụng logic gốc của bạn
+                        if (CanCrossStaticWalls(center, CellWorld(cell + Vector2Int.right, 0f))) mask |= 1; // +X
+                        if (CanCrossStaticWalls(center, CellWorld(cell + Vector2Int.up, 0f))) mask |= 2;    // +Y
+                        if (CanCrossStaticWalls(center, CellWorld(cell + Vector2Int.left, 0f))) mask |= 4;  // -X
+                        if (CanCrossStaticWalls(center, CellWorld(cell + Vector2Int.down, 0f))) mask |= 8;  // -Y
+                    }
+
+                    newCache[y * width + x] = mask;
+                }
+            }
+
+            staticWallCache = newCache;
+            cacheBounds = Bounds;
+            lastStaticVersion = StaticWallVersion;
+        }
+
+        // Truy xuất nhanh không cần tính toán tọa độ World
+        internal bool FastIsStaticCenterBlocked(Vector2Int cell)
+        {
+            EnsureStaticCache();
+            if (!cacheBounds.Contains(cell)) return false;
+            int index = (cell.y - cacheBounds.yMin) * cacheBounds.width + (cell.x - cacheBounds.xMin);
+            return (staticWallCache[index] & 16) != 0;
+        }
+
+        internal bool FastCanCrossStaticEdge(Vector2Int fromCell, Vector2Int dir)
+        {
+            EnsureStaticCache();
+            if (!cacheBounds.Contains(fromCell)) return false;
+            int index = (fromCell.y - cacheBounds.yMin) * cacheBounds.width + (fromCell.x - cacheBounds.xMin);
+            byte mask = staticWallCache[index];
+            
+            if (dir.x == 1 && dir.y == 0) return (mask & 1) != 0;
+            if (dir.x == 0 && dir.y == 1) return (mask & 2) != 0;
+            if (dir.x == -1 && dir.y == 0) return (mask & 4) != 0;
+            if (dir.x == 0 && dir.y == -1) return (mask & 8) != 0;
+            
+            return false;
         }
     }
 }
