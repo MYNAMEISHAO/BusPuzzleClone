@@ -173,42 +173,75 @@ namespace BusPuzzle3D
             for (int i = 0; i < pending.Count; i++)
             {
                 var c = pending[i].Context;
+                var sensor = c.Sensor;
                 var request = requests[i];
+
                 if (request.LaneMotion)
                 {
+                    sensor.ClearNeighbourCache();
                     request.Count = 0;
                     requests[i] = request;
                     continue;
                 }
-                int mask = c.Sensor.humanMask.value;
-                HumanNeighbourGrid.Collect(c.Transform.position, c.Sensor.NeighbourDistance, mask == 0 ? ~0 : mask, neighbours);
+
                 int count = 0;
                 int limit = Mathf.Clamp(c.Steering.maxNeighbours, 1, NeighbourCapacity);
+                int mask = sensor.humanMask.value;
+                if (mask == 0) mask = ~0;
 
-                foreach (var other in neighbours)
+                if (sensor.ShouldRefreshNeighbours)
                 {
-                    if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
-                    var agent = requests[otherIndex].Agent;
-                    float distance = math.distancesq(agent.Position, request.Agent.Position);
-                    int at = count;
+                    // Hết cooldown: quét grid và chọn lại hàng xóm gần nhất.
+                    HumanNeighbourGrid.Collect(c.Transform.position, sensor.NeighbourDistance, mask, neighbours);
 
-                    while (at > 0)
+                    foreach (var other in neighbours)
                     {
-                        var previous = points[request.Start + at - 1];
-                        float previousDistance = math.distancesq(previous.Position, request.Agent.Position);
-                        if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
-                        at--;
+                        if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
+                        InsertNeighbour(request, requests[otherIndex].Agent, limit, ref count);
                     }
 
-                    if (at >= limit) continue;
-                    for (int j = Mathf.Min(count, limit - 1); j > at; j--) points[request.Start + j] = points[request.Start + j - 1];
-                    points[request.Start + at] = agent;
-                    count = Mathf.Min(count + 1, limit);
+                    sensor.CachedNeighbourIds.Clear();
+                    for (int n = 0; n < count; n++) sensor.CachedNeighbourIds.Add(points[request.Start + n].Id);
+                    sensor.FinishNeighbourRefresh();
+                }
+                else
+                {
+                    // Chưa hết cooldown: chỉ cập nhật dữ liệu những ID đã chọn.
+                    float radiusSquared = sensor.NeighbourDistance * sensor.NeighbourDistance;
+
+                    foreach (int id in sensor.CachedNeighbourIds)
+                    {
+                        if (!snapshotIndices.TryGetValue(id, out int otherIndex)) continue;
+                        var otherContext = pending[otherIndex].Context;
+                        if ((mask & (1 << otherContext.Human.gameObject.layer)) == 0) continue;
+
+                        var agent = requests[otherIndex].Agent;
+                        if (math.distancesq(agent.Position, request.Agent.Position) > radiusSquared) continue;
+                        InsertNeighbour(request, agent, limit, ref count);
+                    }
                 }
 
                 request.Count = count;
                 requests[i] = request;
             }
+        }
+        private void InsertNeighbour(Request request, HumanOrcaMath.Agent agent, int limit, ref int count)
+        {
+            float distance = math.distancesq(agent.Position, request.Agent.Position);
+            int at = count;
+
+            while (at > 0)
+            {
+                var previous = points[request.Start + at - 1];
+                float previousDistance = math.distancesq(previous.Position, request.Agent.Position);
+                if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
+                at--;
+            }
+
+            if (at >= limit) return;
+            for (int j = Mathf.Min(count, limit - 1); j > at; j--) points[request.Start + j] = points[request.Start + j - 1];
+            points[request.Start + at] = agent;
+            count = Mathf.Min(count + 1, limit);
         }
 
         private void PrepareRoutes()
