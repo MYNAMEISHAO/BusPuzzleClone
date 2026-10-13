@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -28,10 +28,10 @@ namespace BusPuzzle3D
         private readonly Registry<TileHuman> simulation = new Registry<TileHuman>();
         private readonly Registry<HumanVisual> visuals = new Registry<HumanVisual>();
         private readonly Registry<HumanVisual> awakeVisuals = new Registry<HumanVisual>();
-        private readonly Registry<HumanVisual> interpolation = new Registry<HumanVisual>();
         private float lastSpeed = float.NaN;
         private readonly HumanMotionJobs motion = new HumanMotionJobs();
-
+        private const int RouteGroupCount = 5;
+        private int currentRouteGroup = -1;
         internal static void QueueMotion(HumanMovementMotor motor, int version, HumanMotionMath.Input input)
             => Get().motion.Enqueue(motor, version, input);
 
@@ -50,7 +50,19 @@ namespace BusPuzzle3D
                 Get().simulation.Add(human);
             else if (instance != null) instance.simulation.Remove(human);
         }
+        internal static bool CanRefreshRoute(int humanId)
+        {
+            if (instance == null) return true;
 
+            // Hash ID để tránh các ID cách đều bị gom hết vào một nhóm.
+            uint hash = unchecked((uint)humanId);
+            hash ^= hash >> 16;
+            hash = unchecked(hash * 0x7feb352du);
+            hash ^= hash >> 15;
+
+            return (int)(hash % RouteGroupCount)
+                == instance.currentRouteGroup;
+        }
         internal static void Remove(TileHuman human)
         {
             if (instance != null) instance.simulation.Remove(human);
@@ -62,8 +74,6 @@ namespace BusPuzzle3D
             var manager = Get();
             manager.visuals.Add(visual);
             manager.awakeVisuals.Add(visual);
-            if (visual.NeedsInterpolation) manager.interpolation.Add(visual);
-            else manager.interpolation.Remove(visual);
         }
 
         internal static void Sleep(HumanVisual visual)
@@ -76,19 +86,18 @@ namespace BusPuzzle3D
             if (instance == null) return;
             instance.visuals.Remove(visual);
             instance.awakeVisuals.Remove(visual);
-            instance.interpolation.Remove(visual);
         }
 
         private void FixedUpdate()
         {
+            currentRouteGroup = (currentRouteGroup + 1) % RouteGroupCount;
             var humans = simulation.Capture();
             foreach (var item in humans)
+            {
                 if (simulation.Valid(item)) item.Key.ManualFixedUpdate();
+            }
             HumanAvoidanceJobs.ProcessPending();
             motion.Process();
-            var models = interpolation.Capture();
-            foreach (var item in models)
-                if (interpolation.Valid(item)) item.Key.ManualFixedUpdate();
         }
 
         private void Update()
@@ -101,12 +110,6 @@ namespace BusPuzzle3D
             }
             foreach (var item in awakeVisuals.Capture())
                 if (awakeVisuals.Valid(item)) item.Key.ManualUpdate();
-        }
-
-        private void LateUpdate()
-        {
-            foreach (var item in interpolation.Capture())
-                if (interpolation.Valid(item)) item.Key.ManualLateUpdate();
         }
 
         private void OnDisable() => motion.Dispose();

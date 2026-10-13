@@ -70,13 +70,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanVisual
   animator: {fileID: 4526577066800043696}
   human: {fileID: 1345134304940695082}
-  idleState: Cube_idle_stand
-  runState: Cube_run
-  boardingState: Cube_jump
   idleStartDelayRange: {x: 0, y: 1}
-  animationBlendDuration: 0.15
   animationSpeedSmooth: 0.1
-  interpolateMovement: 1
 --- !u!1 &1922346261121031958
 GameObject:
   m_ObjectHideFlags: 0
@@ -180,14 +175,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
   probeRadius: 0.2
-  probeHeight: 0.15
+  collisionSkin: 0
   humanMask:
     serializedVersion: 2
     m_Bits: 64
+  probeHeight: 0.15
   obstacleMask:
     serializedVersion: 2
     m_Bits: 384
-  collisionSkin: 0
 --- !u!114 &8093177053373467074
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -200,12 +195,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0145d63b9ad1f4d4d9e20c4b415083ec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
-  timeHorizon: 0.8
+  timeHorizon: 1
   neighbourDistance: 3
-  maxNeighbours: 20
+  maxNeighbours: 1
   agentRadius: 0.36
   lateralSpacing: 1.2
-  lateralSpreadStrength: 0.4
+  lateralSpreadStrength: 0.5
   stuckTimeout: 1
   overlapRecoveryTime: 0.8
   maxOverlapRecoverySpeed: 2
@@ -221,7 +216,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1e5068b14c14ba946afb72b3839764db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanPathGuide
-  detourSearchCooldown: 0.5
+  flowRefreshCooldown: 0.1
+  detourSearchCooldown: 1
 --- !u!136 &2648023478074253393
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -318,7 +314,7 @@ MeshRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6366443266649851707}
   m_Enabled: 1
-  m_CastShadows: 1
+  m_CastShadows: 0
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
@@ -431,6 +427,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
       propertyPath: m_Name
       value: Cube_Rig
+      objectReference: {fileID: 0}
+    - target: {fileID: 2642630398113444443, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

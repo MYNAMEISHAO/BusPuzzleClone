@@ -3,14 +3,18 @@ using UnityEngine;
 public class GlobalStringConfig
 {
     //Human
-    public const string ANIM_RUN = "Run";
-    public const string ANIM_IDLE = "Idle";
-
+    public static readonly int HUMAN_IDLE_TRIGGER = Animator.StringToHash("Idle");
+    public static readonly int HUMAN_RUN_TRIGGER = Animator.StringToHash("Run");
+    public static readonly int HUMAN_JUMP_TRIGGER = Animator.StringToHash("Jump");
+    public static readonly int HUMAN_IDLE_STATE = Animator.StringToHash("Cube_idle_stand");
+    public static readonly int HUMAN_RUN_STATE = Animator.StringToHash("Cube_run");
+    public static readonly int HUMAN_JUMP_STATE = Animator.StringToHash("Cube_jump");
     //SLOT
     public const string ANIM_SLOT_BLINK = "Blink";
     public static readonly int ANIM_SLOT_BLINK_HASH = Animator.StringToHash(ANIM_SLOT_BLINK);
 
     //Car
+    public const string ANIM_IDLE = "Idle";
     public const string ANIM_SHAKE = "Shake";
     public const string ANIM_SHAKE_LEFT = "ShakeLeft";
     public const string ANIM_SHAKE_RIGHT = "ShakeRight";

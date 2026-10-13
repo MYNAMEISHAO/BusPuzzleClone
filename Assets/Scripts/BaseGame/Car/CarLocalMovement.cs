@@ -84,9 +84,9 @@ namespace BusPuzzle3D
             currentState?.Enter(this);
         }
 
-        public void ResetSpeed()
+        public void ResetSpeed(float initialSpeed = 0f)
         {
-            CurrentSpeed = 0f;
+            CurrentSpeed = Mathf.Max(0f, initialSpeed);
         }
 
         // Mỗi state gọi đúng một lần trong một Update.
