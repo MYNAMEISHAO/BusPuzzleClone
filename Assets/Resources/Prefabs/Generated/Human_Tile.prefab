@@ -174,7 +174,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2c8797a8eb95854c91a5a88bfbe8d12, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
-  neighbourRefreshCooldown: 0.1
   probeRadius: 0.2
   collisionSkin: 0
   humanMask:
@@ -198,7 +197,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
   timeHorizon: 1
   neighbourDistance: 3
-  maxNeighbours: 6
+  maxNeighbours: 1
   agentRadius: 0.36
   lateralSpacing: 1.2
   lateralSpreadStrength: 0.5

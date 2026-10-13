@@ -17,6 +17,9 @@ namespace BusPuzzle3D
             if (car.TargetSlot == null) return;
             car.OwnerCar?.Visual?.BeginParkingApproach();
             BuildRoute(car);
+
+            // Reset vận tốc về 0 để bắt đầu tăng tốc từ lúc xuất phát
+            car.ResetSpeed(20f);
         }
 
         private void BuildRoute(CarLocalMovement car)
@@ -53,7 +56,10 @@ namespace BusPuzzle3D
                 BuildRoute(car);
 
             float total = curveLength + straightLength;
-            travelled = Mathf.Min(total, travelled + Mathf.Max(0f, car.parkingSpeed) * GameSpeed.DeltaTime);
+            
+            // SỬ DỤNG StepDistance ĐỂ TÍNH QUÃNG ĐƯỜNG CÓ GIA TỐC
+            travelled = Mathf.Min(total, travelled + car.StepDistance(car.parkingSpeed));
+
             Vector3 previousForward = car.transform.forward;
             if (travelled < curveLength)
             {
@@ -79,7 +85,9 @@ namespace BusPuzzle3D
                 AudioManager.Instance.PlayCarBrake();
             }
             if (travelled < total) return;
+
             car.transform.SetPositionAndRotation(destination, destinationRotation);
+            car.ResetSpeed(); // Reset tốc độ về 0 khi đã đỗ hẳn vào ô
             car.ChangeState(null);
             car.OwnerCar?.Visual?.Parking();
             car.OnArrivalCallback?.Invoke();
