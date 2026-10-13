@@ -24,7 +24,7 @@ namespace BusPuzzle3D
         private void Awake()
         {
             QualitySettings.vSyncCount = 0;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = -1;        
         }
         private void Start()
         {

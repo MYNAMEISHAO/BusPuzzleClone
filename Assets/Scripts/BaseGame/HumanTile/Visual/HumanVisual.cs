@@ -4,88 +4,167 @@ namespace BusPuzzle3D
 {
     public sealed class HumanVisual : MonoBehaviour
     {
-        private enum VisualState { None, Idle, Run, Boarding }
+        private enum VisualState
+        {
+            None,
+            Idle,
+            Run,
+            Boarding
+        }
 
+        [Header("References")]
         [SerializeField] private Animator animator;
         [SerializeField] private TileHuman human;
-        [SerializeField] private Vector2 idleStartDelayRange = new Vector2(0f, 1f);
-        [SerializeField, Min(.01f)] private float animationSpeedSmooth = .1f;
+
+        [Header("Baked Mesh Animation")]
+        [SerializeField] private bool useBakedAnimation = true;
+        [SerializeField] private HumanBakedAnimation bakedAnimation;
+        [SerializeField] private MeshFilter bakedFilter;
+        [SerializeField] private MeshRenderer bakedRenderer;
+        [SerializeField] private SkinnedMeshRenderer sourceRenderer;
+        private bool bakedActive;
+        private float runTime;
+        private Mesh displayedMesh;
+
+        // Parent của toàn bộ model, nằm phía trên Animator.
+        [SerializeField] private Transform idleFloatPivot;
+
+        [Header("Idle Float")]
+        [Tooltip("Độ nâng tối đa theo local Y của pivot.")]
+        [SerializeField, Min(0f)]
+        private float idleFloatHeight = 0.05f;
+
+        [Tooltip("Thời gian một chu kỳ nâng lên rồi hạ xuống.")]
+        [SerializeField, Min(0.1f)]
+        private float idleFloatPeriod = 1.5f;
+
+        [Tooltip("Thời điểm lấy pose tay chân từ clip Idle.")]
+        [SerializeField, Range(0f, 1f)]
+        private float idlePoseNormalizedTime = 0f;
+
+        [SerializeField]
+        private Vector2 idleStartDelayRange = new Vector2(0f, 1f);
+
+        [Header("Transitions")]
+        [Tooltip("Thời gian làm mượt độ cao khi bắt đầu chạy/boarding.")]
+        [SerializeField, Min(0.01f)]
+        private float floatReturnSmooth = 0.08f;
+
+        [SerializeField, Min(0.01f)]
+        private float animationSpeedSmooth = 0.1f;
 
         private HumanLocalMovement movement;
         private RuntimeAnimatorController currentController;
         private VisualState currentState;
+
+        private Vector3 pivotBaseLocalPosition;
+        private float floatOffset;
+        private float floatPhase;
+        private float idleDelayRemaining;
+
         private float baseAnimatorSpeed = 1f;
         private float animationRate = 1f;
-        private float idleDelayRemaining;
         private float appliedSpeed = float.NaN;
 
-        private bool CanAnimate => animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null;
-        private bool IsRunning => human != null && human.enabled && !human.HasBoarded && !human.IsBoarding && human.CurrentState == human.RunState;
+        private bool IsRunning =>
+            human != null &&
+            human.enabled &&
+            !human.HasBoarded &&
+            !human.IsBoarding &&
+            human.CurrentState == human.RunState;
 
         private void Awake()
         {
-            if (human == null) human = GetComponentInParent<TileHuman>();
-            if (animator == null) animator = GetComponentInChildren<Animator>(true);
-            if (human != null) movement = human.GetComponent<HumanLocalMovement>();
-            if (animator == null) return;
-            baseAnimatorSpeed = animator.speed;
-            animator.applyRootMotion = false;
+            if (human == null)
+                human = GetComponentInParent<TileHuman>();
+
+            if (animator == null)
+                animator = GetComponentInChildren<Animator>(true);
+
+            if (human != null)
+                movement = human.GetComponent<HumanLocalMovement>();
+
+            if (idleFloatPivot != null)
+                pivotBaseLocalPosition = idleFloatPivot.localPosition;
+
+            if (animator != null)
+            {
+                baseAnimatorSpeed = animator.speed;
+                animator.applyRootMotion = false;
+            }
+            ConfigureBakedMode();
+        }
+
+        private void ConfigureBakedMode()
+        {
+            bakedActive = useBakedAnimation && bakedAnimation != null && bakedAnimation.IsValid
+                && bakedFilter != null && bakedRenderer != null && sourceRenderer != null;
+            if (bakedRenderer != null) bakedRenderer.enabled = bakedActive;
+            if (sourceRenderer != null) sourceRenderer.enabled = !bakedActive;
+            if (bakedActive && animator != null) animator.enabled = false;
         }
 
         private void OnEnable()
         {
-            ClearVisualState();
             ResetAnimations();
-            WakeUpdates();
         }
 
         private void OnDisable()
         {
             HumanUpdateManager.Remove(this);
-            if (CanAnimate) ResetTriggers();
-            if (animator != null) animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
-            ClearVisualState();
-        }
 
-        internal void InitializeMovement(HumanLocalMovement value) => movement = value;
+            ResetFloat();
 
-        internal void WakeUpdates() => HumanUpdateManager.Wake(this);
+            if (animator != null)
+            {
+                // Chuẩn bị cho lần sử dụng tiếp theo từ pool.
+                animator.enabled = !bakedActive;
+                animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
+            }
 
-        private void ClearVisualState()
-        {
             currentState = VisualState.None;
             currentController = null;
-            animationRate = 1f;
-            idleDelayRemaining = 0f;
             appliedSpeed = float.NaN;
+        }
+
+        internal void InitializeMovement(HumanLocalMovement value)
+        {
+            movement = value;
+        }
+
+        internal void WakeUpdates()
+        {
+            HumanUpdateManager.Wake(this);
         }
 
         public void ResetAnimations()
         {
-            if (animator == null) return;
-            ClearVisualState();
+            ConfigureBakedMode();
+            ResetFloat();
 
-            if (CanAnimate)
+            currentState = VisualState.None;
+            currentController = null;
+            animationRate = 1f;
+            appliedSpeed = float.NaN;
+            runTime = 0f;
+            displayedMesh = null;
+
+            if (bakedActive)
             {
-                ResetTriggers();
-                
-                // 1. Rebind đưa toàn bộ Transform/Bone của Model về Pose gốc và reset Animator về Default State
+                EnterIdle();
+                WakeUpdates();
+                return;
+            }
+
+            if (animator != null &&
+                animator.gameObject.activeInHierarchy &&
+                animator.runtimeAnimatorController != null)
+            {
+                animator.enabled = true;
                 animator.Rebind();
-                
-                // 2. Ép nhảy ngay vào state Idle ở thời điểm 0 và cập nhật frame ngay lập tức
-                animator.Play(GlobalStringConfig.HUMAN_IDLE_STATE, 0, 0f);
-                animator.Update(0f);
 
                 currentController = animator.runtimeAnimatorController;
-                currentState = VisualState.Idle;
-                animationRate = 1f;
-
-                float minDelay = Mathf.Max(0f, idleStartDelayRange.x);
-                float maxDelay = Mathf.Max(minDelay, idleStartDelayRange.y);
-                idleDelayRemaining = Random.Range(minDelay, maxDelay);
-
-                appliedSpeed = float.NaN;
-                ApplySpeed(idleDelayRemaining > 0f ? 0f : baseAnimatorSpeed * GameSpeed.Multiplier);
+                EnterIdle();
             }
 
             WakeUpdates();
@@ -93,73 +172,224 @@ namespace BusPuzzle3D
 
         internal void ManualUpdate()
         {
-            if (human == null || !CanAnimate) return;
+            // Không kiểm tra animator.isActiveAndEnabled ở đây:
+            // Animator bị tắt trong Idle là hành vi chủ đích.
+            if (human == null ||
+                (!bakedActive && (animator == null ||
+                !animator.gameObject.activeInHierarchy ||
+                animator.runtimeAnimatorController == null)))
+            {
+                return;
+            }
 
-            if (currentController != animator.runtimeAnimatorController)
+            if (!bakedActive && currentController != animator.runtimeAnimatorController)
             {
                 currentController = animator.runtimeAnimatorController;
                 currentState = VisualState.None;
                 appliedSpeed = float.NaN;
             }
 
-            bool running = IsRunning;
-            VisualState desired = human.IsBoarding ? VisualState.Boarding : running ? VisualState.Run : VisualState.Idle;
-            ChangeAnimation(desired);
+            VisualState desired = human.IsBoarding
+                ? VisualState.Boarding
+                : IsRunning
+                    ? VisualState.Run
+                    : VisualState.Idle;
 
-            float targetRate = running && movement != null ? Mathf.Clamp(movement.ActualSpeed / Mathf.Max(.1f, movement.MaxSpeed), .15f, 1.5f) : 1f;
-            float blend = 1f - Mathf.Exp(-GameSpeed.DeltaTime / Mathf.Max(.01f, animationSpeedSmooth));
-            animationRate = Mathf.Lerp(animationRate, targetRate, blend);
-
-            bool transitioning = animator.IsInTransition(0);
-            bool idleActive = desired == VisualState.Idle && !transitioning && animator.GetCurrentAnimatorStateInfo(0).shortNameHash == GlobalStringConfig.HUMAN_IDLE_STATE;
-            float speed = baseAnimatorSpeed * GameSpeed.Multiplier * (transitioning ? 1f : animationRate);
-
-            // Chỉ chờ khi đã vào Idle, tránh đóng băng transition từ Run.
-            if (idleActive && idleDelayRemaining > 0f)
+            if (currentState != desired)
             {
-                idleDelayRemaining = Mathf.Max(0f, idleDelayRemaining - GameSpeed.DeltaTime);
-                if (idleDelayRemaining > 0f) speed = 0f;
+                if (desired == VisualState.Idle)
+                    EnterIdle();
+                else
+                    EnterAnimatedState(desired);
             }
 
-            bool settled = idleActive && idleDelayRemaining <= 0f && Mathf.Abs(animationRate - 1f) < .001f;
+            float dt = Mathf.Max(0f, GameSpeed.DeltaTime);
 
-            if (settled)
+            if (currentState == VisualState.Idle)
             {
-                animationRate = 1f;
-                speed = baseAnimatorSpeed * GameSpeed.Multiplier;
+                TickIdleFloat(dt);
+                return;
             }
 
-            ApplySpeed(speed);
-            if (settled) HumanUpdateManager.Sleep(this);
+            ReturnFloatToBase(dt);
+            if (bakedActive) TickBakedAnimation(dt);
+            else TickAnimatorSpeed(dt);
         }
 
-        private void ChangeAnimation(VisualState state)
+        private void ShowMesh(Mesh mesh)
         {
-            if (currentState == state) return;
-            ResetTriggers();
+            if (displayedMesh == mesh) return;
+            bakedFilter.sharedMesh = mesh;
+            displayedMesh = mesh;
+        }
 
-            currentState = state;
-
-            // Chuyển trực tiếp sang State bằng CrossFade để phản hồi tức thì, không bị trễ frame bởi Trigger
-            if (state == VisualState.Run)
+        private void TickBakedAnimation(float dt)
+        {
+            if (currentState == VisualState.Boarding)
             {
-                animator.CrossFadeInFixedTime(GlobalStringConfig.HUMAN_RUN_STATE, 0.1f, 0);
+                var clip = bakedAnimation.Jump;
+                ShowMesh(clip.Frames[clip.FrameAt(human.BoardingProgress)]);
+                return;
             }
-            else if (state == VisualState.Boarding)
+            float targetRate = movement != null
+                ? Mathf.Clamp(movement.ActualSpeed / Mathf.Max(.1f, movement.MaxSpeed), .15f, 1.5f) : 1f;
+            animationRate = Mathf.Lerp(animationRate, targetRate,
+                1f - Mathf.Exp(-dt / Mathf.Max(.01f, animationSpeedSmooth)));
+            var run = bakedAnimation.Run;
+            // GameSpeed is already included in dt. Skip samples on slow frames, never slow the clock.
+            runTime = Mathf.Repeat(runTime + dt * animationRate * baseAnimatorSpeed, run.Duration);
+            ShowMesh(run.Frames[run.FrameAt(runTime / run.Duration)]);
+        }
+
+        private void EnterIdle()
+        {
+            if (bakedActive)
             {
-                animator.CrossFadeInFixedTime(GlobalStringConfig.HUMAN_JUMP_STATE, 0.05f, 0);
+                if (animator != null) animator.enabled = false;
+                ShowMesh(bakedAnimation.Idle);
             }
             else
             {
-                animator.CrossFadeInFixedTime(GlobalStringConfig.HUMAN_IDLE_STATE, 0.1f, 0);
+                animator.enabled = true;
+                ResetTriggers();
+                animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
+                animator.Play(GlobalStringConfig.HUMAN_IDLE_STATE, 0, idlePoseNormalizedTime);
+                animator.Update(0f);
+                animator.enabled = false;
             }
+
+            currentState = VisualState.Idle;
+            animationRate = 1f;
+            appliedSpeed = float.NaN;
 
             float minDelay = Mathf.Max(0f, idleStartDelayRange.x);
             float maxDelay = Mathf.Max(minDelay, idleStartDelayRange.y);
-            idleDelayRemaining = state == VisualState.Idle ? Random.Range(minDelay, maxDelay) : 0f;
 
+            idleDelayRemaining = Random.Range(minDelay, maxDelay);
+            floatPhase = 0f;
+
+            ResetFloat();
+        }
+
+        private void EnterAnimatedState(VisualState state)
+        {
+            if (bakedActive)
+            {
+                currentState = state;
+                animationRate = 1f;
+                runTime = 0f;
+                var clip = state == VisualState.Run ? bakedAnimation.Run : bakedAnimation.Jump;
+                ShowMesh(clip.Frames[0]);
+                return;
+            }
+            animator.enabled = true;
+            ResetTriggers();
+
+            animationRate = 1f;
             appliedSpeed = float.NaN;
             ApplySpeed(baseAnimatorSpeed * GameSpeed.Multiplier);
+
+            if (state == VisualState.Run)
+            {
+                animator.CrossFadeInFixedTime(
+                    GlobalStringConfig.HUMAN_RUN_STATE,
+                    0.1f,
+                    0);
+            }
+            else
+            {
+                animator.CrossFadeInFixedTime(
+                    GlobalStringConfig.HUMAN_JUMP_STATE,
+                    0.05f,
+                    0);
+            }
+
+            currentState = state;
+        }
+
+        private void TickIdleFloat(float dt)
+        {
+            if (idleFloatPivot == null || dt <= 0f)
+                return;
+
+            if (idleDelayRemaining > 0f)
+            {
+                float consumed = Mathf.Min(idleDelayRemaining, dt);
+                idleDelayRemaining -= consumed;
+                dt -= consumed;
+
+                if (dt <= 0f)
+                    return;
+            }
+
+            float period = Mathf.Max(0.1f, idleFloatPeriod);
+
+            floatPhase = Mathf.Repeat(
+                floatPhase + dt / period,
+                1f);
+
+            // 0 → độ cao tối đa → 0.
+            // Bắt đầu ở vị trí gốc với vận tốc bằng 0.
+            floatOffset = idleFloatHeight * 0.5f *
+                (1f - Mathf.Cos(floatPhase * Mathf.PI * 2f));
+
+            ApplyFloatPosition();
+        }
+
+        private void ReturnFloatToBase(float dt)
+        {
+            if (idleFloatPivot == null || floatOffset == 0f)
+                return;
+
+            float blend = 1f - Mathf.Exp(
+                -dt / Mathf.Max(0.01f, floatReturnSmooth));
+
+            floatOffset = Mathf.Lerp(floatOffset, 0f, blend);
+
+            if (Mathf.Abs(floatOffset) < 0.0001f)
+                floatOffset = 0f;
+
+            ApplyFloatPosition();
+        }
+
+        private void ApplyFloatPosition()
+        {
+            idleFloatPivot.localPosition =
+                pivotBaseLocalPosition + Vector3.up * floatOffset;
+        }
+
+        private void ResetFloat()
+        {
+            floatOffset = 0f;
+
+            if (idleFloatPivot != null)
+                idleFloatPivot.localPosition = pivotBaseLocalPosition;
+        }
+
+        private void TickAnimatorSpeed(float dt)
+        {
+            float targetRate =
+                currentState == VisualState.Run && movement != null
+                    ? Mathf.Clamp(
+                        movement.ActualSpeed /
+                        Mathf.Max(0.1f, movement.MaxSpeed),
+                        0.15f,
+                        1.5f)
+                    : 1f;
+
+            float blend = 1f - Mathf.Exp(
+                -dt / Mathf.Max(0.01f, animationSpeedSmooth));
+
+            animationRate = Mathf.Lerp(
+                animationRate,
+                targetRate,
+                blend);
+
+            float rate = animator.IsInTransition(0)
+                ? 1f
+                : animationRate;
+
+            ApplySpeed(baseAnimatorSpeed * GameSpeed.Multiplier * rate);
         }
 
         private void ResetTriggers()
@@ -171,7 +401,9 @@ namespace BusPuzzle3D
 
         private void ApplySpeed(float speed)
         {
-            if (appliedSpeed == speed) return;
+            if (appliedSpeed == speed)
+                return;
+
             animator.speed = speed;
             appliedSpeed = speed;
         }
