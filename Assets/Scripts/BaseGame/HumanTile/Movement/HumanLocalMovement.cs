@@ -6,8 +6,6 @@ namespace BusPuzzle3D
     [RequireComponent(typeof(HumanPathGuide))]
     public sealed class HumanLocalMovement : MonoBehaviour
     {
-        public bool debugMovement;
-        public string debugHumanName;
         private HumanMovementContext context;
         private bool isRunning;
         private int version;
@@ -58,17 +56,7 @@ namespace BusPuzzle3D
             Vector3 preferred = desired * context.Motor.PreferredSpeed(deltaTime);
             float distance = context.PathGuide.GetSteeringDistance();
             preferred = Vector3.ClampMagnitude(preferred, Mathf.Max(0f, distance) / deltaTime);
-            if (HumanMovementDebug.IsEnabled(context))
-            {
-                Debug.Log(
-                    $"[{name}][INPUT] " +
-                    $"Frame={Time.frameCount}, FixedTime={Time.fixedTime:F4}, " +
-                    $"Desired={desired.ToString("F4")}, " +
-                    $"PreferredSpeed={preferred.magnitude:F6}, " +
-                    $"SteeringDistance={distance:F6}, " +
-                    $"ActualSpeedPreviousStep={context.Motor.ActualSpeed:F6}",
-                    this);
-            }
+            
             var grid = context.Human.Owner?.NavigationGrid;
             if (grid != null)
             {
@@ -99,42 +87,6 @@ namespace BusPuzzle3D
         public void Shutdown() { Stop(); context?.Reset(); }
         private void OnDisable() => stuck = default;
     
-         
-        private bool hasLoggedNavigation;
-        private bool lastLoggedNarrow;
-        private bool lastLoggedStuck;
-        private Vector2Int lastLoggedCell;
 
-        internal void LogNavigationState(bool narrow, bool stuck)
-        {
-            if (!debugMovement || context?.Human?.Owner?.NavigationGrid == null)
-            {
-                hasLoggedNavigation = false;
-                return;
-            }
-
-            var cell = context.Human.Owner.NavigationGrid
-                .WorldToCell(context.Motor.Position);
-
-            bool stateChanged = !hasLoggedNavigation
-                || narrow != lastLoggedNarrow
-                || stuck != lastLoggedStuck;
-
-            bool activeCellChanged = (narrow || stuck) && cell != lastLoggedCell;
-
-            if (!stateChanged && !activeCellChanged)
-                return;
-
-            Debug.Log(
-                $"[Human {name} | ID={context.HumanId}] " +
-                $"Ô hiện tại={cell} | Ngõ hẹp={narrow} | Kẹt={stuck} | " +
-                $"ORCA={(narrow || stuck ? "TẮT" : "BẬT")}",
-                this);
-
-            hasLoggedNavigation = true;
-            lastLoggedCell = cell;
-            lastLoggedNarrow = narrow;
-            lastLoggedStuck = stuck;
-        }
     }
 }

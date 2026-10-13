@@ -1708,7 +1708,7 @@ MonoBehaviour:
   <Cars>k__BackingField: {fileID: 146478438}
   dispatchWaveDelay: 0.2
   timeToDispatchAWave: 0.3
-  maxHumanDispatchInFrame: 15
+  maxHumanDispatchInFrame: 10
 --- !u!1 &3312611009456456070
 GameObject:
   m_ObjectHideFlags: 0
