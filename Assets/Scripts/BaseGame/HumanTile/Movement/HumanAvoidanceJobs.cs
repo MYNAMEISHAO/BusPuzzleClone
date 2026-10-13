@@ -174,43 +174,48 @@ namespace BusPuzzle3D
             {
                 var c = pending[i].Context;
                 var request = requests[i];
+
                 if (request.LaneMotion)
                 {
                     request.Count = 0;
                     requests[i] = request;
                     continue;
                 }
-                int mask = c.Sensor.humanMask.value;
-                HumanNeighbourGrid.Collect(c.Transform.position, c.Sensor.NeighbourDistance, mask == 0 ? ~0 : mask, neighbours);
+
                 int count = 0;
                 int limit = Mathf.Clamp(c.Steering.maxNeighbours, 1, NeighbourCapacity);
+                int mask = c.Sensor.humanMask.value;
+
+                HumanNeighbourGrid.Collect(c.Transform.position, c.Sensor.NeighbourDistance, mask == 0 ? ~0 : mask, neighbours);
 
                 foreach (var other in neighbours)
                 {
                     if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
-                    var agent = requests[otherIndex].Agent;
-                    float distance = math.distancesq(agent.Position, request.Agent.Position);
-                    int at = count;
-
-                    while (at > 0)
-                    {
-                        var previous = points[request.Start + at - 1];
-                        float previousDistance = math.distancesq(previous.Position, request.Agent.Position);
-                        if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
-                        at--;
-                    }
-
-                    if (at >= limit) continue;
-                    for (int j = Mathf.Min(count, limit - 1); j > at; j--) points[request.Start + j] = points[request.Start + j - 1];
-                    points[request.Start + at] = agent;
-                    count = Mathf.Min(count + 1, limit);
+                    InsertNeighbour(request, requests[otherIndex].Agent, limit, ref count);
                 }
 
                 request.Count = count;
                 requests[i] = request;
             }
         }
+        private void InsertNeighbour(Request request, HumanOrcaMath.Agent agent, int limit, ref int count)
+        {
+            float distance = math.distancesq(agent.Position, request.Agent.Position);
+            int at = count;
 
+            while (at > 0)
+            {
+                var previous = points[request.Start + at - 1];
+                float previousDistance = math.distancesq(previous.Position, request.Agent.Position);
+                if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
+                at--;
+            }
+
+            if (at >= limit) return;
+            for (int j = Mathf.Min(count, limit - 1); j > at; j--) points[request.Start + j] = points[request.Start + j - 1];
+            points[request.Start + at] = agent;
+            count = Mathf.Min(count + 1, limit);
+        }
 
         private void PrepareRoutes()
         {

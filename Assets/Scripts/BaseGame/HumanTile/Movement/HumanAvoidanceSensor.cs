@@ -1,6 +1,5 @@
 ﻿using Unity.Collections;
 using UnityEngine;
-
 namespace BusPuzzle3D
 {
     [DisallowMultipleComponent]
@@ -57,9 +56,10 @@ namespace BusPuzzle3D
             if (tracking) HumanNeighbourGrid.Register(this);
         }
 
-
-        private void OnDisable() => HumanNeighbourGrid.Unregister(this);
-
+        private void OnDisable()
+        {
+            HumanNeighbourGrid.Unregister(this);
+        }
         internal bool TryGetNeighbour(out HumanNeighbourGrid.Neighbour entry)
         {
             entry = default;
