@@ -34,6 +34,7 @@ namespace BusPuzzle3D
         }
 
         private static HumanAvoidanceJobs instance;
+
         private static readonly ProfilerMarker Marker = new ProfilerMarker("Human.ORCA.Batch");
         private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
         private static readonly ProfilerMarker PairMarker = new ProfilerMarker("Human.ORCA.GridPairWeights");
@@ -47,18 +48,12 @@ namespace BusPuzzle3D
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
         private readonly Dictionary<int, int> snapshotIndices = new Dictionary<int, int>(128);
-        private readonly List<HumanOrcaMath.Agent> trafficSnapshot = new List<HumanOrcaMath.Agent>(128);
-        private readonly List<HumanCongestionRoute.Reservation> routeReservations = new List<HumanCongestionRoute.Reservation>(128);
         private readonly HumanCrowdDensity crowdDensity = new HumanCrowdDensity();
 
         private NativeArray<Request> requests;
         private NativeArray<HumanOrcaMath.Agent> points;
         private NativeArray<float2> results;
         private NativeArray<float> pairWeights;
-
-        private int routeCursor;
-        private int routeBudget;
-        private int routeBudgetFrame = -1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => instance = null;
@@ -91,6 +86,7 @@ namespace BusPuzzle3D
         private void Process()
         {
             if (pending.Count == 0) return;
+
             using var marker = Marker.Auto();
             JobHandle handle = default;
 
@@ -114,7 +110,6 @@ namespace BusPuzzle3D
                     CollectNeighbours();
                 }
 
-                // Hai hàm này đã có marker bên trong.
                 PrepareRoutes();
                 PrepareGridPairWeights();
 
@@ -134,7 +129,8 @@ namespace BusPuzzle3D
                     {
                         var item = pending[i];
                         Vector3 velocity = new Vector3(results[i].x, 0f, results[i].y);
-                        if (item.Movement != null) item.Movement.ApplyOrca(item.Version, velocity, item.DeltaTime);
+
+                        if (item.Movement != null) item.Movement.ApplyOrca(item.Version, velocity, item.DeltaTime, new Vector3(requests[i].Preferred.x, 0f, requests[i].Preferred.y), !requests[i].LaneMotion && requests[i].Count > 0);
                     }
                 }
             }
@@ -155,14 +151,11 @@ namespace BusPuzzle3D
                 var item = pending[i];
                 var c = item.Context;
                 float2 preferred = Flat(item.Preferred);
-
                 bool narrow = c.PathGuide.IsNarrowPassage(item.Preferred);
-                bool stuck = item.Movement != null && item.Movement.BypassOrcaWhileStuck;
-                bool bypassOrca = narrow || stuck;
+                bool bypassOrca = narrow;
 
                 FixedList4096Bytes<HumanOrcaMath.Line> walls = default;
 
-                // Chỉ dựng ràng buộc Wall khi Human thực sự dùng ORCA.
                 if (!bypassOrca)
                 {
                     walls = c.Sensor.CollectWallConstraints(item.DeltaTime);
@@ -229,6 +222,7 @@ namespace BusPuzzle3D
                 requests[i] = request;
             }
         }
+
         private void InsertNeighbour(Request request, HumanOrcaMath.Agent agent, int limit, ref int count)
         {
             float distance = math.distancesq(agent.Position, request.Agent.Position);
@@ -238,12 +232,16 @@ namespace BusPuzzle3D
             {
                 var previous = points[request.Start + at - 1];
                 float previousDistance = math.distancesq(previous.Position, request.Agent.Position);
+
                 if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
+
                 at--;
             }
 
             if (at >= limit) return;
+
             for (int j = Mathf.Min(count, limit - 1); j > at; j--) points[request.Start + j] = points[request.Start + j - 1];
+
             points[request.Start + at] = agent;
             count = Mathf.Min(count + 1, limit);
         }
@@ -252,37 +250,18 @@ namespace BusPuzzle3D
         {
             using var marker = RouteMarker.Auto();
 
-            if (routeBudgetFrame != Time.frameCount)
-            {
-                routeBudgetFrame = Time.frameCount;
-                routeBudget = 256;
-            }
-
-            trafficSnapshot.Clear();
-            routeReservations.Clear();
             crowdDensity.Clear();
+
+            for (int i = 0; i < pending.Count; i++) crowdDensity.Add(pending[i].Context.Human.Owner.NavigationGrid, requests[i].Agent);
 
             for (int i = 0; i < pending.Count; i++)
             {
-                var agent = requests[i].Agent;
-                trafficSnapshot.Add(agent);
-                crowdDensity.Add(pending[i].Context.Human.Owner.NavigationGrid, agent);
-            }
-            for (int i = 0; i < pending.Count; i++) pending[i].Context.PathGuide.PublishReservation(routeReservations);
-            int first = routeCursor % pending.Count;
-
-            for (int n = 0; n < pending.Count; n++)
-            {
-                int i = (first + n) % pending.Count;
+                var guide = pending[i].Context.PathGuide;
+                guide.EvaluateDensity(crowdDensity);
                 var request = requests[i];
-                if (request.LaneMotion) continue;
-                Vector3 preferred = new Vector3(request.Preferred.x, 0f, request.Preferred.y);
-                pending[i].Context.PathGuide.ResolveCongestion(trafficSnapshot, routeReservations, crowdDensity, ref routeBudget, ref preferred, out request.AllowQueue);
-                request.Preferred = Flat(preferred);
+                request.AllowQueue = guide.AllowQueue;
                 requests[i] = request;
             }
-
-            routeCursor = (first + 16) % pending.Count;
         }
 
         private void PrepareGridPairWeights()
@@ -292,23 +271,31 @@ namespace BusPuzzle3D
             for (int i = 0; i < pending.Count; i++)
             {
                 var request = requests[i];
+
                 for (int n = 0; n < request.Count; n++) pairWeights[request.Start + n] = 1f;
             }
 
             for (int i = 0; i < pending.Count; i++)
             {
                 var a = requests[i];
+
                 if (a.LaneMotion) continue;
 
                 for (int n = 0; n < a.Count; n++)
                 {
                     int slotA = a.Start + n;
                     int otherIndex = points[slotA].SnapshotIndex;
+
                     if (otherIndex <= i) continue;
+
                     var b = requests[otherIndex];
+
                     if (b.LaneMotion) continue;
+
                     int slotB = FindNeighbourSlot(b, a.Agent.Id);
+
                     if (slotB < 0) continue;
+
                     float weight = CalculateGridWeight(i, otherIndex, a, b);
                     pairWeights[slotA] = weight;
                     pairWeights[slotB] = 1f - weight;
@@ -331,7 +318,9 @@ namespace BusPuzzle3D
         {
             var contextA = pending[indexA].Context;
             var contextB = pending[indexB].Context;
+
             if (contextA.Human?.Owner?.NavigationGrid == null || contextB.Human?.Owner?.NavigationGrid == null) return .5f;
+
             var line = BuildPairConstraint(a, b);
             float2 correction = line.Point - a.Agent.Velocity;
             float dt = math.max(0f, math.max(a.DeltaTime, b.DeltaTime));
@@ -339,18 +328,21 @@ namespace BusPuzzle3D
             float2 predictedB = b.Agent.Position + (b.Agent.Velocity - correction * .5f) * dt;
             bool blockedA = IsWallCell(contextA, predictedA);
             bool blockedB = IsWallCell(contextB, predictedB);
+
             if (blockedA == blockedB) return .5f;
 
             if (blockedA)
             {
                 float2 zeroA = a.Agent.Position + a.Agent.Velocity * dt;
                 float2 fullB = b.Agent.Position + (b.Agent.Velocity - correction) * dt;
+
                 if (!IsWallCell(contextA, zeroA) && !IsWallCell(contextB, fullB)) return 0f;
             }
             else
             {
                 float2 fullA = a.Agent.Position + (a.Agent.Velocity + correction) * dt;
                 float2 zeroB = b.Agent.Position + b.Agent.Velocity * dt;
+
                 if (!IsWallCell(contextA, fullA) && !IsWallCell(contextB, zeroB)) return 1f;
             }
 
@@ -377,7 +369,9 @@ namespace BusPuzzle3D
         private static float BoardingSpreadFade(HumanMovementContext context)
         {
             var magnet = context.Target != null ? context.Target.magnet : null;
+
             if (magnet == null) return 0f;
+
             float distance = math.distance(Flat(context.Transform.position), Flat(magnet.transform.position));
             return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(magnet.CaptureRadius, magnet.CaptureRadius + context.Sensor.AgentRadius * 4f, distance));
         }
@@ -387,10 +381,7 @@ namespace BusPuzzle3D
             crowdDensity.Clear();
             pending.Clear();
             snapshotIndices.Clear();
-            trafficSnapshot.Clear();
-            routeReservations.Clear();
-            routeBudgetFrame = -1;
-            routeCursor = 0;
+
             if (requests.IsCreated) requests.Dispose();
             if (points.IsCreated) points.Dispose();
             if (results.IsCreated) results.Dispose();
@@ -423,7 +414,9 @@ namespace BusPuzzle3D
                 if (request.LateralStrength > 0f)
                 {
                     var spreadNeighbours = new FixedList4096Bytes<HumanOrcaMath.Agent>();
+
                     for (int i = 0; i < request.Count; i++) spreadNeighbours.Add(Neighbours[request.Start + i]);
+
                     preferred = HumanOrcaMath.SpreadPreference(request.Agent, preferred, ref spreadNeighbours, ref lines, request.LateralSpacing, request.LateralStrength * (wallCount > 0 ? .2f : 1f), request.DeltaTime);
                 }
 
@@ -435,16 +428,22 @@ namespace BusPuzzle3D
                 {
                     int slot = request.Start + i;
                     var other = Neighbours[slot];
+
                     if (request.AllowQueue) speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, preferred, request.Horizon));
+
                     float combinedRadius = request.Agent.Radius + other.Radius;
+
                     if (math.distancesq(request.Agent.Position, other.Position) <= combinedRadius * combinedRadius) minSpeed = 0f;
+
                     var otherRequest = Requests[other.SnapshotIndex];
                     bool first = index < other.SnapshotIndex;
                     var a = first ? request : otherRequest;
                     var b = first ? otherRequest : request;
                     var canonical = BuildPairConstraint(a, b);
                     float2 correction = canonical.Point - a.Agent.Velocity;
+
                     if (!first) correction = -correction;
+
                     lines.Add(new HumanOrcaMath.Line { Direction = first ? canonical.Direction : -canonical.Direction, Point = request.Agent.Velocity + correction * PairWeights[slot] });
                 }
 

@@ -167,25 +167,25 @@ namespace BusPuzzle3D
             var pathfinder = new HumanGridPathfinder(grid);
             var human = HumanAt(Vector2Int.zero);
             grid.SetWall(human, true);
-            Vector3 goalWorld = grid.CellWorld(new Vector2Int(4, 4), 0f);
+            Vector3 goal = grid.CellWorld(new Vector2Int(4, 4), 0f);
+            Check(pathfinder.HasPath(human, human.transform.position, goal), "A*: own wall cell is an allowed start.");
+            Check(pathfinder.TryGetSteeringTarget(human, human.transform.position, goal, out Vector3 first), "A*: cached route supplies steering.");
+            Check(grid.CanTraverseRadius(human.transform.position, first, human, 0f), "A*: look-ahead segment is traversable.");
 
-            // [FLOW FIELD UPDATE]: Kiểm tra hướng đi Flow Field thay vì dò mảng Waypoint
-            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out Vector3 dir), "Own occupied start must be escapable.");
+            grid.SetWall(human, false);
+            human.transform.position = first;
+            Check(pathfinder.TryGetSteeringTarget(human, first, goal, out Vector3 next), "A*: reaching look-ahead advances the cursor.");
+            Check(HumanMovementMath.FlatDistance(next, goal) < HumanMovementMath.FlatDistance(first, goal), "A*: open-space cursor does not return to skipped points.");
+            human.transform.position = Vector3.zero;
+            pathfinder.Forget(human);
+            grid.SetWall(human, true);
 
-            Check(pathfinder.TryGetFlowTarget(human, human.transform.position, goalWorld, out Vector3 exit), "Occupied own cell gets exit.");
-            Vector2Int exitCell = grid.WorldToCell(exit);
-            Check(Mathf.Abs(exitCell.x) <= 1 && Mathf.Abs(exitCell.y) <= 1 && exitCell != Vector2Int.zero,
-                "Flow escape returns immediate verified cell.");
-            Check(grid.CanTraverse(human.transform.position, exit, human), "Escape segment is traversable.");
-            Vector3 sameCellTarget = human.transform.position + Vector3.right * .2f;
-            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, sameCellTarget, out var inCellDirection)
-                && inCellDirection.x > .9f, "Same-cell goal retains direction until actual arrival.");
+            Vector3 nearGoal = Vector3.right * .2f;
+            Check(pathfinder.HasPath(human, human.transform.position, nearGoal), "A*: same-cell destination exists.");
+            Check(pathfinder.TryGetSteeringTarget(human, human.transform.position, nearGoal, out Vector3 nearPoint) && nearPoint.x > .1f, "A*: same-cell target is not discarded.");
+
             var second = HumanAt(new Vector2Int(1, 0));
-            Check(pathfinder.TryGetFlowDirection(second, second.transform.position, goalWorld, out _), "Second start shares the goal field.");
-
-            var fields = (System.Collections.IDictionary)typeof(HumanGridPathfinder)
-                .GetField("reachableByGoal", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pathfinder);
-            Check(fields.Count == 1, "One field per unchanged goal.");
+            Check(pathfinder.HasPath(second, second.transform.position, goal), "A*: second human has its own route.");
 
             var blockers = new List<TileHuman>();
             foreach (var offset in new[] { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right })
@@ -194,17 +194,17 @@ namespace BusPuzzle3D
                 blockers.Add(blocker);
                 grid.SetWall(blocker, true);
             }
-            Check(!pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out _), "Enclosed start must fail after invalidation.");
-
+            Check(!pathfinder.HasPath(human, human.transform.position, goal), "A*: enclosed start fails without corner cutting.");
+            human.transform.position = new Vector3(3, 0, 3);
+            Check(pathfinder.HasPath(human, human.transform.position, goal), "A*: failed cache is specific to the start position.");
+            human.transform.position = Vector3.zero;
             grid.SetWall(blockers[0], false);
-            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, goalWorld, out _), "Opening an exit invalidates failed field.");
+            Check(pathfinder.HasPath(human, human.transform.position, goal), "A*: opened exit allows a new search.");
 
-            grid.Include(new Vector3(20, 0, 20));
             Vector3 farGoal = grid.CellWorld(new Vector2Int(20, 20), 0f);
-            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, farGoal, out _), "Bounds expansion supports a new goal.");
-            Check(pathfinder.TryGetFlowDirection(human, human.transform.position, human.transform.position, out _) == true, "Already at goal returns true.");
+            Check(pathfinder.HasPath(human, human.transform.position, farGoal), "A*: bounds expand for a distant target.");
+            Check(pathfinder.HasPath(human, human.transform.position, human.transform.position), "A*: already at target succeeds.");
         }
-
         private static HumanMotionMath.Input MotionInput() => new HumanMotionMath.Input {
             Position = new float3(1, 2, 3), Velocity = new float3(0, 0, 2), Rotation = quaternion.identity,
             DeltaTime = .02f, Allowed = 100, RotationSpeed = 720 };
@@ -423,3 +423,4 @@ namespace BusPuzzle3D
     }
 }
 #endif
+

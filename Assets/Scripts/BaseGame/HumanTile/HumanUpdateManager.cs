@@ -37,7 +37,9 @@ namespace BusPuzzle3D
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic() => instance = null;
-
+        private readonly HashSet<HumanGridPathfinder> processedPathfinders = new HashSet<HumanGridPathfinder>();
+        private int pathBudgetFrame = -1;
+        private int pathBudget;
         private static HumanUpdateManager Get()
         {
             if (instance == null) instance = new GameObject("Human Update Manager").AddComponent<HumanUpdateManager>();
@@ -91,11 +93,28 @@ namespace BusPuzzle3D
         private void FixedUpdate()
         {
             currentRouteGroup = (currentRouteGroup + 1) % RouteGroupCount;
+
+            if (pathBudgetFrame != Time.frameCount)
+            {
+                pathBudgetFrame = Time.frameCount;
+                pathBudget = 256;
+            }
+
             var humans = simulation.Capture();
+            processedPathfinders.Clear();
+
+            foreach (var item in humans)
+            {
+                if (!simulation.Valid(item)) continue;
+                var pathfinder = item.Key.Owner?.Pathfinder;
+                if (pathfinder != null && processedPathfinders.Add(pathfinder)) pathfinder.ProcessSearches(ref pathBudget);
+            }
+
             foreach (var item in humans)
             {
                 if (simulation.Valid(item)) item.Key.ManualFixedUpdate();
             }
+
             HumanAvoidanceJobs.ProcessPending();
             motion.Process();
         }

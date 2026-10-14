@@ -1,365 +1,366 @@
 ﻿using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace BusPuzzle3D
 {
     public sealed class HumanGridPathfinder
     {
-        private static readonly Unity.Profiling.ProfilerMarker FieldMarker = new Unity.Profiling.ProfilerMarker("Human.Path.FlowField");
-        private static readonly Vector2Int[] Directions = { Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up };
-        private static readonly Vector2Int[] EightDirections = {
-            Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up,
-            new Vector2Int(-1, -1), new Vector2Int(1, -1), new Vector2Int(-1, 1), new Vector2Int(1, 1)
-        };
-
-        private readonly HumanNavigationGrid grid;
-
-        // Cache Lưới Khoảng Cách (Integration Field). Key là tọa độ Xe (Goal), Value là bản đồ khoảng cách.
-        private readonly Dictionary<Vector2Int, Dictionary<Vector2Int, int>> reachableByGoal
-            = new Dictionary<Vector2Int, Dictionary<Vector2Int, int>>();
-
-        private readonly Stack<Dictionary<Vector2Int, int>> spareReachable = new Stack<Dictionary<Vector2Int, int>>();
-        private int reachableVersion = -1;
-        private RectInt reachableBounds;
-
-        private readonly Queue<Vector2Int> exitFrontier = new Queue<Vector2Int>();
-        private readonly List<TileHuman> exitCandidates = new List<TileHuman>();
-
-        public HumanGridPathfinder(HumanNavigationGrid grid)
+        private sealed class Route
         {
-            this.grid = grid;
+            internal readonly List<Vector3> Points = new List<Vector3>(32);
+            internal HumanAvoidanceSensor Sensor;
+            internal Vector3 Target, AvoidPoint, FailedPosition;
+            internal Vector2Int Start;
+            internal float Radius, CompletedAt, FailedUntil;
+            internal int Index, Ticket, CompletedTicket, FailedVersion = -1;
+            internal bool Pending, Avoid, LastSucceeded;
         }
 
-        // Kiểm tra xem đám đông có đường ra không (Giữ nguyên logic cũ)
-        public bool HasAnyExit(TileHuman[,] humans, int color, Vector3 target)
+        private readonly HumanNavigationGrid grid;
+        private readonly Dictionary<TileHuman, Route> routes = new Dictionary<TileHuman, Route>(128);
+        private readonly Queue<KeyValuePair<TileHuman, Route>> queue = new Queue<KeyValuePair<TileHuman, Route>>(128);
+        private readonly HumanCongestionRoute search = new HumanCongestionRoute();
+        private readonly HumanCongestionRoute dispatch = new HumanCongestionRoute();
+        private readonly List<Vector3> candidate = new List<Vector3>(64);
+
+        private TileHuman activeHuman;
+        private Route active;
+        private Vector3 searchOrigin;
+        private int searchVersion, blockingVersion;
+        private RectInt searchBounds;
+
+        private static readonly ProfilerMarker SearchMarker = new ProfilerMarker("Human.Path.AStar.Search");
+        private static readonly ProfilerMarker DispatchMarker = new ProfilerMarker("Human.Path.AStar.Dispatch");
+
+        public HumanGridPathfinder(HumanNavigationGrid grid) => this.grid = grid;
+
+        private static float Distance(Vector3 a, Vector3 b) => HumanMovementMath.FlatDistance(a, b);
+
+        private Route GetRoute(TileHuman human, Vector3 target)
         {
-            exitCandidates.Clear();
-            foreach (TileHuman human in humans)
-            {
-                if (human == null ||
-                    !human.CanDispatch ||
-                    human.color != color)
-                {
-                    continue;
-                }
-                exitCandidates.Add(human);
-                grid.Include(human.transform.position);
-            }
-            if (exitCandidates.Count == 0)
-                return false;
+            routes.TryGetValue(human, out Route route);
+
+            var sensor = route != null ? route.Sensor : human.GetComponent<HumanAvoidanceSensor>();
+            float radius = sensor == null ? 0f : Mathf.Max(sensor.AgentRadius, sensor.ScaledProbeRadius) + sensor.ScaledCollisionSkin;
+
+            if (route != null && Distance(route.Target, target) < .0001f && Mathf.Abs(route.Radius - radius) < .0001f) return route;
+
+            Forget(human);
+            route = new Route { Target = target, Radius = radius, Sensor = sensor };
+            routes.Add(human, route);
+            return route;
+        }
+
+        public void Forget(TileHuman human)
+        {
+            if (ReferenceEquals(human, null)) return;
+
+            routes.Remove(human);
+
+            if (ReferenceEquals(activeHuman, human)) EndSearch();
+        }
+
+        public bool IsSearchPending(TileHuman human)
+        {
+            return human != null && routes.TryGetValue(human, out Route route) && route.Pending;
+        }
+
+        public bool TryGetCompletion(TileHuman human, out int ticket, out float time, out bool succeeded)
+        {
+            ticket = 0;
+            time = 0f;
+            succeeded = false;
+
+            if (human == null || !routes.TryGetValue(human, out Route route) || route.CompletedTicket == 0) return false;
+
+            ticket = route.CompletedTicket;
+            time = route.CompletedAt;
+            succeeded = route.LastSucceeded;
+            return true;
+        }
+
+        public bool RequestRepath(TileHuman human, Vector3 target, int ticket, bool avoid, Vector3 avoidPoint)
+        {
+            if (human == null) return false;
+
+            Route route = GetRoute(human, target);
+
+            if (route.Pending) return false;
+
+            route.Ticket = ticket;
+            route.Avoid = avoid;
+            route.AvoidPoint = avoidPoint;
+            route.Pending = true;
+
+            // Không xóa đường đã chốt.
+            queue.Enqueue(new KeyValuePair<TileHuman, Route>(human, route));
+            return true;
+        }
+
+        public bool HasPath(TileHuman human, Vector3 position, Vector3 target)
+        {
+            using var marker = DispatchMarker.Auto();
+
+            if (human == null) return false;
+
+            grid.Include(position);
             grid.Include(target);
-            foreach (TileHuman human in exitCandidates)
+
+            Route route = GetRoute(human, target);
+
+            if (ValidatePath(human, route, position)) return true;
+            if (route.FailedVersion == grid.Version && GameSpeed.Time < route.FailedUntil && Distance(position, route.FailedPosition) < .0001f) return false;
+
+            dispatch.Begin(grid, human, human.GetInstanceID(), position, target, target, route.Radius, 1f, 1f, null, null, GameSpeed.Time, false, false, int.MaxValue);
+
+            int budget = int.MaxValue;
+            dispatch.Advance(ref budget, int.MaxValue);
+
+            bool found = dispatch.Status == HumanCongestionRoute.State.Detour;
+
+            if (found)
             {
-                // Dùng cùng phép kiểm tra đường với dispatch,
-                // tránh coi ô bên kia tường là lối thoát hợp lệ.
-                if (TryGetFlowTarget(
-                        human,
-                        human.transform.position,
-                        target,
-                        out _))
-                {
-                    return true;
-                }
+                dispatch.CopyPath(route.Points);
+                route.Start = grid.WorldToCell(position);
+                route.Index = 0;
+                route.FailedVersion = -1;
             }
+            else
+            {
+                route.FailedVersion = grid.Version;
+                route.FailedPosition = position;
+                route.FailedUntil = GameSpeed.Time + .5f;
+            }
+
+            dispatch.Reset();
+            return found;
+        }
+
+        private bool ValidatePath(TileHuman human, Route route, Vector3 position)
+        {
+            if (route.Points.Count == 0) return false;
+
+            for (int i = route.Index; i < route.Points.Count; i++)
+            {
+                if (!grid.CanTraverseRadius(position, route.Points[i], human, route.Radius)) return false;
+                position = route.Points[i];
+            }
+
+            return true;
+        }
+
+        private void UpdateCursor(Route route, Vector3 position)
+        {
+            Vector2Int cell = grid.WorldToCell(position);
+
+            // ORCA có thể đưa Human tới một ô phía trước trên cùng đường.
+            for (int i = route.Index; i < route.Points.Count; i++)
+            {
+                if (grid.WorldToCell(route.Points[i]) != cell) continue;
+                route.Index = i;
+                break;
+            }
+
+            float tolerance = Mathf.Max(.001f, grid.WorldCellSize * .01f);
+
+            while (route.Index < route.Points.Count - 1 && Distance(position, route.Points[route.Index]) <= tolerance) route.Index++;
+        }
+
+        public bool NeedsRepath(TileHuman human, Vector3 position, Vector3 target)
+        {
+            Route route = GetRoute(human, target);
+
+            if (route.Points.Count == 0) return true;
+
+            UpdateCursor(route, position);
+
+            Vector2Int cell = grid.WorldToCell(position);
+            Vector2Int previous = route.Index == 0 ? route.Start : grid.WorldToCell(route.Points[route.Index - 1]);
+            Vector2Int next = grid.WorldToCell(route.Points[route.Index]);
+
+            return (cell != previous && cell != next) || !TryGetSteeringTarget(human, position, target, out _) || !ValidatePath(human, route, position);
+        }
+
+        public bool TryGetSteeringTarget(TileHuman human, Vector3 position, Vector3 target, out Vector3 waypoint)
+        {
+            waypoint = position;
+
+            if (human == null) return false;
+
+            Route route = GetRoute(human, target);
+
+            if (route.Points.Count == 0) return false;
+
+            UpdateCursor(route, position);
+
+            Vector3 point = route.Points[route.Index];
+            Vector2Int delta = grid.WorldToCell(point) - grid.WorldToCell(position);
+
+            // Không đi tắt tới waypoint cách nhiều ô.
+            if (Mathf.Abs(delta.x) > 1 || Mathf.Abs(delta.y) > 1) return false;
+
+            if (delta.x != 0 && delta.y != 0)
+            {
+                Vector2Int cell = grid.WorldToCell(position);
+                if (!grid.IsWalkable(cell + new Vector2Int(delta.x, 0), human) || !grid.IsWalkable(cell + new Vector2Int(0, delta.y), human)) return false;
+            }
+
+            if (!grid.CanTraverseRadius(position, point, human, route.Radius)) return false;
+
+            waypoint = point;
+            return true;
+        }
+
+        public bool TryGetAheadSample(TileHuman human, Vector3 position, int steps, out Vector3 sample)
+        {
+            sample = position;
+
+            if (human == null || !routes.TryGetValue(human, out Route route)) return false;
+
+            Vector2Int previous = grid.WorldToCell(position);
+            int count = 0;
+
+            for (int i = route.Index; i < route.Points.Count; i++)
+            {
+                Vector2Int cell = grid.WorldToCell(route.Points[i]);
+
+                if (cell == previous) continue;
+
+                previous = cell;
+
+                if (++count < steps) continue;
+
+                sample = route.Points[i];
+                return true;
+            }
+
             return false;
         }
 
-        // BƯỚC 1: Xây dựng Integration Field (Lưới Khoảng Cách đổ từ Goal ra xung quanh)
-        private Dictionary<Vector2Int, int> GetIntegrationField(Vector2Int goal)
+        public void ProcessSearches(ref int budget)
         {
-            if (reachableVersion != grid.Version || !reachableBounds.Equals(grid.Bounds))
+            using var marker = SearchMarker.Auto();
+
+            int transitions = 64;
+
+            while (budget > 0 && transitions-- > 0)
             {
-                RecycleReachable();
-                reachableVersion = grid.Version;
-                reachableBounds = grid.Bounds;
-            }
-            if (reachableByGoal.TryGetValue(goal, out Dictionary<Vector2Int, int> reachable)) return reachable;
-
-            using var measure = FieldMarker.Auto();
-            if (reachableByGoal.Count >= 256) RecycleReachable(); // Tránh tràn RAM
-            reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new Dictionary<Vector2Int, int>();
-            exitFrontier.Clear();
-
-            // Goal (Cửa xe) có khoảng cách = 0
-            reachable.Add(goal, 0);
-            exitFrontier.Enqueue(goal);
-
-            // Loang thuật toán Dijkstra / BFS để đo khoảng cách các ô so với cửa xe
-            while (exitFrontier.Count > 0)
-            {
-                Vector2Int current = exitFrontier.Dequeue();
-                foreach (Vector2Int direction in Directions)
+                if (active == null)
                 {
-                    Vector2Int next = current + direction;
-                    
-                    // IsWalkable giờ đây chạy siêu nhanh nhờ đã nhúng FastIsStaticCenterBlocked
-                    if (!grid.IsWalkable(next, null) || reachable.ContainsKey(next))
-                        continue;
-
-                    // ĐÃ THAY ĐỔI: Thay vì gọi grid.CanCrossStaticWalls(from, to) cực nặng
-                    if (!grid.FastCanCrossStaticEdge(current, direction))
-                        continue;
-
-                    reachable.Add(next, reachable[current] + 1);
-                    exitFrontier.Enqueue(next);
-                }
-            }
-            reachableByGoal.Add(goal, reachable);
-            return reachable;
-        }
-
-        // BƯỚC 2: Truy xuất Vector Field (Hướng Đi Mũi Tên)
-        // Thay vì trả về Waypoint, nó trả thẳng Vector chỉ hướng để thoát khỏi ô hiện tại
-        public bool TryGetFlowDirection(TileHuman human, Vector3 currentPosition, Vector3 targetPosition, out Vector3 flowDirection)
-        {
-            flowDirection = Vector3.zero;
-            if (!TryGetFlowTarget(human, currentPosition, targetPosition, out Vector3 target)) return false;
-            flowDirection = HumanMovementMath.FlatDirection(currentPosition, target);
-            return true;
-        }
-
-        public bool TryGetFlowTarget(TileHuman human, Vector3 currentPosition, Vector3 targetPosition, out Vector3 flowTarget)
-        {
-            flowTarget = currentPosition;
-            Vector2Int start = grid.WorldToCell(currentPosition);
-            Vector2Int goal = grid.WorldToCell(targetPosition);
-            if (!grid.IsWalkable(start, human) || !grid.IsWalkable(goal, human)) return false;
-            if (start == goal)
-            {
-                if (!grid.CanTraverse(currentPosition, targetPosition, human)) return false;
-                flowTarget = targetPosition;
-                return true;
-            }
-            var field = GetIntegrationField(goal);
-            if (!field.TryGetValue(start, out int currentCost))
-            {
-                int escapeCost = int.MaxValue;
-                bool found = false;
-                foreach (var dir in EightDirections)
-                {
-                    Vector2Int cell = start + dir;
-                    if (!field.TryGetValue(cell, out int cost) || cost >= escapeCost) continue;
-                    Vector3 exit = grid.CellWorld(cell, currentPosition.y);
-                    if (!grid.CanTraverse(currentPosition, exit, human)) continue;
-                    escapeCost = cost;
-                    flowTarget = exit;
-                    found = true;
-                }
-                // Return the verified exit itself, never skip to a second cell.
-                return found;
-            }
-            int bestCost = currentCost;
-            bool selected = false;
-            foreach (var direction in EightDirections)
-            {
-                Vector2Int cell = start + direction;
-                if (!field.TryGetValue(cell, out int cost) || cost >= bestCost) continue;
-                if (direction.x != 0 && direction.y != 0 &&
-                    (!grid.IsWalkable(start + new Vector2Int(direction.x, 0), human) ||
-                     !grid.IsWalkable(start + new Vector2Int(0, direction.y), human))) continue;
-                Vector3 candidate = grid.CellWorld(cell, currentPosition.y);
-                if (!grid.CanTraverse(currentPosition, candidate, human)) continue;
-                flowTarget = candidate;
-                bestCost = cost;
-                selected = true;
-            }
-            return selected;
-        }
-        public bool TryGetSpreadFlowTarget(TileHuman human, Vector3 currentPosition, Vector3 targetPosition, float radius, out Vector3 flowTarget)
-        {
-            // Giữ thuật toán chọn ô và kiểm tra góc của Flow Field hiện tại.
-            if (!TryGetFlowTarget(
-                    human,
-                    currentPosition,
-                    targetPosition,
-                    out flowTarget))
-            {
-                return false;
-            }
-
-            Vector2Int start = grid.WorldToCell(currentPosition);
-            Vector2Int next = grid.WorldToCell(flowTarget);
-            Vector2Int goal = grid.WorldToCell(targetPosition);
-
-            // Gần cửa xe: hướng về đích chính xác, không giữ làn lệch.
-            if (start == goal || next == goal)
-                return true;
-
-            // Gần Wall hoặc biên grid: giữ điểm đến đã được kiểm tra bởi hàm cũ.
-            if (!IsOpenArea(start, human) || !IsOpenArea(next, human))
-                return true;
-
-            Vector3 startCenter = grid.CellWorld(start, currentPosition.y);
-            Vector3 nextCenter = grid.CellWorld(next, currentPosition.y);
-
-            Vector3 forward = nextCenter - startCenter;
-            forward.y = 0f;
-
-            if (forward.sqrMagnitude < .000001f)
-                return true;
-
-            forward.Normalize();
-
-            Vector3 side = new Vector3(-forward.z, 0f, forward.x);
-
-            // Giữ phần lớn vị trí ngang hiện tại, tránh kéo tất cả về tâm ô.
-            float currentOffset = Vector3.Dot(
-                currentPosition - startCenter,
-                side);
-
-            // Giới hạn điểm lệch để vẫn nằm gần vùng giữa ô.
-            float maxOffset = grid.WorldCellSize * .3f;
-
-            currentOffset = Mathf.Clamp(
-                currentOffset,
-                -maxOffset,
-                maxOffset);
-
-            // Mỗi Human có một sở thích ngang ổn định.
-            float personalOffset = StableSide(human.GetInstanceID()) * maxOffset;
-
-            float offset = Mathf.Lerp(
-                currentOffset,
-                personalOffset,
-                .25f);
-
-            // Thử lệch đầy đủ, rồi giảm lệch nếu không hợp lệ.
-            for (int attempt = 0; attempt < 3; attempt++)
-            {
-                Vector3 candidate = nextCenter + side * offset;
-
-                // Không cho điểm lệch rơi sang ô khác.
-                if (grid.WorldToCell(candidate) == next &&
-                    grid.CanTraverseRadius(
-                        currentPosition,
-                        candidate,
-                        human,
-                        Mathf.Max(0f, radius)))
-                {
-                    flowTarget = candidate;
-                    return true;
-                }
-
-                offset *= .5f;
-            }
-
-            // Không áp dụng được độ lệch: dùng nguyên đích Flow Field cũ.
-            return true;
-        }
-        public Vector3 GetLookAheadTarget(TileHuman human,Vector3 position, Vector3 destination, Vector3 firstTarget, float radius)
-        {
-            // Bao gồm ô kế tiếp đã chọn: nhìn trước tối đa 3 bước.
-            const int maxSteps = 3;
-
-            Vector3 best = firstTarget;
-            Vector3 cursor = firstTarget;
-            Vector2Int goal = grid.WorldToCell(destination);
-
-            var field = GetIntegrationField(goal);
-
-            // Giữ nguyên đường thoát đặc biệt nếu điểm đầu chưa có trong field.
-            Vector2Int start = grid.WorldToCell(position);
-
-            if (!field.ContainsKey(start))
-                return best;
-
-            for (int step = 1; step < maxSteps; step++)
-            {
-                Vector2Int cursorCell = grid.WorldToCell(cursor);
-
-                if (cursorCell == goal)
-                {
-                    // Đã nhìn tới ô đích: thử nhắm đúng điểm tiếp cận xe.
-                    if (grid.CanTraverseRadius(
-                            position, destination, human, radius))
+                    while (queue.Count > 0)
                     {
-                        best = destination;
+                        var item = queue.Dequeue();
+
+                        if (item.Key == null || !routes.TryGetValue(item.Key, out Route current) || !ReferenceEquals(current, item.Value)) continue;
+
+                        if (!CanSearch(item.Key))
+                        {
+                            item.Value.Pending = false;
+                            continue;
+                        }
+
+                        activeHuman = item.Key;
+                        active = item.Value;
+                        BeginSearch();
+                        break;
                     }
 
-                    break;
+                    if (active == null) return;
                 }
 
-                if (!field.TryGetValue(cursorCell, out int currentCost))
-                    break;
-
-                // Đọc tiếp từ Flow Field hiện có, không chạy A*.
-                if (!TryGetSpreadFlowTarget(
-                        human,
-                        cursor,
-                        destination,
-                        radius,
-                        out Vector3 candidate))
+                if (!CanSearch(activeHuman) || !routes.TryGetValue(activeHuman, out Route registered) || !ReferenceEquals(registered, active))
                 {
-                    break;
+                    active.Pending = false;
+                    EndSearch();
+                    continue;
                 }
 
-                Vector2Int candidateCell = grid.WorldToCell(candidate);
+                // Ô được mở thêm không hủy lượt tìm đang chạy.
+                if (blockingVersion != grid.BlockingVersion) BeginSearch();
 
-                // Chỉ đi tiếp tới ô có chi phí thấp hơn.
-                // Không quay lại hoặc lặp trong cùng ô.
-                if (candidateCell == cursorCell ||
-                    !field.TryGetValue(candidateCell, out int candidateCost) ||
-                    candidateCost >= currentCost)
+                search.Advance(ref budget, 64);
+
+                if (search.Status == HumanCongestionRoute.State.Searching) continue;
+
+                // Không kết luận thất bại theo grid cũ khi vừa có lối mở.
+                if (search.Status != HumanCongestionRoute.State.Detour && (searchVersion != grid.Version || !searchBounds.Equals(grid.Bounds)))
                 {
-                    break;
+                    BeginSearch();
+                    continue;
                 }
 
-                // Kiểm tra từ vị trí THẬT, không chỉ từ ô trung gian.
-                // Nếu cắt góc Wall thì giữ điểm gần hơn.
-                if (!grid.CanTraverseRadius(
-                        position,
-                        candidate,
-                        human,
-                        radius))
+                bool succeeded = false;
+
+                if (search.Status == HumanCongestionRoute.State.Detour)
                 {
-                    break;
+                    search.CopyPath(candidate);
+
+                    Vector3 position = activeHuman.transform.position;
+                    Vector2Int cell = grid.WorldToCell(position);
+                    int join = cell == grid.WorldToCell(searchOrigin) ? 0 : -1;
+
+                    if (join < 0)
+                    {
+                        for (int i = 0; i < candidate.Count; i++)
+                        {
+                            if (grid.WorldToCell(candidate[i]) != cell) continue;
+                            join = i;
+                            break;
+                        }
+                    }
+
+                    // Chỉ chốt nếu đường mới còn nối được từ vị trí hiện tại.
+                    if (join >= 0 && join < candidate.Count && grid.CanTraverseRadius(position, candidate[join], activeHuman, active.Radius))
+                    {
+                        active.Points.Clear();
+                        active.Points.AddRange(candidate);
+                        active.Start = grid.WorldToCell(searchOrigin);
+                        active.Index = join;
+                        succeeded = true;
+                    }
                 }
 
-                best = candidate;
-                cursor = candidate;
-            }
-
-            return best;
-        }
-        private bool IsOpenArea(Vector2Int center, TileHuman human)
-        {
-            for (int y = -1; y <= 1; y++)
-            {
-                for (int x = -1; x <= 1; x++)
-                {
-                    Vector2Int cell = center + new Vector2Int(x, y);
-
-                    if (!grid.IsWalkable(cell, human))
-                        return false;
-                }
-            }
-
-            return true;
-        }
-
-        private static float StableSide(int id)
-        {
-            unchecked
-            {
-                uint value = (uint)id;
-
-                value ^= value >> 16;
-                value *= 0x7feb352du;
-                value ^= value >> 15;
-                value *= 0x846ca68bu;
-                value ^= value >> 16;
-
-                return (value & 65535u) / 65535f * 2f - 1f;
+                // Thất bại hoặc kết quả cũ: giữ nguyên đường đã chốt.
+                active.LastSucceeded = succeeded;
+                active.CompletedTicket = active.Ticket;
+                active.CompletedAt = GameSpeed.Time;
+                active.Pending = false;
+                EndSearch();
             }
         }
-        private void RecycleReachable()
+
+        private static bool CanSearch(TileHuman human)
         {
-            foreach (var reachable in reachableByGoal.Values)
+            return human != null && human.isActiveAndEnabled && human.CurrentState == human.RunState && !human.IsBoarding && !human.HasBoarded;
+        }
+
+        private void BeginSearch()
+        {
+            searchOrigin = activeHuman.transform.position;
+            grid.Include(searchOrigin);
+            grid.Include(active.Target);
+            searchVersion = grid.Version;
+            blockingVersion = grid.BlockingVersion;
+            searchBounds = grid.Bounds;
+            search.Begin(grid, activeHuman, activeHuman.GetInstanceID(), searchOrigin, active.Target, active.AvoidPoint, active.Radius, 1f, 1f, null, null, GameSpeed.Time, false, active.Avoid, int.MaxValue);
+        }
+
+        private void EndSearch()
+        {
+            search.Reset();
+            active = null;
+            activeHuman = null;
+        }
+
+        public bool HasAnyExit(TileHuman[,] humans, int color, Vector3 target)
+        {
+            foreach (TileHuman human in humans)
             {
-                reachable.Clear();
-                spareReachable.Push(reachable);
+                if (human != null && human.CanDispatch && human.color == color && HasPath(human, human.transform.position, target)) return true;
             }
-            reachableByGoal.Clear();
+
+            return false;
         }
     }
 }
