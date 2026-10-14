@@ -13,6 +13,13 @@ namespace BusPuzzle3D
 
         [Header("Congestion")]
         [SerializeField, Min(0f)] private float detourSearchCooldown = .5f;
+        [SerializeField, Range(1, 4)] private int densityLookAheadCells = 2;
+
+        private const float DensityCheckInterval = .15f;
+        private const float DensityThreshold = .6f;
+        private float nextDensityCheck;
+
+        private static readonly Unity.Profiling.ProfilerMarker DensityMarker = new Unity.Profiling.ProfilerMarker("Human.Path.DensityCheck");
 
         private HumanMovementContext context;
         private readonly HumanCongestionRoute congestion = new HumanCongestionRoute();
@@ -38,6 +45,8 @@ namespace BusPuzzle3D
             reportedBlock = false;
             nextRouteCheck = 0f;
             nextCongestionCheck = 0f;
+            float stagger = (math.hash(new uint2(unchecked((uint)context.HumanId), 7u)) % 1000u) / 1000f;
+            nextDensityCheck = GameSpeed.Time + stagger * DensityCheckInterval;
             nextDetourSearchTime = 0f;
             congestion.Reset();
         }
@@ -97,7 +106,7 @@ namespace BusPuzzle3D
             return routeTargetValid ? HumanMovementMath.FlatDirection(position, lookAheadTarget) : Vector3.zero;
         }
 
-        internal void ResolveCongestion(List<HumanOrcaMath.Agent> snapshot, List<HumanCongestionRoute.Reservation> reservations, ref int budget, ref Vector3 preferred, out bool allowQueue)
+        internal void ResolveCongestion(List<HumanOrcaMath.Agent> snapshot, List<HumanCongestionRoute.Reservation> reservations, HumanCrowdDensity density, ref int budget, ref Vector3 preferred, out bool allowQueue)
         {
             allowQueue = false;
             if (context.Target == null || context.Human?.Owner?.NavigationGrid == null) return;
@@ -141,31 +150,52 @@ namespace BusPuzzle3D
                 return;
             }
 
-            if (congestion.Status != HumanCongestionRoute.State.Searching && now >= nextCongestionCheck && now >= nextDetourSearchTime)
+            if (congestion.Status != HumanCongestionRoute.State.Searching)
             {
-                float stagger = (math.hash(new uint2((uint)context.HumanId, 7u)) % 5u) * .02f;
-                nextDetourSearchTime = now + Mathf.Max(0f, detourSearchCooldown) + stagger;
-                nextCongestionCheck = now + .1f;
-
-                if (routeTargetValid && IsOccupied(flowTarget, position, speed, radius, now, horizon, snapshot, reservations))
+                if (now < nextDensityCheck || now < nextDetourSearchTime)
                 {
-                    Grid.Include(target);
-                    congestion.Begin(Grid, context.Human, context.HumanId, position, target, flowTarget, radius, speed, horizon, snapshot, reservations, now);
-                    searchOrigin = position;
-                    searchStartedAt = now;
+                    allowQueue = congestion.Status == HumanCongestionRoute.State.NoAlternative;
+                    return;
                 }
-                else congestion.Reset();
+
+                nextDensityCheck = now + DensityCheckInterval;
+
+                if (!IsDenseAhead(density, position, target, out Vector3 crowdedStep))
+                {
+                    congestion.Reset();
+                    nextDetourSearchTime = now + Mathf.Max(0f, detourSearchCooldown);
+                    return;
+                }
+
+                Grid.Include(target);
+                congestion.Begin(Grid, context.Human, context.HumanId, position, target, crowdedStep, radius, speed, horizon, snapshot, reservations, now);
+                searchOrigin = position;
+                searchStartedAt = now;
+
+                if (congestion.Status == HumanCongestionRoute.State.NoAlternative)
+                {
+                    nextDetourSearchTime = now + Mathf.Max(0f, detourSearchCooldown);
+                    allowQueue = true;
+                    return;
+                }
             }
 
             var previousStatus = congestion.Status;
             congestion.Advance(ref budget);
 
-            if (previousStatus == HumanCongestionRoute.State.Searching && congestion.Status != HumanCongestionRoute.State.Searching)
+            if (previousStatus == HumanCongestionRoute.State.Searching)
             {
-                nextDetourSearchTime = Mathf.Max(nextDetourSearchTime, now + Mathf.Max(0f, detourSearchCooldown));
-                if (congestion.Status == HumanCongestionRoute.State.NoAlternative) nextCongestionCheck = now + Mathf.Max(.25f, horizon * .5f);
-            }
+                bool finished = congestion.Status == HumanCongestionRoute.State.Detour || congestion.Status == HumanCongestionRoute.State.NoAlternative;
 
+                if (finished)
+                {
+                    nextDetourSearchTime = now + Mathf.Max(0f, detourSearchCooldown);
+                }
+                else if (congestion.Status == HumanCongestionRoute.State.Deferred)
+                {
+                    nextDensityCheck = now + DensityCheckInterval;
+                }
+            }
             if (congestion.TryWaypoint(position, out waypoint))
             {
                 if (IsOccupied(waypoint, position, speed, radius, now, horizon, snapshot, reservations))
@@ -224,6 +254,54 @@ namespace BusPuzzle3D
             Vector3 position = context.Motor.Position;
             if (congestion.TryWaypoint(position, out Vector3 waypoint)) return HumanMovementMath.FlatDistance(position, waypoint);
             return routeTargetValid ? HumanMovementMath.FlatDistance(position, lookAheadTarget) : 0f;
+        }
+
+        private bool IsDenseAhead(HumanCrowdDensity density, Vector3 position, Vector3 target, out Vector3 crowdedStep)
+        {
+            using var marker = DensityMarker.Auto();
+
+            crowdedStep = flowTarget;
+            if (!routeTargetValid) return false;
+
+            var pathfinder = context.Human.Owner.Pathfinder;
+            Vector2Int start = Grid.WorldToCell(position);
+            Vector2Int goal = Grid.WorldToCell(target);
+            Vector2Int previous = start;
+            Vector3 cursor = position;
+
+            Vector3 center = Grid.CellWorld(start, position.y);
+            Vector3 axisX = Grid.CellWorld(start + Vector2Int.right, position.y) - center;
+            Vector3 axisY = Grid.CellWorld(start + Vector2Int.up, position.y) - center;
+            float cellArea = Vector3.Cross(axisX, axisY).magnitude;
+            if (cellArea <= .000001f) return false;
+
+            float totalArea = 0f;
+            float largestArea = 0f;
+            int sampled = 0;
+            int limit = Mathf.Clamp(densityLookAheadCells, 1, 4);
+
+            for (int i = 0; i < limit; i++)
+            {
+                if (!pathfinder.TryGetFlowTarget(context.Human, cursor, target, out Vector3 next)) break;
+
+                Vector2Int cell = Grid.WorldToCell(next);
+                if (cell == previous || cell == start || cell == goal) break;
+
+                float area = density.GetArea(Grid, cell);
+                totalArea += area;
+                sampled++;
+
+                if (area > largestArea)
+                {
+                    largestArea = area;
+                    crowdedStep = Grid.CellWorld(cell, position.y);
+                }
+
+                previous = cell;
+                cursor = Grid.CellWorld(cell, position.y);
+            }
+
+            return sampled > 0 && totalArea >= cellArea * sampled * DensityThreshold;
         }
     }
 }

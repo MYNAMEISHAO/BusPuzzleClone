@@ -37,12 +37,19 @@ namespace BusPuzzle3D
         private static readonly ProfilerMarker Marker = new ProfilerMarker("Human.ORCA.Batch");
         private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
         private static readonly ProfilerMarker PairMarker = new ProfilerMarker("Human.ORCA.GridPairWeights");
+        private static readonly ProfilerMarker BuffersMarker = new ProfilerMarker("Human.ORCA.PrepareBuffers");
+        private static readonly ProfilerMarker CaptureMarker = new ProfilerMarker("Human.ORCA.CaptureRequests");
+        private static readonly ProfilerMarker NeighboursMarker = new ProfilerMarker("Human.ORCA.CollectNeighbours");
+        private static readonly ProfilerMarker ScheduleMarker = new ProfilerMarker("Human.ORCA.Schedule");
+        private static readonly ProfilerMarker CompleteMarker = new ProfilerMarker("Human.ORCA.Complete");
+        private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.ORCA.ApplyResults");
 
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
         private readonly Dictionary<int, int> snapshotIndices = new Dictionary<int, int>(128);
         private readonly List<HumanOrcaMath.Agent> trafficSnapshot = new List<HumanOrcaMath.Agent>(128);
         private readonly List<HumanCongestionRoute.Reservation> routeReservations = new List<HumanCongestionRoute.Reservation>(128);
+        private readonly HumanCrowdDensity crowdDensity = new HumanCrowdDensity();
 
         private NativeArray<Request> requests;
         private NativeArray<HumanOrcaMath.Agent> points;
@@ -89,22 +96,46 @@ namespace BusPuzzle3D
 
             try
             {
-                Ensure(ref requests, pending.Count);
-                Ensure(ref results, pending.Count);
-                Ensure(ref points, pending.Count * NeighbourCapacity);
-                Ensure(ref pairWeights, pending.Count * NeighbourCapacity);
-                CaptureRequests();
-                CollectNeighbours();
+                using (BuffersMarker.Auto())
+                {
+                    Ensure(ref requests, pending.Count);
+                    Ensure(ref results, pending.Count);
+                    Ensure(ref points, pending.Count * NeighbourCapacity);
+                    Ensure(ref pairWeights, pending.Count * NeighbourCapacity);
+                }
+
+                using (CaptureMarker.Auto())
+                {
+                    CaptureRequests();
+                }
+
+                using (NeighboursMarker.Auto())
+                {
+                    CollectNeighbours();
+                }
+
+                // Hai hàm này đã có marker bên trong.
                 PrepareRoutes();
                 PrepareGridPairWeights();
-                handle = new OrcaJob { Requests = requests, Neighbours = points, PairWeights = pairWeights, Results = results }.Schedule(pending.Count, 16);
-                handle.Complete();
 
-                for (int i = 0; i < pending.Count; i++)
+                using (ScheduleMarker.Auto())
                 {
-                    var item = pending[i];
-                    Vector3 velocity = new Vector3(results[i].x, 0f, results[i].y);
-                    if (item.Movement != null) item.Movement.ApplyOrca(item.Version, velocity, item.DeltaTime);
+                    handle = new OrcaJob { Requests = requests, Neighbours = points, PairWeights = pairWeights, Results = results }.Schedule(pending.Count, 16);
+                }
+
+                using (CompleteMarker.Auto())
+                {
+                    handle.Complete();
+                }
+
+                using (ApplyMarker.Auto())
+                {
+                    for (int i = 0; i < pending.Count; i++)
+                    {
+                        var item = pending[i];
+                        Vector3 velocity = new Vector3(results[i].x, 0f, results[i].y);
+                        if (item.Movement != null) item.Movement.ApplyOrca(item.Version, velocity, item.DeltaTime);
+                    }
                 }
             }
             finally
@@ -229,7 +260,14 @@ namespace BusPuzzle3D
 
             trafficSnapshot.Clear();
             routeReservations.Clear();
-            for (int i = 0; i < pending.Count; i++) trafficSnapshot.Add(requests[i].Agent);
+            crowdDensity.Clear();
+
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var agent = requests[i].Agent;
+                trafficSnapshot.Add(agent);
+                crowdDensity.Add(pending[i].Context.Human.Owner.NavigationGrid, agent);
+            }
             for (int i = 0; i < pending.Count; i++) pending[i].Context.PathGuide.PublishReservation(routeReservations);
             int first = routeCursor % pending.Count;
 
@@ -239,7 +277,7 @@ namespace BusPuzzle3D
                 var request = requests[i];
                 if (request.LaneMotion) continue;
                 Vector3 preferred = new Vector3(request.Preferred.x, 0f, request.Preferred.y);
-                pending[i].Context.PathGuide.ResolveCongestion(trafficSnapshot, routeReservations, ref routeBudget, ref preferred, out request.AllowQueue);
+                pending[i].Context.PathGuide.ResolveCongestion(trafficSnapshot, routeReservations, crowdDensity, ref routeBudget, ref preferred, out request.AllowQueue);
                 request.Preferred = Flat(preferred);
                 requests[i] = request;
             }
@@ -346,6 +384,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            crowdDensity.Clear();
             pending.Clear();
             snapshotIndices.Clear();
             trafficSnapshot.Clear();

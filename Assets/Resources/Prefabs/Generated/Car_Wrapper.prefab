@@ -89,7 +89,7 @@ Transform:
   m_GameObject: {fileID: 1059808657099913545}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.6849121, y: -0.5273218, z: 0.39252648}
+  m_LocalPosition: {x: -0.6849121, y: -0.65, z: 0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -278,7 +278,7 @@ Transform:
   m_GameObject: {fileID: 2867835297525213169}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 1.0211676e-16, y: 0.102237776, z: -0.10616954}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -369,7 +369,7 @@ Transform:
   m_GameObject: {fileID: 4240928134418235117}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.2, z: -0}
+  m_LocalPosition: {x: 0, y: 0.1, z: -0}
   m_LocalScale: {x: 2.1576078, y: 3.36172, z: 0.59999996}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -496,8 +496,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLocalMovement
   queueSpeed: 20
-  parkingSpeed: 60
-  acceleration: 60
+  parkingSpeed: 50
+  acceleration: 50
   parkingCurveBend: 0.4
   parkingStraightDistance: 1.5
   parkingBrakeSoundDistance: 2
@@ -716,7 +716,7 @@ Transform:
   m_GameObject: {fileID: 6220473557298741897}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -1.4518364e-16, y: 0.8117728, z: 0.10616957}
+  m_LocalPosition: {x: 0, y: 0.8117728, z: 0.10616957}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -752,7 +752,7 @@ Transform:
   m_GameObject: {fileID: 7054339455267303282}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.7459213, y: -0.52732176, z: 0.39252648}
+  m_LocalPosition: {x: -0.7459213, y: -0.65, z: 0.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
