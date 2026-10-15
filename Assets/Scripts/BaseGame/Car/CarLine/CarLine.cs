@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 namespace BusPuzzle3D {
-    public class CarLine : MonoBehaviour 
+    public class CarLine : MonoBehaviour
     {
-        public List<Car> Cars {get;}=new List<Car>(); 
+        public List<Car> Cars {get;}=new List<Car>();
         public Vector3 TargetPosition;
         [SerializeField, Min(.1f)] private float carSpacing = 3f;
         public float CarSpacing => carSpacing;
@@ -72,5 +72,4 @@ namespace BusPuzzle3D {
         }
     }
 }
-
 

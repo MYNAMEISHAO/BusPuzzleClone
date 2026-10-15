@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 namespace BusPuzzle3D {
-    public class CarLineContainer : MonoBehaviour 
+    public class CarLineContainer : MonoBehaviour
     {
          [SerializeField, Min(.1f)] private float columnSpacing = 3.3f;
          public float ColumnSpacing => columnSpacing;
@@ -48,5 +48,4 @@ namespace BusPuzzle3D {
         }
     }
 }
-
 

@@ -33,7 +33,6 @@ namespace BusPuzzle3D
         public Transform SmokePoint => smokePoint;
         public Transform HitPoint => hitPoint;
 
-
         public void MoveToSlot(WaitSlot slot)
         {
             Slot = slot;

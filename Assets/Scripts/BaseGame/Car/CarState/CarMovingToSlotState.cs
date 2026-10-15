@@ -52,12 +52,10 @@ namespace BusPuzzle3D
             if (car.TargetSlot == null) return;
             // Slots may be rearranged while a car is approaching. Preserve the current heading.
             if ((car.TargetSlot.transform.position - destination).sqrMagnitude > .0001f
-                || Quaternion.Angle(car.TargetSlot.transform.rotation, destinationRotation) > .1f)
-                BuildRoute(car);
+                || Quaternion.Angle(car.TargetSlot.transform.rotation, destinationRotation) > .1f) BuildRoute(car);
 
             float total = curveLength + straightLength;
-            
-            // SỬ DỤNG StepDistance ĐỂ TÍNH QUÃNG ĐƯỜNG CÓ GIA TỐC
+
             travelled = Mathf.Min(total, travelled + car.StepDistance(car.parkingSpeed));
 
             Vector3 previousForward = car.transform.forward;
@@ -103,8 +101,7 @@ namespace BusPuzzle3D
         private Vector3 Tangent(float t)
         {
             float u = 1f - t;
-            return 3f * u * u * (control1 - start) + 6f * u * t * (control2 - control1)
-                + 3f * t * t * (entry - control2);
+            return 3f * u * u * (control1 - start) + 6f * u * t * (control2 - control1) + 3f * t * t * (entry - control2);
         }
 
         public void Exit(CarLocalMovement car) { }

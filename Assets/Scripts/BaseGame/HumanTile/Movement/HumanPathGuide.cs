@@ -25,9 +25,8 @@ namespace BusPuzzle3D
 
         private bool routeTargetValid, hasRouteSample, reportedBlock;
         private float nextRouteCheck, nextCongestionCheck, nextDetourSearchTime, searchStartedAt;
-        private int observedGridVersion = -1;
         private int blockVersion;
-        private Vector2Int observedGoal, observedCell;
+        private Vector2Int observedGoal;
         private Vector3 flowTarget, lookAheadTarget, observedTargetPosition, blockPosition, searchOrigin;
 
         private HumanNavigationGrid Grid => context.Human.Owner.NavigationGrid;
@@ -71,7 +70,6 @@ namespace BusPuzzle3D
             if (context == null || context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
             Vector3 position = context.Motor.Position;
             Vector3 target = context.Target.ApproachPosition;
-            Vector2Int cell = Grid.WorldToCell(position);
             Vector2Int goal = Grid.WorldToCell(target);
             ResetInvalidCongestion(target);
             if (congestion.TryWaypoint(position, out Vector3 detour)) return HumanMovementMath.FlatDirection(position, detour);

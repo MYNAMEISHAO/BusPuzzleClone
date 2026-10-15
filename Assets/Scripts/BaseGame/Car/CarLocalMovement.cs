@@ -42,7 +42,6 @@ namespace BusPuzzle3D
         private Vector3 previousPosition;
         private ICarMoveState currentState;
 
-
         private bool blockMovementActive;
         private Vector3 blockOrigin;
         private Vector3 blockDirection;
@@ -103,20 +102,13 @@ namespace BusPuzzle3D
             float initialSpeed = CurrentSpeed;
 
             // Tính quãng đường theo gia tốc, kể cả frame chạm tốc độ tối đa.
-            float changeTime = Mathf.Min(
-                dt,
-                Mathf.Abs(targetSpeed - initialSpeed) / rate);
+            float changeTime = Mathf.Min( dt, Mathf.Abs(targetSpeed - initialSpeed) / rate);
 
-            CurrentSpeed = Mathf.MoveTowards(
-                initialSpeed,
-                targetSpeed,
-                rate * dt);
+            CurrentSpeed = Mathf.MoveTowards( initialSpeed, targetSpeed, rate * dt);
 
-            float acceleratingDistance =
-                (initialSpeed + CurrentSpeed) * .5f * changeTime;
+            float acceleratingDistance = (initialSpeed + CurrentSpeed) * .5f * changeTime;
 
-            float constantDistance =
-                CurrentSpeed * (dt - changeTime);
+            float constantDistance = CurrentSpeed * (dt - changeTime);
 
             return acceleratingDistance + constantDistance;
         }
@@ -175,8 +167,7 @@ namespace BusPuzzle3D
         {
             if (blockMovementActive)
             {
-                transform.localPosition =
-                    blockOrigin + blockDirection * distance;
+                transform.localPosition = blockOrigin + blockDirection * distance;
             }
         }
 
@@ -197,30 +188,15 @@ namespace BusPuzzle3D
             if (!blockMovementActive)
                 currentState?.UpdateState(this);
 
-            bool driving =
-                currentState is CarInQueueState ||
-                currentState is CarMovingToSlotState ||
-                currentState is CarDrivingAwayState;
+            bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
 
-            OwnerCar?.Visual?.UpdateTurnLean(
-                Vector3.SignedAngle(
-                    previousForward,
-                    transform.forward,
-                    Vector3.up),
-                driving);
+            OwnerCar?.Visual?.UpdateTurnLean( Vector3.SignedAngle( previousForward, transform.forward, Vector3.up), driving);
 
-            bool moving =
-                isActiveAndEnabled &&
-                driving &&
-                (transform.position - previousPosition).sqrMagnitude >
-                .0000001f;
+            bool moving = isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > .0000001f;
 
             if (effects != null)
             {
-                effects.SetCarMoving(
-                    transform,
-                    OwnerCar != null ? OwnerCar.SmokePoint : null,
-                    moving);
+                effects.SetCarMoving( transform, OwnerCar != null ? OwnerCar.SmokePoint : null, moving);
             }
 
             previousPosition = transform.position;
@@ -267,12 +243,9 @@ namespace BusPuzzle3D
 
             if (ownBody != null && frontBody != null)
             {
-                float ownFront =
-                    ProjectBoxEdge(ownBody, line.transform, true) -
-                    transform.localPosition.z;
+                float ownFront = ProjectBoxEdge(ownBody, line.transform, true) - transform.localPosition.z;
 
-                float frontRear =
-                    ProjectBoxEdge(frontBody, line.transform, false);
+                float frontRear = ProjectBoxEdge(frontBody, line.transform, false);
 
                 limit = frontRear - ownFront - .01f;
             }
@@ -281,9 +254,7 @@ namespace BusPuzzle3D
                 limit = ahead.transform.localPosition.z - line.CarSpacing;
             }
 
-            wanted.z = Mathf.Min(
-                wanted.z,
-                Mathf.Max(transform.localPosition.z, limit));
+            wanted.z = Mathf.Min( wanted.z, Mathf.Max(transform.localPosition.z, limit));
 
             return wanted;
         }
@@ -295,19 +266,13 @@ namespace BusPuzzle3D
         {
             Vector3 half = box.size * .5f;
 
-            float center = line.InverseTransformPoint(
-                box.transform.TransformPoint(box.center)).z;
+            float center = line.InverseTransformPoint( box.transform.TransformPoint(box.center)).z;
 
             float radius =
                 Mathf.Abs(line.InverseTransformVector(
                     box.transform.TransformVector(
                         Vector3.right * half.x)).z) +
-                Mathf.Abs(line.InverseTransformVector(
-                    box.transform.TransformVector(
-                        Vector3.up * half.y)).z) +
-                Mathf.Abs(line.InverseTransformVector(
-                    box.transform.TransformVector(
-                        Vector3.forward * half.z)).z);
+                Mathf.Abs(line.InverseTransformVector( box.transform.TransformVector( Vector3.up * half.y)).z) + Mathf.Abs(line.InverseTransformVector( box.transform.TransformVector( Vector3.forward * half.z)).z);
 
             return center + (front ? radius : -radius);
         }

@@ -314,10 +314,10 @@ public class CarVisual : MonoBehaviour
         carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_REVERSE_HASH, 0, 0f);
     }
     public void OnReadyToLeave()
-    {   
-        IsReadyToLeave = true;    
+    {
+        IsReadyToLeave = true;
     }
-    
+
     public void ResetAnimations()
     {
         IsReadyToLeave = false;

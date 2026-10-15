@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -91,7 +91,7 @@ namespace BusPuzzle3D
                 foreach (Vector2Int direction in Directions)
                 {
                     Vector2Int next = current + direction;
-                    
+
                     // IsWalkable giờ đây chạy siêu nhanh nhờ đã nhúng FastIsStaticCenterBlocked
                     if (!grid.IsWalkable(next, null) || reachable.ContainsKey(next))
                         continue;

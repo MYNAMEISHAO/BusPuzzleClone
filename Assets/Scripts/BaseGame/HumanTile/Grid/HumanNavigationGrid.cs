@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -121,11 +121,11 @@ namespace BusPuzzle3D
         {
             if (!Bounds.Contains(cell))
                 return false;
-                
+
             // ĐÃ THAY ĐỔI: Dùng Cache thay vì gọi staticWalls.Contains(CellWorld(cell, 0f))
             if (FastIsStaticCenterBlocked(cell))
                 return false;
-                
+
             if (!walls.TryGetValue(cell, out HashSet<TileHuman> occupants))
                 return true;
             return occupants.Count == 1 && occupants.Contains(human);
@@ -277,7 +277,7 @@ namespace BusPuzzle3D
                     }
 
                     Vector3 center = CellWorld(cell, 0f);
-                    
+
                     // 1. Kiểm tra tâm ô (Thay cho staticWalls.Contains)
                     if (staticWalls.Contains(center))
                     {
@@ -316,12 +316,12 @@ namespace BusPuzzle3D
             if (!cacheBounds.Contains(fromCell)) return false;
             int index = (fromCell.y - cacheBounds.yMin) * cacheBounds.width + (fromCell.x - cacheBounds.xMin);
             byte mask = staticWallCache[index];
-            
+
             if (dir.x == 1 && dir.y == 0) return (mask & 1) != 0;
             if (dir.x == 0 && dir.y == 1) return (mask & 2) != 0;
             if (dir.x == -1 && dir.y == 0) return (mask & 4) != 0;
             if (dir.x == 0 && dir.y == -1) return (mask & 8) != 0;
-            
+
             return false;
         }
     }

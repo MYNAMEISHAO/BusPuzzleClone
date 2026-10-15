@@ -7,7 +7,7 @@ namespace BusPuzzle3D
         private enum Phase
         {
             PullOut,
-            WaitReverseBrake, // Thêm Phase mới để chờ anim phanh
+            WaitReverseBrake, // Chờ Animation Event trước khi tiến đi.
             DriveAway
         }
 
@@ -46,7 +46,7 @@ namespace BusPuzzle3D
             }
             else if (currentPhase == Phase.WaitReverseBrake)
             {
-                UpdateWaitReverseBrake(car); // Gọi hàm chờ anim
+                UpdateWaitReverseBrake(car);
             }
             else
             {
@@ -56,13 +56,9 @@ namespace BusPuzzle3D
 
         private void UpdatePullOut(CarLocalMovement car)
         {
-            pullOutTravelled = Mathf.Min(
-                pullOutDistance,
-                pullOutTravelled + car.StepDistance(car.pullOutSpeed));
+            pullOutTravelled = Mathf.Min( pullOutDistance, pullOutTravelled + car.StepDistance(car.pullOutSpeed));
 
-            float progress = pullOutDistance > .00001f
-                ? pullOutTravelled / pullOutDistance
-                : 1f;
+            float progress = pullOutDistance > .00001f ? pullOutTravelled / pullOutDistance : 1f;
 
             float angle = pullOutAngle * Mathf.Deg2Rad;
             float sweptAngle = angle * progress;
@@ -78,16 +74,10 @@ namespace BusPuzzle3D
                 float radius = pullOutDistance / angle;
                 float halfSin = Mathf.Sin(sweptAngle * .5f);
 
-                localOffset = new Vector3(
-                    -2f * radius * halfSin * halfSin,
-                    0f,
-                    -radius * Mathf.Sin(sweptAngle));
+                localOffset = new Vector3( -2f * radius * halfSin * halfSin, 0f, -radius * Mathf.Sin(sweptAngle));
             }
 
-            car.transform.SetPositionAndRotation(
-                pullOutStartPos + pullOutStartRot * localOffset,
-                pullOutStartRot *
-                Quaternion.Euler(0f, pullOutAngle * progress, 0f));
+            car.transform.SetPositionAndRotation( pullOutStartPos + pullOutStartRot * localOffset, pullOutStartRot * Quaternion.Euler(0f, pullOutAngle * progress, 0f));
 
             if (progress < 1f)
                 return;
@@ -98,7 +88,6 @@ namespace BusPuzzle3D
             car.ResetSpeed(); // Dừng xe lại trong lúc phanh
         }
 
-        // Thêm hàm này để xử lý Phase chờ sự kiện Animation
         private void UpdateWaitReverseBrake(CarLocalMovement car)
         {
             // Kiểm tra xem Animation Event đã được gọi (IsReadyToLeave = true) chưa

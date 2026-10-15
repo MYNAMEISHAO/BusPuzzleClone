@@ -1,4 +1,4 @@
-﻿using TW.Utility.DesignPattern;
+using TW.Utility.DesignPattern;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -277,7 +277,7 @@ namespace BusPuzzle3D
             boardingElapsed += deltaTime;
             float duration = Mathf.Max(.01f, boardingDuration);
             float t = Mathf.Clamp01(boardingElapsed / duration);
-            float blend = Mathf.SmoothStep(0f, 1f, t); 
+            float blend = Mathf.SmoothStep(0f, 1f, t);
             Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, blend);
             float height = Mathf.Sin(t * Mathf.PI) * boardingHeight;
             transform.position = position + Vector3.up * height;

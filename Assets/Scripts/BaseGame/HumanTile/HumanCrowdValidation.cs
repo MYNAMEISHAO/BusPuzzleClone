@@ -394,7 +394,6 @@ namespace BusPuzzle3D
             var input = MotionInput();
             input.Position = root.transform.position;
 
-
             input.Allowed = .03f;
             using var batch = new HumanMotionJobs();
             var versionField = typeof(HumanMovementMotor).GetField("motionVersion", BindingFlags.NonPublic | BindingFlags.Instance);

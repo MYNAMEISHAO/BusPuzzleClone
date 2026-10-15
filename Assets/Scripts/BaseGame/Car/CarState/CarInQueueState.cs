@@ -11,11 +11,7 @@ namespace BusPuzzle3D
         public void UpdateState(CarLocalMovement car)
         {
             Vector3 previousPosition = car.transform.localPosition;
-            car.transform.localPosition = car.LimitQueuePosition(Vector3.MoveTowards(
-                car.transform.localPosition,
-                car.TargetLocalPosition,
-                car.queueSpeed * GameSpeed.DeltaTime
-            ));
+            car.transform.localPosition = car.LimitQueuePosition(Vector3.MoveTowards( car.transform.localPosition, car.TargetLocalPosition, car.queueSpeed * GameSpeed.DeltaTime ));
 
             moved |= (car.transform.localPosition - previousPosition).sqrMagnitude > 0f;
 
@@ -23,8 +19,7 @@ namespace BusPuzzle3D
             {
                 car.transform.localPosition = car.TargetLocalPosition;
                 if (moved && car.OwnerCar != null && car.OwnerCar.isFirstRow
-                    && Level.Instance != null && Level.Instance.WaitSlots.GetFree() == null)
-                    car.OwnerCar.Visual?.Brake();
+                    && Level.Instance != null && Level.Instance.WaitSlots.GetFree() == null) car.OwnerCar.Visual?.Brake();
                 car.ChangeState(null); // Về trạng thái nghỉ (Idle)
             }
         }
