@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -18,7 +18,7 @@ namespace BusPuzzle3D
             car.OwnerCar?.Visual?.BeginParkingApproach();
             BuildRoute(car);
 
-            // Reset vận tốc về 0 để bắt đầu tăng tốc từ lúc xuất phát
+            // Preserve the configured initial parking speed.
             car.ResetSpeed(20f);
         }
 
@@ -87,7 +87,7 @@ namespace BusPuzzle3D
             if (travelled < total) return;
 
             car.transform.SetPositionAndRotation(destination, destinationRotation);
-            car.ResetSpeed(); // Reset tốc độ về 0 khi đã đỗ hẳn vào ô
+            car.ResetSpeed(); // Reset speed when fully parked.
             car.ChangeState(null);
             car.OwnerCar?.Visual?.Parking();
             car.OnArrivalCallback?.Invoke();

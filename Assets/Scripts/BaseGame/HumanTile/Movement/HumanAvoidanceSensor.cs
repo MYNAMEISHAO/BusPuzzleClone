@@ -1,4 +1,4 @@
-﻿using Unity.Collections;
+using Unity.Collections;
 using UnityEngine;
 namespace BusPuzzle3D
 {
@@ -9,7 +9,7 @@ namespace BusPuzzle3D
         [Min(0f)] public float collisionSkin = .03f;
         public LayerMask humanMask;
 
-        // HumanCrowdValidation còn tham chiếu các thành phần này.
+        // HumanCrowdValidation references these legacy physics settings.
         [Min(0f)] public float probeHeight = .5f;
         public LayerMask obstacleMask;
         public float ScaledProbeHeight { get; private set; }
@@ -50,16 +50,11 @@ namespace BusPuzzle3D
             if (tracking && isActiveAndEnabled) HumanNeighbourGrid.Register(this);
             else HumanNeighbourGrid.Unregister(this);
         }
-
         private void OnEnable()
         {
             if (tracking) HumanNeighbourGrid.Register(this);
         }
-
-        private void OnDisable()
-        {
-            HumanNeighbourGrid.Unregister(this);
-        }
+        private void OnDisable() => HumanNeighbourGrid.Unregister(this);
         internal bool TryGetNeighbour(out HumanNeighbourGrid.Neighbour entry)
         {
             entry = default;

@@ -7,6 +7,7 @@ namespace BusPuzzle3D
 {
     public class GameManager : Singleton<GameManager>
     {
+        public System.Collections.Generic.IReadOnlyList<LevelData> Levels => levels;
         [SerializeField] public LevelData currentLevelData;
         [SerializeField] private LevelData[] levels;
         [SerializeField] private bool loopLevels = true;

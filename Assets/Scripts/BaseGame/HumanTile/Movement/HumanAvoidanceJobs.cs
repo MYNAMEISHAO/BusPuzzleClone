@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
 using Unity.Jobs;
@@ -175,9 +175,10 @@ namespace BusPuzzle3D
                     }
                 }
 
+                var agent = new HumanOrcaMath.Agent { Position = Flat(c.Transform.position), Velocity = Flat(c.Motor.Velocity), Radius = c.Sensor.AgentRadius, Id = c.HumanId, SnapshotIndex = i };
                 requests[i] = new Request
                 {
-                    Agent = new HumanOrcaMath.Agent { Position = Flat(c.Transform.position), Velocity = Flat(c.Motor.Velocity), Radius = c.Sensor.AgentRadius, Id = c.HumanId, SnapshotIndex = i },
+                    Agent = agent,
                     Preferred = preferred,
                     Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
                     DeltaTime = item.DeltaTime,
@@ -192,39 +193,33 @@ namespace BusPuzzle3D
                     Start = i * NeighbourCapacity,
                     Walls = walls
                 };
-
                 snapshotIndices[c.HumanId] = i;
+
             }
         }
 
         private void CollectNeighbours()
         {
             HumanNeighbourGrid.InvalidateSnapshot();
-
             for (int i = 0; i < pending.Count; i++)
             {
                 var c = pending[i].Context;
                 var request = requests[i];
-
                 if (request.LaneMotion)
                 {
                     request.Count = 0;
                     requests[i] = request;
                     continue;
                 }
-
                 int count = 0;
                 int limit = Mathf.Clamp(c.Steering.maxNeighbours, 1, NeighbourCapacity);
                 int mask = c.Sensor.humanMask.value;
-
                 HumanNeighbourGrid.Collect(c.Transform.position, c.Sensor.NeighbourDistance, mask == 0 ? ~0 : mask, neighbours);
-
                 foreach (var other in neighbours)
                 {
                     if (other.Id == c.HumanId || !snapshotIndices.TryGetValue(other.Id, out int otherIndex)) continue;
                     InsertNeighbour(request, requests[otherIndex].Agent, limit, ref count);
                 }
-
                 request.Count = count;
                 requests[i] = request;
             }
@@ -233,7 +228,6 @@ namespace BusPuzzle3D
         {
             float distance = math.distancesq(agent.Position, request.Agent.Position);
             int at = count;
-
             while (at > 0)
             {
                 var previous = points[request.Start + at - 1];
@@ -241,7 +235,6 @@ namespace BusPuzzle3D
                 if (previousDistance < distance || (previousDistance == distance && previous.Id < agent.Id)) break;
                 at--;
             }
-
             if (at >= limit) return;
             for (int j = Mathf.Min(count, limit - 1); j > at; j--) points[request.Start + j] = points[request.Start + j - 1];
             points[request.Start + at] = agent;
@@ -385,8 +378,8 @@ namespace BusPuzzle3D
         private void OnDisable()
         {
             crowdDensity.Clear();
-            pending.Clear();
             snapshotIndices.Clear();
+            pending.Clear();
             trafficSnapshot.Clear();
             routeReservations.Clear();
             routeBudgetFrame = -1;

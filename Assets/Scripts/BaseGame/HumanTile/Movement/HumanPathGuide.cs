@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -9,7 +9,6 @@ namespace BusPuzzle3D
     {
         [Header("Flow Field Refresh")]
         [SerializeField, Min(.02f)] private float flowRefreshCooldown = .1f;
-        private bool routeNeedsRefresh;
 
         [Header("Congestion")]
         [SerializeField, Min(0f)] private float detourSearchCooldown = .5f;
@@ -36,10 +35,9 @@ namespace BusPuzzle3D
         internal void Initialize(HumanMovementContext value) => context = value;
 
         internal bool IsNarrowPassage(Vector3 direction) => context.Human?.Owner?.NavigationGrid != null && Grid.IsNarrowPassage(context.Motor.Position, direction, context.Human);
-
+        private bool usingDirectTarget;
         public void ResetPath()
         {
-            routeNeedsRefresh = true;
             hasRouteSample = false;
             routeTargetValid = false;
             reportedBlock = false;
@@ -49,6 +47,7 @@ namespace BusPuzzle3D
             nextDensityCheck = GameSpeed.Time + stagger * DensityCheckInterval;
             nextDetourSearchTime = 0f;
             congestion.Reset();
+            usingDirectTarget = false;
         }
 
         internal void ReportBlockedStep()
@@ -65,7 +64,6 @@ namespace BusPuzzle3D
 
             blockPosition = context.Motor.Position;
             blockVersion = Grid.Version;
-            routeNeedsRefresh = true;
         }
 
         public Vector3 GetDesiredDirection()
@@ -82,9 +80,8 @@ namespace BusPuzzle3D
             float tolerance = Mathf.Max(.01f, Grid.WorldCellSize * .05f);
             bool targetChanged = observedGoal != goal || (target - observedTargetPosition).sqrMagnitude > .000001f;
             bool reachedTarget = routeTargetValid && HumanMovementMath.FlatDistance(position, lookAheadTarget) <= tolerance;
-            bool needsRefresh = routeNeedsRefresh || !routeTargetValid || observedGridVersion != Grid.Version || observedCell != cell;
             bool urgent = !hasRouteSample || targetChanged || reachedTarget;
-            bool scheduled = needsRefresh && now >= nextRouteCheck && HumanUpdateManager.CanRefreshRoute(context.HumanId);
+            bool scheduled = now >= nextRouteCheck && HumanUpdateManager.CanRefreshRoute(context.HumanId);
 
             if (urgent || scheduled)
             {
@@ -92,14 +89,21 @@ namespace BusPuzzle3D
                 Grid.Include(target);
                 float radius = Mathf.Max(context.Sensor.AgentRadius, context.Sensor.ScaledProbeRadius) + Mathf.Max(0f, context.Sensor.ScaledCollisionSkin);
                 var pathfinder = context.Human.Owner.Pathfinder;
-                routeTargetValid = pathfinder.TryGetSpreadFlowTarget(context.Human, position, target, radius, out flowTarget);
-                lookAheadTarget = routeTargetValid ? pathfinder.GetLookAheadTarget(context.Human, position, target, flowTarget, radius) : position;
+                usingDirectTarget = Grid.CanTraverseRadius(position, target, context.Human, radius);
+                if (usingDirectTarget)
+                {
+                    flowTarget = target;
+                    lookAheadTarget = target;
+                    routeTargetValid = true;
+                }
+                else
+                {
+                    routeTargetValid = pathfinder.TryGetSpreadFlowTarget(context.Human, position, target, radius, out flowTarget);
+                    lookAheadTarget = routeTargetValid ? pathfinder.GetLookAheadTarget(context.Human, position, target, flowTarget, radius) : position;
+                }
                 hasRouteSample = true;
-                routeNeedsRefresh = false;
                 nextRouteCheck = now + Mathf.Max(.02f, flowRefreshCooldown);
-                observedGridVersion = Grid.Version;
                 observedGoal = goal;
-                observedCell = cell;
                 observedTargetPosition = target;
             }
 
@@ -141,7 +145,6 @@ namespace BusPuzzle3D
                     if (IsOccupied(waypoint, position, speed, radius, now, horizon, snapshot, reservations))
                     {
                         congestion.Reset();
-                        routeNeedsRefresh = true;
                         return;
                     }
                 }
@@ -282,7 +285,18 @@ namespace BusPuzzle3D
 
             for (int i = 0; i < limit; i++)
             {
-                if (!pathfinder.TryGetFlowTarget(context.Human, cursor, target, out Vector3 next)) break;
+                Vector3 next;
+                if (usingDirectTarget)
+                {
+                    Vector3 direction = HumanMovementMath.FlatDirection(position, target);
+                    float distance = HumanMovementMath.FlatDistance(position, target);
+                    float sampleDistance = Mathf.Min(distance, Grid.WorldCellSize * (i + 1));
+                    next = position + direction * sampleDistance;
+                }
+                else
+                {
+                    if (!pathfinder.TryGetFlowTarget(context.Human, cursor, target, out next)) break;
+                }
 
                 Vector2Int cell = Grid.WorldToCell(next);
                 if (cell == previous || cell == start || cell == goal) break;

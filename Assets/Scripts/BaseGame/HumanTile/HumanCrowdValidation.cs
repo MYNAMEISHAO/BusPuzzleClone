@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -380,13 +380,10 @@ namespace BusPuzzle3D
             Check(walls.Length > 0, "Nearby static collider supplies velocity constraints.");
             var safeVelocity = HumanOrcaMath.Solve(ref walls, new float2(1, 5), 5, walls.Length);
             Check(safeVelocity.y < 5 && safeVelocity.x > .5f, "Static collider slows approach while allowing tangent travel.");
-
-            // [FLOW FIELD UPDATE]: Cập nhật tên biến do logic Retry của A* đã bị xóa
             Set(context.PathGuide, "nextRouteCheck", GameSpeed.Time + .5f);
             context.PathGuide.ReportBlockedStep();
             var retry = typeof(HumanPathGuide).GetField("nextRouteCheck", BindingFlags.NonPublic | BindingFlags.Instance);
             Check((float)retry.GetValue(context.PathGuide) == 0f, "Blocked step resets route check immediately.");
-
             wall.SetActive(false);
         }
 

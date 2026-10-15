@@ -5,21 +5,17 @@ namespace BusPuzzle3D
     public sealed class HumanMovementContext
     {
         public Transform Transform { get; }
-        public HumanLocalMovement Movement { get; }
         public TileHuman Human { get; private set; }
         public Car Target { get; private set; }
         public HumanPathGuide PathGuide { get; }
         public HumanAvoidanceSensor Sensor { get; }
         public HumanSteeringSolver Steering { get; }
         public HumanMovementMotor Motor { get; }
-        public int SidePreference { get; }
         public int HumanId { get; private set; }
 
         public HumanMovementContext(Transform transform, HumanLocalMovement config)
         {
             Transform = transform;
-            Movement = config;
-            SidePreference = (transform.GetInstanceID() & 1) == 0 ? 1 : -1;
             Sensor = transform.GetComponent<HumanAvoidanceSensor>();
             Sensor.Initialize(this);
             Motor = transform.GetComponent<HumanMovementMotor>();

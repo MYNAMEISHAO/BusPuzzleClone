@@ -5,15 +5,11 @@ namespace BusPuzzle3D
     public sealed class HumanMovementMotor : MonoBehaviour
     {
         [Min(.1f)] public float maxSpeed = 5f;
-        [Min(0f), Tooltip("Try to maintain this speed after avoidance only when all ORCA/Wall constraints allow it. Startup, waypoints and blocked paths may move slower or stop.")]
-        public float minSpeed = .8f;
         [Min(.1f)] public float acceleration = 8f;
         [Min(.01f)] public float startupDuration = .2f;
         [Min(1f)] public float rotationSpeed = 720f;
         public float ActualSpeed { get; private set; }
         public Vector3 Velocity { get; private set; }
-        public Vector3 Direction => Velocity.sqrMagnitude > .000001f ? Velocity.normalized : context.Transform.forward;
-        public float Speed => ActualSpeed;
         private HumanMovementContext context;
         private float startupElapsed, preferredSpeed;
         private int motionVersion;

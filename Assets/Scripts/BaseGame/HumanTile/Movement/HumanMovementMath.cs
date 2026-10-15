@@ -18,10 +18,5 @@ namespace BusPuzzle3D
             return Vector3.Distance(a, b);
         }
 
-        public static float DotScore(Vector3 a, Vector3 b)
-        {
-            if (a.sqrMagnitude <= .001f || b.sqrMagnitude <= .001f) return .5f;
-            return Mathf.Clamp01((Vector3.Dot(a.normalized, b.normalized) + 1f) * .5f);
-        }
     }
 }

@@ -42,6 +42,7 @@ namespace BusPuzzle3D
         private Vector3 previousPosition;
         private ICarMoveState currentState;
 
+
         private bool blockMovementActive;
         private Vector3 blockOrigin;
         private Vector3 blockDirection;

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -14,37 +14,26 @@ namespace BusPuzzle3D
             public int Layers;
             public int Id;
         }
-
         private const float CellSize = 2f;
         private static readonly HashSet<HumanAvoidanceSensor> sensors = new HashSet<HumanAvoidanceSensor>();
         private static readonly Dictionary<Vector2Int, List<Neighbour>> cells = new Dictionary<Vector2Int, List<Neighbour>>();
         private static readonly Stack<List<Neighbour>> spareLists = new Stack<List<Neighbour>>();
         private static double snapshotTime = double.NaN;
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            sensors.Clear();
-            cells.Clear();
-            spareLists.Clear();
-            snapshotTime = double.NaN;
+            sensors.Clear(); cells.Clear(); spareLists.Clear(); snapshotTime = double.NaN;
         }
-
         internal static void Register(HumanAvoidanceSensor sensor)
         {
             if (sensors.Add(sensor)) snapshotTime = double.NaN;
         }
-
         internal static void Unregister(HumanAvoidanceSensor sensor)
         {
             if (sensors.Remove(sensor)) snapshotTime = double.NaN;
         }
-
         internal static void InvalidateSnapshot() => snapshotTime = double.NaN;
-
-        private static Vector2Int Cell(Vector3 position) => new Vector2Int(
-            Mathf.FloorToInt(position.x / CellSize), Mathf.FloorToInt(position.z / CellSize));
-
+        private static Vector2Int Cell(Vector3 position) => new Vector2Int(Mathf.FloorToInt(position.x / CellSize), Mathf.FloorToInt(position.z / CellSize));
         internal static void Collect(Vector3 origin, float radius, int mask, List<Neighbour> result)
         {
             result.Clear();
@@ -65,21 +54,19 @@ namespace BusPuzzle3D
                 }
                 snapshotTime = Time.fixedTimeAsDouble;
             }
-            Vector2Int min = Cell(origin - Vector3.one * radius);
-            Vector2Int max = Cell(origin + Vector3.one * radius);
+            Vector2Int min = Cell(origin - Vector3.one * radius), max = Cell(origin + Vector3.one * radius);
             float squaredRadius = radius * radius;
             for (int x = min.x; x <= max.x; x++)
-                for (int z = min.y; z <= max.y; z++)
+            for (int z = min.y; z <= max.y; z++)
+            {
+                if (!cells.TryGetValue(new Vector2Int(x, z), out var list)) continue;
+                foreach (var entry in list)
                 {
-                    if (!cells.TryGetValue(new Vector2Int(x, z), out var list)) continue;
-                    foreach (var entry in list)
-                    {
-                        Vector3 delta = entry.Position - origin;
-                        delta.y = 0f;
-                        if ((entry.Layers & mask) != 0 && delta.sqrMagnitude <= squaredRadius)
-                            result.Add(entry);
-                    }
+                    Vector3 delta = entry.Position - origin;
+                    delta.y = 0f;
+                    if ((entry.Layers & mask) != 0 && delta.sqrMagnitude <= squaredRadius) result.Add(entry);
                 }
+            }
         }
     }
 }

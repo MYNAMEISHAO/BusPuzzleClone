@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace BusPuzzle3D
 {
@@ -129,8 +129,6 @@ namespace BusPuzzle3D
             onComplete?.Invoke();
         }
 
-        public void Exit(CarLocalMovement car)
-        {
-        }
+        public void Exit(CarLocalMovement car) { }
     }
 }
