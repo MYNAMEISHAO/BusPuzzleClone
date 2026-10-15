@@ -82,6 +82,10 @@ MonoBehaviour:
   idleStartDelayRange: {x: 0, y: 1}
   floatReturnSmooth: 0.08
   animationSpeedSmooth: 0.1
+  shadowRenderer: {fileID: 2945830301135046005}
+  shadowHeightRange: 3
+  shadowMaxScale: 1.15
+  shadowMinOpacity: 0.7
 --- !u!1 &1922346261121031958
 GameObject:
   m_ObjectHideFlags: 0
@@ -187,6 +191,10 @@ MonoBehaviour:
   humanMask:
     serializedVersion: 2
     m_Bits: 64
+  probeHeight: 0.5
+  obstacleMask:
+    serializedVersion: 2
+    m_Bits: 0
 --- !u!114 &8093177053373467074
 MonoBehaviour:
   m_ObjectHideFlags: 0

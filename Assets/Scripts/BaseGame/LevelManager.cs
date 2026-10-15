@@ -16,9 +16,7 @@ namespace BusPuzzle3D
             {
                 Level source = levelPrefab != null ? levelPrefab : GlobalPrefabConfig.Instance.LevelPrefab;
                 if (source == null) throw new System.InvalidOperationException("Assign LevelPrefab");
-                CurrentLevel = source.gameObject.scene.IsValid()
-                    ? source
-                    : Instantiate(source, Vector3.zero, Quaternion.identity, transform);
+                CurrentLevel = source.gameObject.scene.IsValid() ? source : Instantiate(source, Vector3.zero, Quaternion.identity, transform);
             }
             CurrentLevel.OnInit(data);
         }

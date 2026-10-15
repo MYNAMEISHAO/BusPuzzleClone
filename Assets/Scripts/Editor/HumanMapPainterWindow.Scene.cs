@@ -84,8 +84,7 @@ namespace BusPuzzle3D.Editor
 
         static void PreparePreview(GameObject go)
         {
-            foreach (Transform child in go.GetComponentsInChildren<Transform>(true))
-                child.gameObject.hideFlags = HideFlags.DontSave;
+            foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.hideFlags = HideFlags.DontSave;
             foreach (var script in go.GetComponentsInChildren<MonoBehaviour>(true)) script.enabled = false;
             foreach (var collider in go.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
             foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true))
@@ -144,5 +143,3 @@ namespace BusPuzzle3D.Editor
         }
     }
 }
-
-

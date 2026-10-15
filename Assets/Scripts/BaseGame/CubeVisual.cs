@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 namespace BusPuzzle3D {
     public static class CubeVisual {
 
@@ -12,8 +12,8 @@ namespace BusPuzzle3D {
                 neutral.color=new Color(.16f,.21f,.3f);
             }
             return neutral;
-         } 
-         public static GameObject Cube(string name,Transform parent,Vector3 position,Vector3 scale,int color,bool collider=false) 
+         }
+         public static GameObject Cube(string name,Transform parent,Vector3 position,Vector3 scale,int color,bool collider=false)
          {
             var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name=name;
@@ -26,4 +26,3 @@ namespace BusPuzzle3D {
          }
     }
 }
-

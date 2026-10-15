@@ -6,7 +6,6 @@ using UnityEngine;
 namespace BusPuzzle3D.Editor
 {
 
-
     [CustomEditor(typeof(GlobalColorConfig))]
     public class GlobalColorConfigInspector : UnityEditor.Editor
     {
@@ -55,4 +54,3 @@ namespace BusPuzzle3D.Editor
         }
     }
 }
-

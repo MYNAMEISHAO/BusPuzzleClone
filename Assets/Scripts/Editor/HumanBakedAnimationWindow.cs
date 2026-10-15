@@ -227,8 +227,7 @@ namespace BusPuzzle3D.Editor
                 EditorUtility.ClearProgressBar();
                 if (root != null) PrefabUtility.UnloadPrefabContents(root);
                 if (!applied && assetPath != null) AssetDatabase.DeleteAsset(assetPath);
-                foreach (var mesh in meshes)
-                    if (mesh != null && !EditorUtility.IsPersistent(mesh)) Object.DestroyImmediate(mesh);
+                foreach (var mesh in meshes) if (mesh != null && !EditorUtility.IsPersistent(mesh)) Object.DestroyImmediate(mesh);
                 if (data != null && !EditorUtility.IsPersistent(data)) Object.DestroyImmediate(data);
             }
         }
@@ -245,8 +244,7 @@ namespace BusPuzzle3D.Editor
 
         private static AnimationClip FindClip(Animator animator, int hash)
         {
-            foreach (var clip in animator.runtimeAnimatorController.animationClips)
-                if (Animator.StringToHash(clip.name) == hash) return clip;
+            foreach (var clip in animator.runtimeAnimatorController.animationClips) if (Animator.StringToHash(clip.name) == hash) return clip;
             throw new InvalidOperationException("Controller must contain clips named Cube_idle_stand, Cube_run and Cube_jump.");
         }
 

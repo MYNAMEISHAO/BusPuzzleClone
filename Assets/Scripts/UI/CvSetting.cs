@@ -51,7 +51,7 @@ public class CvSetting : UICanvas
     public void OnShakeToggleChanged()
     {
         AudioManager.Instance.PlayButtonClick();
-        AudioManager.Instance.ToggleShake();   
+        AudioManager.Instance.ToggleShake();
         UpdateShakeVisual(AudioManager.Instance.IsShakeEnabled);
     }
     private void UpdateMusicVisual(bool isOn)
@@ -76,7 +76,6 @@ public class CvSetting : UICanvas
             ShakeOFF.SetActive(!isOn);
         }
     }
-
 
     public void OnRestart()
     {

@@ -37,4 +37,3 @@ public class GlobalStringConfig
     public const string LAYER_HUMAN = "Human";
     public const string LAYER_WALL = "Wall";
 }
-

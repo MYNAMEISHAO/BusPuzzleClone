@@ -64,5 +64,3 @@ namespace BusPuzzle3D {
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]static void ResetCache(){instance=null;}
  }
 }
-
-

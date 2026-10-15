@@ -1,6 +1,6 @@
 using UnityEngine;
 namespace BusPuzzle3D {
-    public class WaitSlot : MonoBehaviour 
+    public class WaitSlot : MonoBehaviour
     {
         private Animator animator;
         private bool blinking;
@@ -8,7 +8,7 @@ namespace BusPuzzle3D {
         public WaitSlotContainer container;
         [SerializeField] private Transform completeEffectPoint;
 
-        public bool isTaken => Car != null; 
+        public bool isTaken => Car != null;
         public Car Car {get;private set;}
 
         private void OnEnable()
@@ -78,4 +78,3 @@ namespace BusPuzzle3D {
         }
     }
 }
-

@@ -29,6 +29,3 @@ public static class GlobalConfigSetup {
  static void Part(Transform root,string name,Vector3 pos,Vector3 scale,Material mat){var go=GameObject.CreatePrimitive(PrimitiveType.Cube);go.name=name;go.transform.SetParent(root,false);go.transform.localPosition=pos;go.transform.localScale=scale;go.GetComponent<Renderer>().sharedMaterial=mat;UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());}
 }
 }
-
-
-

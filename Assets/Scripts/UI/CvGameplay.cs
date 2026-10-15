@@ -53,4 +53,3 @@ public class CvGameplay : UICanvas
         UIManager.Instance.OpenUI<CvSetting>().SetState(this);
    }
 }
-

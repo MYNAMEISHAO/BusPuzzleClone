@@ -254,6 +254,7 @@ namespace BusPuzzle3D
             boardingDuration = duration;
             boardingHeight = height;
             boardingElapsed = 0f;
+            humanVisual?.BeginBoardingShadow();
             CacheReferences();
             boardingColliders = cachedColliders;
             colliderWasEnabled = new bool[boardingColliders.Length];
@@ -282,6 +283,7 @@ namespace BusPuzzle3D
             float height = Mathf.Sin(t * Mathf.PI) * boardingHeight;
             transform.position = position + Vector3.up * height;
             transform.localScale = boardingScale * Mathf.Lerp(1f, Mathf.Clamp(minBoardingScale, .01f, 1f), blend);
+            humanVisual?.UpdateBoardingShadow();
             if (t < 1f) return;
             CompleteBoarding();
         }
@@ -355,6 +357,7 @@ namespace BusPuzzle3D
 
         private void RestoreBoardingBody()
         {
+            humanVisual?.ResetBoardingShadow();
             if (boardingColliders == null) return;
             transform.localScale = boardingScale;
             for (int i = 0; i < boardingColliders.Length; i++)

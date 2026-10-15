@@ -2,7 +2,6 @@ using System;
 using UnityEngine;
 namespace BusPuzzle3D {
 
-
     [CreateAssetMenu(menuName="Bus Puzzle/Level Data")]
     public class LevelData : ScriptableObject {
         public int level;

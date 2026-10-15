@@ -60,8 +60,7 @@ public class CvLoad : UICanvas
             if (!waitForGameManager) InstantClose();
             return;
         }
-        progress = timeToFill <= 0f ? 1f :
-            Mathf.Clamp01(progress + Time.unscaledDeltaTime / timeToFill);
+        progress = timeToFill <= 0f ? 1f : Mathf.Clamp01(progress + Time.unscaledDeltaTime / timeToFill);
         RefreshVisual();
     }
 
@@ -74,4 +73,3 @@ public class CvLoad : UICanvas
                 : "Loading";
     }
 }
-

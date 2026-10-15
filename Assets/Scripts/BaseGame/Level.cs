@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using System.Collections.Generic;
@@ -62,9 +62,7 @@ namespace BusPuzzle3D
                 if (lineData.cars.Length == 0)
                     continue;
 
-                CarLine line = SimplePool.Spawn<CarLine>(
-                    GlobalPrefabConfig.Instance.CarLinePrefab,
-                    CarLines.transform);
+                CarLine line = SimplePool.Spawn<CarLine>( GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform);
 
                 line.OnInit(lineData);
                 CarLines.Add(line);
@@ -109,7 +107,7 @@ namespace BusPuzzle3D
             {
                 if (EventSystem.current.IsPointerOverGameObject())
                 {
-                    return; 
+                    return;
                 }
                 if (Input.touchCount > 0 && EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId))
                 {
@@ -123,8 +121,7 @@ namespace BusPuzzle3D
             }
             Car clickedCar = ComponentCache.CarOwner(hit.collider);
             if (clickedCar != null && clickedCar.Line != null
-                && CarLines.Lines.Contains(clickedCar.Line) && clickedCar.Line.Cars.Contains(clickedCar)
-                && clickedCar.OwnsCollider(hit.collider)) TrySelectCar(clickedCar);
+                && CarLines.Lines.Contains(clickedCar.Line) && clickedCar.Line.Cars.Contains(clickedCar) && clickedCar.OwnsCollider(hit.collider)) TrySelectCar(clickedCar);
         }
         private void TryAutoParkRemainingCars()
         {

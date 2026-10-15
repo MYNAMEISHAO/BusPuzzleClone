@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 namespace BusPuzzle3D {
-    public static class ComponentCache 
+    public static class ComponentCache
     {
         private struct ColliderOwners { public TileHuman Human; public Car Car; }
         private static readonly Dictionary<Collider, ColliderOwners> colliderOwners = new Dictionary<Collider, ColliderOwners>();
@@ -26,16 +26,16 @@ namespace BusPuzzle3D {
         public static TileHuman HumanOwner(Collider collider) => GetOwners(collider).Human;
         public static Car CarOwner(Collider collider) => GetOwners(collider).Car;
 
-        public static T[] Collect<T>(Transform root) where T:Component 
+        public static T[] Collect<T>(Transform root) where T:Component
         {
-            var list=new List<T>(); 
+            var list=new List<T>();
             Collect(root,list);
             return list.ToArray();
         }
-        static void Collect<T>(Transform root,List<T> list) where T:Component 
+        static void Collect<T>(Transform root,List<T> list) where T:Component
         {
             list.AddRange(root.GetComponents<T>());
-            for(int i=0;i<root.childCount;i++) 
+            for(int i=0;i<root.childCount;i++)
                 Collect(root.GetChild(i),list);
         }
     }

@@ -195,8 +195,7 @@ namespace BusPuzzle3D.Editor
                     selectedColor = entry.colorIndex;
                     eraser = false;
                 }
-                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(),
-                    !eraser && selectedColor == entry.colorIndex);
+                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(), !eraser && selectedColor == entry.colorIndex);
             }
             EditorGUILayout.EndHorizontal();
         }
@@ -227,16 +226,11 @@ namespace BusPuzzle3D.Editor
 
         private void DrawMap()
         {
-            scrollPosition = EditorGUILayout.BeginScrollView(
-                scrollPosition,
-                GUILayout.ExpandHeight(true));
+            scrollPosition = EditorGUILayout.BeginScrollView( scrollPosition, GUILayout.ExpandHeight(true));
 
             float pixels = size * cellSize;
 
-            Rect board = GUILayoutUtility.GetRect(
-                pixels, pixels,
-                GUILayout.Width(pixels),
-                GUILayout.Height(pixels));
+            Rect board = GUILayoutUtility.GetRect( pixels, pixels, GUILayout.Width(pixels), GUILayout.Height(pixels));
 
             EditorGUI.DrawRect(board, new Color(0.1f, 0.1f, 0.1f));
 
@@ -245,17 +239,11 @@ namespace BusPuzzle3D.Editor
                 for (int x = 0; x < size; x++)
                 {
                     // y = 0 nằm phía dưới, giống tọa độ map 3D.
-                    Rect cell = new Rect(
-                        board.x + x * cellSize,
-                        board.y + (size - 1 - y) * cellSize,
-                        cellSize - 1,
-                        cellSize - 1);
+                    Rect cell = new Rect( board.x + x * cellSize, board.y + (size - 1 - y) * cellSize, cellSize - 1, cellSize - 1);
 
                     int colorIndex = colors[ToIndex(x, y)];
 
-                    Color color = colorIndex < 0
-                        ? new Color(0.22f, 0.22f, 0.22f)
-                        : Palette.TryGet(colorIndex, out var entry) ? entry.displayColor : Color.magenta;
+                    Color color = colorIndex < 0 ? new Color(0.22f, 0.22f, 0.22f) : Palette.TryGet(colorIndex, out var entry) ? entry.displayColor : Color.magenta;
                     color.a = 1f;
 
                     EditorGUI.DrawRect(cell, color);
@@ -295,11 +283,9 @@ namespace BusPuzzle3D.Editor
                 return;
             }
 
-            int x = Mathf.FloorToInt(
-                (e.mousePosition.x - board.x) / cellSize);
+            int x = Mathf.FloorToInt( (e.mousePosition.x - board.x) / cellSize);
 
-            int screenY = Mathf.FloorToInt(
-                (e.mousePosition.y - board.y) / cellSize);
+            int screenY = Mathf.FloorToInt( (e.mousePosition.y - board.y) / cellSize);
 
             var current = new Vector2Int(x, size - 1 - screenY);
 
@@ -598,8 +584,3 @@ namespace BusPuzzle3D.Editor
         }
     }
 }
-
-
-
-
-

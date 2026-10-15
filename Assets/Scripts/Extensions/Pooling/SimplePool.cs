@@ -23,14 +23,13 @@ namespace TW.Utility.DesignPattern
             // We'll always just grab the last one, which eliminates
             // any need to shuffle the objects around in memory.
             private readonly Queue<GameObject> m_Inactive;
-            //A Hashset which contains all unique object ids from the instantiated GameObjects 
+            //A Hashset which contains all unique object ids from the instantiated GameObjects
             //so we know which GameObject is a member of this pool.
 #if UNITY_6000_5_OR_NEWER
             public readonly HashSet<EntityId> m_MemberIDs;
 #else
             public readonly HashSet<int> m_MemberIDs;
 #endif
-
 
             // The prefab that we are pooling
             private readonly GameObject m_Prefab;
@@ -170,7 +169,7 @@ namespace TW.Utility.DesignPattern
                 obj.SetActive(false);
                 // Since Stack doesn't have a Capacity member, we can't control
                 // the growth factor if it does have to expand an internal array.
-                // On the other hand, it might simply be using a linked list 
+                // On the other hand, it might simply be using a linked list
                 // internally.  But then, why does it allow us to specify a size
                 // in the constructor? Maybe it's a placebo? Stack is weird.
                 m_Inactive.Enqueue(obj);
@@ -190,7 +189,6 @@ namespace TW.Utility.DesignPattern
         private static readonly Dictionary<GameObject, Dictionary<Type, Component>> CachedComponents = new Dictionary<GameObject, Dictionary<Type, Component>>();
 
         private static Transform sRoot = null;
-
 
         // All of our pools
 #if UNITY_6000_5_OR_NEWER
@@ -213,10 +211,9 @@ namespace TW.Utility.DesignPattern
 #endif
             }
 
-
             if (prefab != null)
             {
-                //changed from (prefab, Pool) to (int, Pool) which should be faster if we have 
+                //changed from (prefab, Pool) to (int, Pool) which should be faster if we have
                 //many different prefabs.
                 var prefabID = prefab.GetPoolId();
 
@@ -264,7 +261,7 @@ namespace TW.Utility.DesignPattern
         /// after spawning -- but remember that toggling IsActive will also
         /// call that function.
         /// </summary>
-        /// 
+        ///
         public static GameObject Spawn(GameObject prefab, Vector3 pos, Quaternion rot)
         {
             Init(prefab);

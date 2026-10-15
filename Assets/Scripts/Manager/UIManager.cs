@@ -9,7 +9,6 @@ public class UIManager : Singleton<UIManager>
     [SerializeField] Transform parent;
     private bool initialized;
 
-
     public void OnInit()
     {
         if (initialized) return;

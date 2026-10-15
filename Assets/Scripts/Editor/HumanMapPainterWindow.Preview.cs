@@ -21,8 +21,7 @@ namespace BusPuzzle3D.Editor
 
             if (prefab != null)
             {
-                human = Instantiate(
-                    prefab, previewRoot.transform);
+                human = Instantiate( prefab, previewRoot.transform);
 
                 // Preview không chạy các hành vi của prefab.
                 foreach (var behaviour in
