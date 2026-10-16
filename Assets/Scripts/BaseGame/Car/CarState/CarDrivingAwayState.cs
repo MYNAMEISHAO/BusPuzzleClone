@@ -84,6 +84,7 @@ namespace BusPuzzle3D
 
             // Cuối cùng của pull out: Chuyển sang Phase chờ và chạy ReverseBrake
             currentPhase = Phase.WaitReverseBrake;
+            car.OwnerCar.TurnOnDepartureLights();
             car.OwnerCar.Visual?.ReverseBrake();
             car.ResetSpeed(); // Dừng xe lại trong lúc phanh
         }

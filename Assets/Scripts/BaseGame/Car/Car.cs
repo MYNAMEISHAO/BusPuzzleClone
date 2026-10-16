@@ -167,12 +167,17 @@ namespace BusPuzzle3D
 
             if (Remaining != 0 || departureRequested) return;
             departureRequested = true;
-            lightEffectManager = EffectManager.Instance;
-            lightEffectManager.ShowCarLights(transform, lightPoint);
             AudioManager.Instance.PlayCarFull();
             IsParked = false;
             Slot?.PlayCompleteEffect();
             LeaveSlot();
+        }
+
+        internal void TurnOnDepartureLights()
+        {
+            if (!isActiveAndEnabled || returnedToPool) return;
+            lightEffectManager = EffectManager.Instance;
+            lightEffectManager.ShowCarLights(transform, lightPoint);
         }
 
         private void LeaveSlot()
