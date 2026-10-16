@@ -28,7 +28,9 @@ namespace BusPuzzle3D
             pullOutStartPos = car.transform.position;
             pullOutStartRot = car.transform.rotation;
 
-            pullOutDistance = Mathf.Max(0f, car.pullOutDistance);
+            float variation = Mathf.Max(0f, car.pullOutDistanceRandom);
+            float offset = variation > 0f ? Random.Range(-variation, variation) : 0f;
+            pullOutDistance = Mathf.Max(0f, car.pullOutDistance + offset);
             pullOutAngle = car.turnAngle;
 
             pullOutTravelled = 0f;

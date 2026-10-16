@@ -70,6 +70,7 @@ namespace BusPuzzle3D {
             EffectManager.Instance.PlaySlotComplete(completeEffectPoint);
         }
 
+
         public void Release()
         {
             if(Car!=null) Car.Slot=null;

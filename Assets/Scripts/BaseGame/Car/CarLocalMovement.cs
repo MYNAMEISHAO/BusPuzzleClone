@@ -32,6 +32,8 @@ namespace BusPuzzle3D
 
         [Header("Rời bãi")]
         public float pullOutDistance = 2.5f;
+        [Min(0f), Tooltip("Biên độ random cộng/trừ vào khoảng lùi, lấy một lần khi rời slot. 0 để tắt.")]
+        public float pullOutDistanceRandom = .15f;
         public float pullOutSpeed = 8f;
         public float driveAwaySpeed = 20f;
 

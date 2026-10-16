@@ -501,7 +501,8 @@ MonoBehaviour:
   parkingCurveBend: 0.4
   parkingStraightDistance: 1.5
   parkingBrakeSoundDistance: 2
-  pullOutDistance: 7
+  pullOutDistance: 6
+  pullOutDistanceRandom: 2
   pullOutSpeed: 60
   driveAwaySpeed: 80
   turnAngle: -90

@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using System.Collections.Generic;
 using System;
@@ -23,6 +24,7 @@ namespace BusPuzzle3D
         public bool IsParked { get; private set; }
         [SerializeField] private CarLocalMovement movement;
         private bool departureRequested;
+        private int departureVersion;
         private AudioSource driveSource;
         private AudioManager driveAudioManager;
         private EffectManager lightEffectManager;
@@ -91,6 +93,7 @@ namespace BusPuzzle3D
 
         public void OnInit(CarData data, CarLine line)
         {
+            departureVersion++;
             UnregisterFromContainer();
             returnedToPool = false;
             if (Visual == null) Visual = GetComponentInChildren<CarVisual>(true);
@@ -169,7 +172,23 @@ namespace BusPuzzle3D
             departureRequested = true;
             AudioManager.Instance.PlayCarFull();
             IsParked = false;
-            Slot?.PlayCompleteEffect();
+            int version = ++departureVersion;
+            WaitSlot completedSlot = Slot;
+            if (completedSlot == null) { LeaveSlot(); return; }
+            completedSlot.PlayCompleteEffect();
+            LeaveAfterDelayAsync(version, completedSlot).Forget();
+        }
+
+        private async UniTask LeaveAfterDelayAsync(int version, WaitSlot completedSlot)
+        {
+            float elapsed = 0f;
+            while (elapsed < .4f)
+            {
+                await UniTask.NextFrame();
+                if (this == null || version != departureVersion || returnedToPool || !isActiveAndEnabled || !departureRequested) return;
+                if (Slot != completedSlot || completedSlot == null || completedSlot.Car != this) return;
+                elapsed += Mathf.Max(0f, GameSpeed.DeltaTime);
+            }
             LeaveSlot();
         }
 
@@ -193,6 +212,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            departureVersion++;
             if (lightEffectManager != null) lightEffectManager.HideCarLights(transform);
             lightEffectManager = null;
             StopDriveSound();
@@ -243,6 +263,7 @@ namespace BusPuzzle3D
                 return;
 
             returnedToPool = true;
+            departureVersion++;
 
             movement?.StopForPool();
             UnregisterFromContainer();
