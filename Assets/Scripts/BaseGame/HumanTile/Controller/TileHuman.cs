@@ -11,8 +11,11 @@ namespace BusPuzzle3D
         public bool isClear { get; private set; }
         public bool HasBoarded { get; private set; }
         public bool IsBoarding { get; private set; }
+        public bool PlayBoardingJump { get; private set; }
         public float BoardingProgress => IsBoarding
             ? Mathf.Clamp01(boardingElapsed / Mathf.Max(.01f, boardingDuration)) : 0f;
+        public float BoardingJumpProgress => IsBoarding
+            ? Mathf.Clamp01(boardingElapsed / Mathf.Max(.01f, boardingDuration + .1f)) : 0f;
         public bool CanDispatch => !isClear && !HasBoarded && !IsBoarding && CurrentState == IdleState && movement != null;
         public Car TargetCar { get; private set; }
         public TileHumanContainer Owner => owner;
@@ -246,6 +249,7 @@ namespace BusPuzzle3D
             {
                 movement.Stop();
             }
+            PlayBoardingJump = TargetCar.IsLastToStartBoarding(this);
             IsBoarding = true;
             ChangeState(IdleState);
             boardingMagnet = magnet;
@@ -357,6 +361,7 @@ namespace BusPuzzle3D
 
         private void RestoreBoardingBody()
         {
+            PlayBoardingJump = false;
             humanVisual?.ResetBoardingShadow();
             if (boardingColliders == null) return;
             transform.localScale = boardingScale;

@@ -5,6 +5,10 @@ namespace BusPuzzle3D
     public sealed class HumanMovementMotor : MonoBehaviour
     {
         [Min(.1f)] public float maxSpeed = 5f;
+        [Min(0f), Tooltip("Random cộng/trừ vào tốc độ tối đa khi bắt đầu chạy. 0 để tắt.")]
+        public float maxSpeedRandom = 1f;
+        private float maxSpeedOffset;
+        public float EffectiveMaxSpeed => Mathf.Max(.1f, maxSpeed + maxSpeedOffset);
         [Min(.1f)] public float acceleration = 8f;
         [Min(.01f)] public float startupDuration = .2f;
         [Min(1f)] public float rotationSpeed = 720f;
@@ -17,7 +21,12 @@ namespace BusPuzzle3D
         private Vector3 originalPosition;
         internal Vector3 Position => context.Transform.position;
         internal void Initialize(HumanMovementContext value) => context = value;
-        public void BeginMove() => Stop();
+        public void BeginMove()
+        {
+            Stop();
+            float variation = Mathf.Max(0f, maxSpeedRandom);
+            maxSpeedOffset = variation > 0f ? Random.Range(-variation, variation) : 0f;
+        }
         internal void BeginSimulationStep()
         {
             originalPosition = context.Transform.position;
@@ -27,7 +36,7 @@ namespace BusPuzzle3D
         {
             startupElapsed = Mathf.Min(Mathf.Max(.01f, startupDuration), startupElapsed + dt);
             float t = Mathf.Clamp01(startupElapsed / Mathf.Max(.01f, startupDuration));
-            float goal = Mathf.Max(.1f, maxSpeed) * t * t * (3f - 2f * t);
+            float goal = EffectiveMaxSpeed * t * t * (3f - 2f * t);
             preferredSpeed = Mathf.MoveTowards(preferredSpeed, goal, Mathf.Max(.1f, acceleration) * dt);
             return preferredSpeed;
         }

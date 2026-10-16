@@ -170,8 +170,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3b29619a6bd670e4ca7688c2082a5918, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
-  maxSpeed: 4.5
-  acceleration: 10
+  maxSpeed: 7
+  acceleration: 20
   startupDuration: 0.4
   rotationSpeed: 720
 --- !u!114 &7980724458704400186

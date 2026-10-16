@@ -76,6 +76,15 @@ namespace BusPuzzle3D
             reservations.Remove(human);
         }
 
+        internal bool IsLastToStartBoarding(TileHuman human)
+        {
+            if (!reservations.Contains(human)) return false;
+            int arriving = Boarded;
+            foreach (var passenger in reservations)
+                if (passenger != null && passenger != human && passenger.IsBoarding) arriving++;
+            return arriving == quantity - 1;
+        }
+
         public bool TryBoard(TileHuman human)
         {
             if (HasReservation(human))

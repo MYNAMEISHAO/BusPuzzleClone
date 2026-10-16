@@ -17,9 +17,9 @@ namespace BusPuzzle3D
         {
             get
             {
-                if (context != null) return Mathf.Max(.1f, context.Motor.maxSpeed);
+                if (context != null) return context.Motor.EffectiveMaxSpeed;
                 if (cachedMotor == null) cachedMotor = GetComponent<HumanMovementMotor>();
-                return cachedMotor != null ? cachedMotor.maxSpeed : .1f;
+                return cachedMotor != null ? cachedMotor.EffectiveMaxSpeed : .1f;
             }
         }
         public void Initialize(TileHuman owner)

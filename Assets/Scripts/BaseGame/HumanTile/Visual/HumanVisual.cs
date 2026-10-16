@@ -255,7 +255,7 @@ namespace BusPuzzle3D
             }
 
             VisualState desired = human.IsBoarding
-                ? VisualState.Boarding
+                ? (human.PlayBoardingJump ? VisualState.Boarding : VisualState.Run)
                 : IsRunning
                     ? VisualState.Run
                     : VisualState.Idle;
@@ -293,10 +293,10 @@ namespace BusPuzzle3D
             if (currentState == VisualState.Boarding)
             {
                 var clip = bakedAnimation.Jump;
-                ShowMesh(clip.Frames[clip.FrameAt(human.BoardingProgress)]);
+                ShowMesh(clip.Frames[clip.FrameAt(human.BoardingJumpProgress)]);
                 return;
             }
-            float targetRate = movement != null
+            float targetRate = !human.IsBoarding && movement != null
                 ? Mathf.Clamp(movement.ActualSpeed / Mathf.Max(.1f, movement.MaxSpeed), .15f, 1.5f) : 1f;
             animationRate = Mathf.Lerp(animationRate, targetRate,
                 1f - Mathf.Exp(-dt / Mathf.Max(.01f, animationSpeedSmooth)));
@@ -433,8 +433,16 @@ namespace BusPuzzle3D
 
         private void TickAnimatorSpeed(float dt)
         {
+            if (currentState == VisualState.Boarding)
+            {
+                // Use the boarding clock for both animation backends, with a slightly longer Jump duration.
+                ApplySpeed(0f);
+                animator.Play(GlobalStringConfig.HUMAN_JUMP_STATE, 0, human.BoardingJumpProgress);
+                return;
+            }
+
             float targetRate =
-                currentState == VisualState.Run && movement != null
+                currentState == VisualState.Run && !human.IsBoarding && movement != null
                     ? Mathf.Clamp(
                         movement.ActualSpeed /
                         Mathf.Max(0.1f, movement.MaxSpeed),

@@ -40,7 +40,7 @@ namespace BusPuzzle3D
             var grid = context.Human.Owner?.NavigationGrid;
             if (grid == null) return default;
             float horizon = Mathf.Max(.0001f, Mathf.Max(dt, Mathf.Min(.25f, context.Steering.timeHorizon)));
-            float reach = Mathf.Max(.1f, context.Motor.maxSpeed) * horizon;
+            float reach = context.Motor.EffectiveMaxSpeed * horizon;
             return grid.WallQuery.Collect(context.Human, context.Motor.Position, context.Transform.forward, ScaledProbeRadius, ScaledCollisionSkin, reach, horizon, out _);
         }
 

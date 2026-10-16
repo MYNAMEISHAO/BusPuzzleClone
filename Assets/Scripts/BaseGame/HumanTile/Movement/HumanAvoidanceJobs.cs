@@ -182,7 +182,7 @@ namespace BusPuzzle3D
                     Preferred = preferred,
                     Horizon = Mathf.Max(.05f, c.Steering.timeHorizon),
                     DeltaTime = item.DeltaTime,
-                    MaxSpeed = Mathf.Max(.1f, c.Motor.maxSpeed),
+                    MaxSpeed = c.Motor.EffectiveMaxSpeed,
                     MinSpeed = 0f,
                     LateralSpacing = c.Steering.lateralSpacing,
                     LateralStrength = bypassOrca ? 0f : c.Steering.lateralSpreadStrength * BoardingSpreadFade(c),
