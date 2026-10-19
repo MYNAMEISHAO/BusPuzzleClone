@@ -14,15 +14,44 @@ namespace BusPuzzle3D
 
         private readonly HumanNavigationGrid grid;
 
-        // Cache Lưới Khoảng Cách (Integration Field). Key là tọa độ Xe (Goal), Value là bản đồ khoảng cách.
-        private readonly Dictionary<Vector2Int, Dictionary<Vector2Int, int>> reachableByGoal
-            = new Dictionary<Vector2Int, Dictionary<Vector2Int, int>>();
+        // Each goal owns its distances. Stamps let pooled buffers reset without clearing all cells.
+        private sealed class IntegrationField
+        {
+            internal int[] Distances = System.Array.Empty<int>();
+            private int[] stamps = System.Array.Empty<int>();
+            private int generation;
+            private RectInt bounds;
+            internal void Reset(RectInt value)
+            {
+                bounds = value;
+                int count = checked(value.width * value.height);
+                if (Distances.Length < count) { Distances = new int[count]; stamps = new int[count]; generation = 0; }
+                if (generation == int.MaxValue) { System.Array.Clear(stamps, 0, stamps.Length); generation = 0; }
+                generation++;
+            }
+            internal bool Has(int index) => stamps[index] == generation;
+            internal void Set(int index, int cost) { stamps[index] = generation; Distances[index] = cost; }
+            public bool TryGetValue(Vector2Int cell, out int cost)
+            {
+                cost = 0;
+                if (!bounds.Contains(cell)) return false;
+                int index = (cell.y - bounds.yMin) * bounds.width + cell.x - bounds.xMin;
+                if (!Has(index)) return false;
+                cost = Distances[index];
+                return true;
+            }
+            public bool ContainsKey(Vector2Int cell) => TryGetValue(cell, out _);
+        }
 
-        private readonly Stack<Dictionary<Vector2Int, int>> spareReachable = new Stack<Dictionary<Vector2Int, int>>();
+        private readonly Dictionary<Vector2Int, IntegrationField> reachableByGoal = new Dictionary<Vector2Int, IntegrationField>();
+        private readonly Stack<IntegrationField> spareReachable = new Stack<IntegrationField>();
         private int reachableVersion = -1;
         private RectInt reachableBounds;
+        private int[] frontier = System.Array.Empty<int>();
+        // Lazy shared topology: 0 = unknown; walkability 1 = blocked, 2 = open.
+        private byte[] walkability = System.Array.Empty<byte>();
+        private byte[] edges = System.Array.Empty<byte>();
 
-        private readonly Queue<Vector2Int> exitFrontier = new Queue<Vector2Int>();
         private readonly List<TileHuman> exitCandidates = new List<TileHuman>();
 
         public HumanGridPathfinder(HumanNavigationGrid grid)
@@ -64,44 +93,60 @@ namespace BusPuzzle3D
             return false;
         }
 
-        // BƯỚC 1: Xây dựng Integration Field (Lưới Khoảng Cách đổ từ Goal ra xung quanh)
-        private Dictionary<Vector2Int, int> GetIntegrationField(Vector2Int goal)
+        private IntegrationField GetIntegrationField(Vector2Int goal)
         {
             if (reachableVersion != grid.Version || !reachableBounds.Equals(grid.Bounds))
             {
                 RecycleReachable();
                 reachableVersion = grid.Version;
                 reachableBounds = grid.Bounds;
-            }
-            if (reachableByGoal.TryGetValue(goal, out Dictionary<Vector2Int, int> reachable)) return reachable;
-
-            using var measure = FieldMarker.Auto();
-            if (reachableByGoal.Count >= 256) RecycleReachable(); // Tránh tràn RAM
-            reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new Dictionary<Vector2Int, int>();
-            exitFrontier.Clear();
-
-            // Goal (Cửa xe) có khoảng cách = 0
-            reachable.Add(goal, 0);
-            exitFrontier.Enqueue(goal);
-
-            // Loang thuật toán Dijkstra / BFS để đo khoảng cách các ô so với cửa xe
-            while (exitFrontier.Count > 0)
-            {
-                Vector2Int current = exitFrontier.Dequeue();
-                foreach (Vector2Int direction in Directions)
+                int count = checked(reachableBounds.width * reachableBounds.height);
+                if (frontier.Length < count)
                 {
-                    Vector2Int next = current + direction;
-
-                    // IsWalkable giờ đây chạy siêu nhanh nhờ đã nhúng FastIsStaticCenterBlocked
-                    if (!grid.IsWalkable(next, null) || reachable.ContainsKey(next))
-                        continue;
-
-                    // ĐÃ THAY ĐỔI: Thay vì gọi grid.CanCrossStaticWalls(from, to) cực nặng
-                    if (!grid.FastCanCrossStaticEdge(current, direction))
-                        continue;
-
-                    reachable.Add(next, reachable[current] + 1);
-                    exitFrontier.Enqueue(next);
+                    frontier = new int[count];
+                    walkability = new byte[count];
+                    edges = new byte[count];
+                }
+                else
+                {
+                    System.Array.Clear(walkability, 0, count);
+                    System.Array.Clear(edges, 0, count);
+                }
+            }
+            if (reachableByGoal.TryGetValue(goal, out IntegrationField reachable)) return reachable;
+            using var measure = FieldMarker.Auto();
+            if (reachableByGoal.Count >= 256) RecycleReachable();
+            reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new IntegrationField();
+            reachable.Reset(reachableBounds);
+            // Queries normally Include(goal) first. Preserve the empty-field fallback outside bounds.
+            if (!reachableBounds.Contains(goal)) return reachable;
+            int width = reachableBounds.width, height = reachableBounds.height;
+            int goalIndex = (goal.y - reachableBounds.yMin) * width + goal.x - reachableBounds.xMin;
+            int head = 0, tail = 0;
+            reachable.Set(goalIndex, 0);
+            frontier[tail++] = goalIndex;
+            while (head < tail)
+            {
+                int current = frontier[head++];
+                int x = current % width, y = current / width;
+                Vector2Int cell = new Vector2Int(x + reachableBounds.xMin, y + reachableBounds.yMin);
+                int cost = reachable.Distances[current] + 1;
+                for (int direction = 0; direction < Directions.Length; direction++)
+                {
+                    Vector2Int delta = Directions[direction];
+                    int nx = x + delta.x, ny = y + delta.y;
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                    int next = ny * width + nx;
+                    if (reachable.Has(next)) continue;
+                    if (walkability[next] == 0) walkability[next] = (byte)(grid.IsWalkable(cell + delta, null) ? 2 : 1);
+                    if (walkability[next] != 2) continue;
+                    // Low bits cache allowed edges; high bits record which edges have been tested.
+                    int bit = 1 << direction, tested = bit << 4;
+                    if ((edges[current] & tested) == 0)
+                        edges[current] |= (byte)(tested | (grid.FastCanCrossStaticEdge(cell, delta) ? bit : 0));
+                    if ((edges[current] & bit) == 0) continue;
+                    reachable.Set(next, cost);
+                    frontier[tail++] = next;
                 }
             }
             reachableByGoal.Add(goal, reachable);
@@ -356,7 +401,6 @@ namespace BusPuzzle3D
         {
             foreach (var reachable in reachableByGoal.Values)
             {
-                reachable.Clear();
                 spareReachable.Push(reachable);
             }
             reachableByGoal.Clear();
