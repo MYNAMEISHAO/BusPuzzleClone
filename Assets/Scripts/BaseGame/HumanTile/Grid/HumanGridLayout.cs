@@ -13,7 +13,7 @@ namespace BusPuzzle3D
             Root.TransformVector(Vector3.right * CellSize.x).magnitude,
             Root.TransformVector(Vector3.forward * CellSize.y).magnitude);
 
-        public HumanGridLayout(Transform mapBase, int size, float layoutScale = 1f)
+        public HumanGridLayout(Transform mapBase, int size, float layoutScale = 1f, float sizeDoublingDivisor = 1.75f)
         {
             if (mapBase == null) throw new System.InvalidOperationException("Assign MapBase on TileHumanContainer.");
             Root = mapBase;
@@ -25,7 +25,11 @@ namespace BusPuzzle3D
             // Grow toward the back (+local Z), preserving the front edge near the cars.
             // Recompute from authored dimensions on every load; never multiply pooled scale.
             float front = center.z - Mathf.Abs(dimensions.z) * .5f;
-            float multiplier = Mathf.Max(.1f, layoutScale);
+            // Preserve maps up to 16x16. Above that, doubling the side divides body/cell size
+            // by the configured divisor instead of 2. Expand spacing with bodies to avoid overlap.
+            float sizeRatio = Mathf.Max(1f, Size / 16f);
+            float shrinkExponent = Mathf.Log(Mathf.Clamp(sizeDoublingDivisor, 1.01f, 2f)) / Mathf.Log(2f);
+            float multiplier = Mathf.Max(.1f, layoutScale) * Mathf.Pow(sizeRatio, 1f - shrinkExponent);
             dimensions.x *= multiplier;
             dimensions.z *= multiplier;
             CellSize = new Vector2(Mathf.Max(.001f, Mathf.Abs(dimensions.x)) / Size,

@@ -13,6 +13,13 @@ namespace BusPuzzle3D
         private HumanOrcaMath.StuckTracker stuck;
         internal bool BypassOrcaWhileStuck => stuck.Bypass;
         public float ActualSpeed => context != null ? context.Motor.ActualSpeed : 0f;
+        internal bool CanReachBoardingApproach(Vector3 target)
+        {
+            var grid = context?.Human?.Owner?.NavigationGrid;
+            if (!isRunning || grid == null) return false;
+            float radius = Mathf.Max(context.Sensor.AgentRadius, context.Sensor.ScaledProbeRadius) + Mathf.Max(0f, context.Sensor.ScaledCollisionSkin);
+            return grid.CanTraverseRadius(context.Motor.Position, target, context.Human, radius);
+        }
         public float MaxSpeed
         {
             get
@@ -53,8 +60,9 @@ namespace BusPuzzle3D
             context.Motor.BeginSimulationStep();
             // Waypoint advancement is independent of avoidance scheduling.
             Vector3 desired = context.PathGuide.GetDesiredDirection();
-            Vector3 preferred = desired * context.Motor.PreferredSpeed(deltaTime);
             float distance = context.PathGuide.GetSteeringDistance();
+
+            Vector3 preferred = context.Motor.BuildPreferredVelocity(desired, distance, deltaTime);
             preferred = Vector3.ClampMagnitude(preferred, Mathf.Max(0f, distance) / deltaTime);
 
             var grid = context.Human.Owner?.NavigationGrid;

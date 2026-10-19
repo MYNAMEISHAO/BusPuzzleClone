@@ -7,23 +7,42 @@ namespace BusPuzzle3D
     {
         [Min(.1f)] public float maxSpeed = 5f;
 
+        [Min(.1f), Tooltip("Tốc độ tối đa khi đường tới xe thông thoáng. Vẫn tăng dần bằng acceleration và giảm theo góc cua.")]
+        public float directToCarMaxSpeed = 8f;
+
         [Min(0f), Tooltip("Random cộng/trừ vào tốc độ tối đa mỗi lần bắt đầu chạy.")]
         public float maxSpeedRandom = 1f;
 
         [Min(0f), Tooltip("Tốc độ khởi đầu, không vượt tốc độ tối đa đã random.")]
         public float initialSpeed = 0f;
 
-        [Min(.1f), Tooltip("Mức tăng/giảm tốc mỗi giây. Không giới hạn phanh khẩn cấp của ORCA hoặc Wall.")]
+        [Min(.1f), Tooltip("Gia tốc của tốc độ mong muốn khi xuất phát hoặc đổi tốc độ tối đa. Không áp dụng lại sau mỗi lần ORCA giảm tốc.")]
         public float acceleration = 8f;
 
         [Min(1f)] public float rotationSpeed = 720f;
+        [Header("Turning")]
+        [Range(0f, 45f), Tooltip("Góc nhỏ hơn mức này được đổi hướng ngay.")]
+        public float smallTurnAngle = 15f;
 
-        public float EffectiveMaxSpeed => Mathf.Max(.1f, maxSpeed + maxSpeedOffset);
+        [Min(1f), Tooltip("Tốc độ đổi hướng di chuyển khi cua, tính bằng độ/giây.")]
+        public float steeringTurnSpeed = 360f;
+
+        [Range(0f, .5f), Tooltip("Mức giảm tốc tối đa do cua. 0.15 nghĩa là giảm tối đa 15%.")]
+        public float turnSlowAmount = .15f;
+
+        private Vector3 steeringDirection;
+        public float EffectiveMaxSpeed
+        {
+            get
+            {
+                bool direct = context != null && context.PathGuide != null && context.PathGuide.IsMovingDirectlyToCar;
+                return Mathf.Max(.1f, (direct ? directToCarMaxSpeed : maxSpeed) + maxSpeedOffset);
+            }
+        }
         public float ActualSpeed { get; private set; }
         public Vector3 Velocity { get; private set; }
-
-        // Ban đầu dùng initialSpeed; sau mỗi bước dùng tốc độ thực tế.
-        internal float SpeedBasis { get; private set; }
+        private float preferredSpeed;
+        // Tốc độ mong muốn độc lập với mức giảm tốc tức thời của ORCA.
         internal Vector3 Position => context.Transform.position;
 
         private HumanMovementContext context;
@@ -37,10 +56,9 @@ namespace BusPuzzle3D
         public void BeginMove()
         {
             Stop();
-
             float variation = Mathf.Max(0f, maxSpeedRandom);
             maxSpeedOffset = variation > 0f ? Random.Range(-variation, variation) : 0f;
-            SpeedBasis = Mathf.Clamp(initialSpeed, 0f, EffectiveMaxSpeed);
+            preferredSpeed = Mathf.Clamp(initialSpeed, 0f, EffectiveMaxSpeed);
         }
 
         internal void BeginSimulationStep()
@@ -49,10 +67,84 @@ namespace BusPuzzle3D
             hasPreparedPosition = true;
         }
 
-        internal float PreferredSpeed(float dt)
+        internal Vector3 BuildPreferredVelocity(Vector3 desiredDirection, float waypointDistance, float dt)
         {
-            float step = Mathf.Max(.1f, acceleration) * Mathf.Max(0f, dt);
-            return Mathf.MoveTowards(SpeedBasis, EffectiveMaxSpeed, step);
+            desiredDirection.y = 0f;
+
+            if (dt <= 0f || desiredDirection.sqrMagnitude < .000001f)
+                return Vector3.zero;
+
+            desiredDirection.Normalize();
+
+            // Ưu tiên hướng di chuyển thực tế, không dùng hướng xoay của model.
+            Vector3 currentDirection = Velocity;
+            currentDirection.y = 0f;
+
+            if (currentDirection.sqrMagnitude > .0025f)
+                currentDirection.Normalize();
+            else
+                currentDirection = steeringDirection;
+
+            // Lần đầu xuất phát chưa có hướng di chuyển.
+            if (currentDirection.sqrMagnitude < .000001f)
+                currentDirection = desiredDirection;
+
+            float angle = Vector3.Angle(currentDirection, desiredDirection);
+
+            // Góc càng lớn càng giảm tốc, tối đa turnSlowAmount.
+            float slowFactor = Mathf.InverseLerp(smallTurnAngle, 90f, angle);
+            float targetSpeed = EffectiveMaxSpeed * (1f - turnSlowAmount * slowFactor);
+
+            preferredSpeed = Mathf.MoveTowards(
+                preferredSpeed,
+                targetSpeed,
+                Mathf.Max(.1f, acceleration) * dt);
+
+            Vector3 nextDirection = desiredDirection;
+
+            if (angle > smallTurnAngle)
+            {
+                float angularSpeed = Mathf.Max(1f, steeringTurnSpeed);
+                float turnRadius = preferredSpeed / (angularSpeed * Mathf.Deg2Rad);
+
+                // Gần waypoint thì ưu tiên tới waypoint, tránh quay vòng quanh nó.
+                bool closeToWaypoint = waypointDistance <= Mathf.Max(.05f, turnRadius);
+
+                if (!closeToWaypoint)
+                {
+                    float signedAngle = Vector3.SignedAngle(currentDirection, desiredDirection, Vector3.up);
+                    float turnStep = Mathf.Clamp(signedAngle, -angularSpeed * dt, angularSpeed * dt);
+
+                    nextDirection = Quaternion.AngleAxis(turnStep, Vector3.up) * currentDirection;
+                    nextDirection.y = 0f;
+                    nextDirection.Normalize();
+
+                    // Không ép cua rộng nếu cung cua đang hướng vào Wall.
+                    if (!HasRoomForTurn(nextDirection, preferredSpeed, waypointDistance, dt))
+                        nextDirection = desiredDirection;
+                }
+            }
+
+            steeringDirection = nextDirection;
+            return nextDirection * preferredSpeed;
+        }
+
+        private bool HasRoomForTurn(Vector3 direction, float speed, float waypointDistance, float dt)
+        {
+            var grid = context.Human.Owner?.NavigationGrid;
+            if (grid == null) return false;
+
+            float radius = Mathf.Max(context.Sensor.AgentRadius, context.Sensor.ScaledProbeRadius)
+                + Mathf.Max(0f, context.Sensor.ScaledCollisionSkin);
+
+            float probeDistance = Mathf.Min(
+                Mathf.Max(0f, waypointDistance),
+                Mathf.Max(speed * dt, speed * .15f));
+
+            if (probeDistance <= .0001f) return true;
+
+            Vector3 target = Position + direction * probeDistance;
+            return grid.CanTraverseRadius(Position, target, context.Human, radius);
         }
 
         internal void MoveOrca(Vector3 velocity, float dt)
@@ -86,17 +178,15 @@ namespace BusPuzzle3D
             hasPreparedPosition = false;
             Velocity = result.Velocity;
             ActualSpeed = Velocity.magnitude;
-
-            // Sau khi bị giảm tốc, tăng lại từ tốc độ thực tế.
-            SpeedBasis = ActualSpeed;
         }
 
         public void Stop()
         {
             motionVersion++;
             hasPreparedPosition = false;
-            SpeedBasis = ActualSpeed = 0f;
+            preferredSpeed = ActualSpeed = 0f;
             Velocity = Vector3.zero;
+            steeringDirection = Vector3.zero;
         }
     }
 }

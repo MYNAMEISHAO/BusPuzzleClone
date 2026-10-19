@@ -35,6 +35,8 @@ namespace BusPuzzle3D
 
         internal bool IsNarrowPassage(Vector3 direction) => context.Human?.Owner?.NavigationGrid != null && Grid.IsNarrowPassage(context.Motor.Position, direction, context.Human);
         private bool usingDirectTarget;
+        internal bool IsMovingDirectlyToCar => context != null && context.Target != null && routeTargetValid
+            && usingDirectTarget && congestion.Status != HumanCongestionRoute.State.Detour;
         public void ResetPath()
         {
             hasRouteSample = false;

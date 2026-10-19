@@ -204,7 +204,7 @@ BoxCollider:
   m_Enabled: 1
   serializedVersion: 3
   m_Size: {x: 4.2641926, y: 1.5773666, z: 4.645346}
-  m_Center: {x: 0.000084638596, y: 1.0574394, z: -0.6085961}
+  m_Center: {x: 0, y: 1.0574394, z: 0}
 --- !u!1 &2454168663167731652
 GameObject:
   m_ObjectHideFlags: 0
@@ -497,14 +497,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarLocalMovement
   queueSpeed: 20
   parkingSpeed: 70
-  acceleration: 50
+  acceleration: 140
   parkingCurveBend: 0.4
   parkingStraightDistance: 1.5
   parkingBrakeSoundDistance: 2
-  pullOutDistance: 6
-  pullOutDistanceRandom: 2
+  pullOutDistance: 7
+  pullOutDistanceRandom: 1.5
   pullOutSpeed: 60
-  driveAwaySpeed: 80
+  driveAwaySpeed: 100
   turnAngle: -90
 --- !u!114 &4863966902366171326
 MonoBehaviour:
@@ -1023,7 +1023,7 @@ Transform:
   m_GameObject: {fileID: 7583841124434922728}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 2.09}
+  m_LocalPosition: {x: 0, y: 0, z: 2.023}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1043,6 +1043,3 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarMagnet
   suckPoint: {fileID: 7582511536521012218}
-  suckDuration: 0.7
-  captureRadius: 2.2
-  arcHeight: 1.5

@@ -21,7 +21,6 @@ namespace BusPuzzle3D
             public float OverlapRecoveryTime, MaxOverlapRecoverySpeed;
             public bool AllowQueue, NarrowPassage, LaneMotion;
             public int Start, Count;
-            public float Acceleration, SpeedBasis;
             public FixedList4096Bytes<HumanOrcaMath.Line> Walls;
         }
 
@@ -192,8 +191,6 @@ namespace BusPuzzle3D
                     OverlapRecoveryTime = Mathf.Max(.01f, c.Steering.overlapRecoveryTime),
                     MaxOverlapRecoverySpeed = c.Steering.maxOverlapRecoverySpeed,
                     Start = i * NeighbourCapacity,
-                    Acceleration = Mathf.Max(.1f, c.Motor.acceleration),
-                    SpeedBasis = c.Motor.SpeedBasis,
                     Walls = walls
                 };
                 snapshotIndices[c.HumanId] = i;
@@ -375,7 +372,8 @@ namespace BusPuzzle3D
             var magnet = context.Target != null ? context.Target.magnet : null;
             if (magnet == null) return 0f;
             float distance = math.distance(Flat(context.Transform.position), Flat(magnet.transform.position));
-            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(magnet.CaptureRadius, magnet.CaptureRadius + context.Sensor.AgentRadius * 4f, distance));
+            float jumpDistance = context.Human.BoardingJumpDistance;
+            return Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(jumpDistance, jumpDistance + context.Sensor.AgentRadius * 4f, distance));
         }
 
         private void OnDisable()
@@ -424,14 +422,12 @@ namespace BusPuzzle3D
                 }
 
                 float minSpeed = wallCount > 0 ? 0f : request.MinSpeed;
-                float preferredSpeed = math.length(preferred);
-                float speedLimit = preferredSpeed;
 
                 for (int i = 0; i < request.Count; i++)
                 {
                     int slot = request.Start + i;
                     var other = Neighbours[slot];
-                    speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, preferred, request.Horizon));                    float combinedRadius = request.Agent.Radius + other.Radius;
+                    float combinedRadius = request.Agent.Radius + other.Radius;
                     if (math.distancesq(request.Agent.Position, other.Position) <= combinedRadius * combinedRadius) minSpeed = 0f;
                     var otherRequest = Requests[other.SnapshotIndex];
                     bool first = index < other.SnapshotIndex;
@@ -441,21 +437,6 @@ namespace BusPuzzle3D
                     float2 correction = canonical.Point - a.Agent.Velocity;
                     if (!first) correction = -correction;
                     lines.Add(new HumanOrcaMath.Line { Direction = first ? canonical.Direction : -canonical.Direction, Point = request.Agent.Velocity + correction * PairWeights[slot] });
-                }
-
-                if (preferredSpeed > .000001f)
-                {
-                    float targetSpeed = math.clamp(speedLimit, 0f, preferredSpeed);
-                    float maxChange = request.Acceleration * math.max(0f, request.DeltaTime);
-
-                    // Tăng và giảm tốc đều bắt đầu từ tốc độ thực tế của bước trước.
-                    float smoothedSpeed = request.SpeedBasis + math.clamp(targetSpeed - request.SpeedBasis, -maxChange, maxChange);
-
-                    // Không vượt tốc độ mà đường đi/waypoint đang cho phép.
-                    smoothedSpeed = math.clamp(smoothedSpeed, 0f, preferredSpeed);
-
-                    preferred *= smoothedSpeed / preferredSpeed;
-                    minSpeed = 0f;
                 }
 
                 Results[index] = HumanOrcaMath.Solve(ref lines, preferred, request.MaxSpeed, wallCount, minSpeed);

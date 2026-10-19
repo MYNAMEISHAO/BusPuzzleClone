@@ -81,6 +81,17 @@ namespace BusPuzzle3D
         [SerializeField, Min(0.01f)]
         private float animationSpeedSmooth = 0.1f;
 
+        [Header("Boarding Anticipation")]
+        [SerializeField, Range(0f, .5f)] private float boardingSquash = .08f;
+        [SerializeField, Range(0f, .5f)] private float finalBoardingSquash = .22f;
+        [Tooltip("Seconds spent taking off, while still moving forward on the ground.")]
+        [SerializeField, Min(0f)] private float boardingAnticipationDuration = .06f;
+        [SerializeField, Min(0f)] private float finalBoardingAnticipationDuration = .14f;
+        [Tooltip("Seconds in flight after anticipation. Total boarding time is anticipation + flight.")]
+        [SerializeField, Min(.05f)] private float boardingFlightDuration = .6f;
+        internal float GetAnticipationDuration(bool final) => Mathf.Max(0f, final ? finalBoardingAnticipationDuration : boardingAnticipationDuration);
+        internal float BoardingFlightDuration => Mathf.Max(.05f, boardingFlightDuration);
+
         [Header("Boarding Shadow")]
         [SerializeField] private Renderer shadowRenderer;
         [SerializeField, Min(.01f)] private float shadowHeightRange = 3f;
@@ -98,6 +109,8 @@ namespace BusPuzzle3D
         private VisualState currentState;
 
         private Vector3 pivotBaseLocalPosition;
+        private Vector3 pivotBaseLocalScale;
+        private bool boardingSquashApplied;
         private float floatOffset;
         private float floatPhase;
         private float idleDelayRemaining;
@@ -125,7 +138,10 @@ namespace BusPuzzle3D
                 movement = human.GetComponent<HumanLocalMovement>();
 
             if (idleFloatPivot != null)
+            {
                 pivotBaseLocalPosition = idleFloatPivot.localPosition;
+                pivotBaseLocalScale = idleFloatPivot.localScale;
+            }
 
             if (animator != null)
             {
@@ -306,6 +322,7 @@ namespace BusPuzzle3D
             }
 
             ReturnFloatToBase(dt);
+            TickBoardingSquash();
             if (bakedActive) TickBakedAnimation(dt);
             else TickAnimatorSpeed(dt);
         }
@@ -443,9 +460,28 @@ namespace BusPuzzle3D
         private void ResetFloat()
         {
             floatOffset = 0f;
+            ResetBoardingSquash();
 
             if (idleFloatPivot != null)
                 idleFloatPivot.localPosition = pivotBaseLocalPosition;
+        }
+
+        private void TickBoardingSquash()
+        {
+            if (idleFloatPivot == null) return;
+            if (!human.IsBoarding) { ResetBoardingSquash(); return; }
+            float pulse = human.BoardingAnticipationWeight;
+            if (pulse <= 0f) { ResetBoardingSquash(); return; }
+            float amount = pulse * (human.PlayBoardingJump ? finalBoardingSquash : boardingSquash);
+            idleFloatPivot.localScale = Vector3.Scale(pivotBaseLocalScale, new Vector3(1f + amount * .3f, 1f - amount, 1f + amount * .3f));
+            boardingSquashApplied = true;
+        }
+
+        internal void ResetBoardingSquash()
+        {
+            if (!boardingSquashApplied) return;
+            if (idleFloatPivot != null) idleFloatPivot.localScale = pivotBaseLocalScale;
+            boardingSquashApplied = false;
         }
 
         private void TickAnimatorSpeed(float dt)
