@@ -23,8 +23,36 @@ namespace BusPuzzle3D
         [SerializeField] private MeshRenderer bakedRenderer;
         [SerializeField] private SkinnedMeshRenderer sourceRenderer;
         private bool bakedActive;
-        private float runTime;
-        private Mesh displayedMesh;
+        [SerializeField] private HumanAnimationProfile animationProfile;
+        private readonly HumanBakedAnimationPlayer bakedPlayer = new HumanBakedAnimationPlayer();
+
+#if UNITY_EDITOR
+        [ContextMenu("Enable Animator Preview (Edit Mode)")]
+        private void EnableAnimatorPreview()
+        {
+            if (Application.isPlaying || UnityEditor.AnimationMode.InAnimationMode()) return;
+            if (animator != null) SetPreviewEnabled(animator, true);
+            if (sourceRenderer != null) SetPreviewEnabled(sourceRenderer, true);
+            if (bakedRenderer != null) SetPreviewEnabled(bakedRenderer, false);
+        }
+
+        [ContextMenu("Validate Baked Animation Profile")]
+        private void ValidateBakedProfile()
+        {
+            if (animationProfile == null) { Debug.LogError("Assign Animation Profile on HumanVisual.", this); return; }
+            if (!animationProfile.ValidateFor(bakedAnimation, out string error)) Debug.LogError(error, this);
+            else Debug.Log("Baked animation profile is valid.", this);
+        }
+
+        private static void SetPreviewEnabled(Component component, bool enabled)
+        {
+            UnityEditor.Undo.RecordObject(component, "Enable Human Animator Preview");
+            if (component is Behaviour behaviour) behaviour.enabled = enabled;
+            else if (component is Renderer renderer) renderer.enabled = enabled;
+            UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(component);
+            UnityEditor.EditorUtility.SetDirty(component);
+        }
+#endif
 
         // Parent của toàn bộ model, nằm phía trên Animator.
         [SerializeField] private Transform idleFloatPivot;
@@ -161,8 +189,8 @@ namespace BusPuzzle3D
 
         private void ConfigureBakedMode()
         {
-            bakedActive = useBakedAnimation && bakedAnimation != null && bakedAnimation.IsValid
-                && bakedFilter != null && bakedRenderer != null && sourceRenderer != null;
+            bakedActive = useBakedAnimation && bakedFilter != null && bakedRenderer != null && sourceRenderer != null
+                && bakedPlayer.Bind(bakedAnimation, animationProfile, bakedFilter);
             if (bakedRenderer != null) bakedRenderer.enabled = bakedActive;
             if (sourceRenderer != null) sourceRenderer.enabled = !bakedActive;
             if (bakedActive && animator != null) animator.enabled = false;
@@ -175,6 +203,7 @@ namespace BusPuzzle3D
 
         private void OnDisable()
         {
+            bakedPlayer.Reset();
             ResetBoardingShadow();
             HumanUpdateManager.Remove(this);
 
@@ -211,8 +240,7 @@ namespace BusPuzzle3D
             currentController = null;
             animationRate = 1f;
             appliedSpeed = float.NaN;
-            runTime = 0f;
-            displayedMesh = null;
+
 
             if (bakedActive)
             {
@@ -273,6 +301,7 @@ namespace BusPuzzle3D
             if (currentState == VisualState.Idle)
             {
                 TickIdleFloat(dt);
+                if (bakedActive) TickBakedAnimation(dt);
                 return;
             }
 
@@ -281,29 +310,19 @@ namespace BusPuzzle3D
             else TickAnimatorSpeed(dt);
         }
 
-        private void ShowMesh(Mesh mesh)
+        private HumanAnimationBehavior GetBakedBehavior()
         {
-            if (displayedMesh == mesh) return;
-            bakedFilter.sharedMesh = mesh;
-            displayedMesh = mesh;
+            if (human.IsBoarding) return human.PlayBoardingJump ? HumanAnimationBehavior.FinalBoarding : HumanAnimationBehavior.Boarding;
+            return IsRunning ? HumanAnimationBehavior.Run : HumanAnimationBehavior.Idle;
         }
 
         private void TickBakedAnimation(float dt)
         {
-            if (currentState == VisualState.Boarding)
-            {
-                var clip = bakedAnimation.Jump;
-                ShowMesh(clip.Frames[clip.FrameAt(human.BoardingJumpProgress)]);
-                return;
-            }
+            bakedPlayer.SetBehavior(GetBakedBehavior());
             float targetRate = !human.IsBoarding && movement != null
                 ? Mathf.Clamp(movement.ActualSpeed / Mathf.Max(.1f, movement.MaxSpeed), .15f, 1.5f) : 1f;
-            animationRate = Mathf.Lerp(animationRate, targetRate,
-                1f - Mathf.Exp(-dt / Mathf.Max(.01f, animationSpeedSmooth)));
-            var run = bakedAnimation.Run;
-            // GameSpeed is already included in dt. Skip samples on slow frames, never slow the clock.
-            runTime = Mathf.Repeat(runTime + dt * animationRate * baseAnimatorSpeed, run.Duration);
-            ShowMesh(run.Frames[run.FrameAt(runTime / run.Duration)]);
+            animationRate = Mathf.Lerp(animationRate, targetRate, 1f - Mathf.Exp(-dt / Mathf.Max(.01f, animationSpeedSmooth)));
+            bakedPlayer.Tick(dt, animationRate, human.BoardingJumpProgress);
         }
 
         private void EnterIdle()
@@ -311,7 +330,7 @@ namespace BusPuzzle3D
             if (bakedActive)
             {
                 if (animator != null) animator.enabled = false;
-                ShowMesh(bakedAnimation.Idle);
+                bakedPlayer.SetBehavior(HumanAnimationBehavior.Idle);
             }
             else
             {
@@ -342,9 +361,7 @@ namespace BusPuzzle3D
             {
                 currentState = state;
                 animationRate = 1f;
-                runTime = 0f;
-                var clip = state == VisualState.Run ? bakedAnimation.Run : bakedAnimation.Jump;
-                ShowMesh(clip.Frames[0]);
+                bakedPlayer.SetBehavior(GetBakedBehavior());
                 return;
             }
             animator.enabled = true;

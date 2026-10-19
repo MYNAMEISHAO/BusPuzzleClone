@@ -21,6 +21,7 @@ namespace BusPuzzle3D
             public float OverlapRecoveryTime, MaxOverlapRecoverySpeed;
             public bool AllowQueue, NarrowPassage, LaneMotion;
             public int Start, Count;
+            public float Acceleration, SpeedBasis;
             public FixedList4096Bytes<HumanOrcaMath.Line> Walls;
         }
 
@@ -191,6 +192,8 @@ namespace BusPuzzle3D
                     OverlapRecoveryTime = Mathf.Max(.01f, c.Steering.overlapRecoveryTime),
                     MaxOverlapRecoverySpeed = c.Steering.maxOverlapRecoverySpeed,
                     Start = i * NeighbourCapacity,
+                    Acceleration = Mathf.Max(.1f, c.Motor.acceleration),
+                    SpeedBasis = c.Motor.SpeedBasis,
                     Walls = walls
                 };
                 snapshotIndices[c.HumanId] = i;
@@ -428,8 +431,7 @@ namespace BusPuzzle3D
                 {
                     int slot = request.Start + i;
                     var other = Neighbours[slot];
-                    if (request.AllowQueue) speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, preferred, request.Horizon));
-                    float combinedRadius = request.Agent.Radius + other.Radius;
+                    speedLimit = math.min(speedLimit, HumanOrcaMath.FollowingSpeed(request.Agent, other, preferred, request.Horizon));                    float combinedRadius = request.Agent.Radius + other.Radius;
                     if (math.distancesq(request.Agent.Position, other.Position) <= combinedRadius * combinedRadius) minSpeed = 0f;
                     var otherRequest = Requests[other.SnapshotIndex];
                     bool first = index < other.SnapshotIndex;
@@ -441,9 +443,18 @@ namespace BusPuzzle3D
                     lines.Add(new HumanOrcaMath.Line { Direction = first ? canonical.Direction : -canonical.Direction, Point = request.Agent.Velocity + correction * PairWeights[slot] });
                 }
 
-                if (speedLimit < preferredSpeed && preferredSpeed > .000001f)
+                if (preferredSpeed > .000001f)
                 {
-                    preferred *= speedLimit / preferredSpeed;
+                    float targetSpeed = math.clamp(speedLimit, 0f, preferredSpeed);
+                    float maxChange = request.Acceleration * math.max(0f, request.DeltaTime);
+
+                    // Tăng và giảm tốc đều bắt đầu từ tốc độ thực tế của bước trước.
+                    float smoothedSpeed = request.SpeedBasis + math.clamp(targetSpeed - request.SpeedBasis, -maxChange, maxChange);
+
+                    // Không vượt tốc độ mà đường đi/waypoint đang cho phép.
+                    smoothedSpeed = math.clamp(smoothedSpeed, 0f, preferredSpeed);
+
+                    preferred *= smoothedSpeed / preferredSpeed;
                     minSpeed = 0f;
                 }
 

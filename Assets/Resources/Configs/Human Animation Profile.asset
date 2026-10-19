@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9257372d62790f408106684af1d5e89, type: 3}
+  m_Name: Human Animation Profile
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAnimationProfile
+  Idle:
+    Clip: {fileID: 7400000, guid: 7781431f6732c6b498ec18201fbb1b58, type: 2}
+    Playback: 0
+    Speed: 1
+    FollowMovementSpeed: 0
+    Pose: 0
+  Run:
+    Clip: {fileID: 7400000, guid: 5f70c7cebbd43f1438029bc1154baa26, type: 2}
+    Playback: 1
+    Speed: 1
+    FollowMovementSpeed: 1
+    Pose: 0
+  Boarding:
+    Clip: {fileID: 7400000, guid: 5f70c7cebbd43f1438029bc1154baa26, type: 2}
+    Playback: 1
+    Speed: 1
+    FollowMovementSpeed: 0
+    Pose: 0
+  FinalBoarding:
+    Clip: {fileID: 7400000, guid: 15929db12354cd14182254401188b018, type: 2}
+    Playback: 3
+    Speed: 1
+    FollowMovementSpeed: 0
+    Pose: 0
+  Transitions:
+  - From: 0
+    To: 1
+    Clip: {fileID: 7400000, guid: 17d29553774af2c45a37a6fac2964f66, type: 2}
+    Speed: 1

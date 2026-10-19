@@ -13,6 +13,7 @@ namespace BusPuzzle3D.Editor
         private const string OutputFolder = "Assets/Generated/HumanBakedAnimations";
         [SerializeField] private GameObject prefab;
         [SerializeField] private int sampleRate = 30;
+        [SerializeField] private HumanAnimationProfile profile;
 
         [MenuItem("Tools/Bus Puzzle/Baked Human Animation")]
         public static void Open()
@@ -30,20 +31,19 @@ namespace BusPuzzle3D.Editor
 
         private void OnGUI()
         {
-            EditorGUILayout.HelpBox("Bake shared Idle/Run/Jump meshes and wire the prefab automatically. " +
-                "Idle keeps the existing floating pivot. Run loops; Jump follows boarding progress. " +
-                "Each bake creates a new asset so earlier bakes remain recoverable.", MessageType.Info);
+            EditorGUILayout.HelpBox("Bake all Animator clips. Assign a profile to choose behaviors and transitions. All frames include endpoints. Each bake creates a new asset.", MessageType.Info);
+            profile = (HumanAnimationProfile)EditorGUILayout.ObjectField("Animation profile", profile, typeof(HumanAnimationProfile), false);
             prefab = (GameObject)EditorGUILayout.ObjectField("Human prefab", prefab, typeof(GameObject), false);
             sampleRate = EditorGUILayout.IntSlider("Pose samples / second", sampleRate, 10, 60);
             using (new EditorGUI.DisabledScope(prefab == null || EditorApplication.isPlayingOrWillChangePlaymode))
                 if (GUILayout.Button("Bake and Apply to Prefab"))
                 {
-                    try { Bake(AssetDatabase.GetAssetPath(prefab), sampleRate); }
+                    try { Bake(AssetDatabase.GetAssetPath(prefab), sampleRate, profile); }
                     catch (Exception error) { Debug.LogException(error); }
                 }
         }
 
-        public static void Bake(string prefabPath, int fps)
+        public static void Bake(string prefabPath, int fps, HumanAnimationProfile profile = null)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Stop Play Mode before baking.");
@@ -60,6 +60,8 @@ namespace BusPuzzle3D.Editor
                 root = PrefabUtility.LoadPrefabContents(prefabPath);
                 var visual = RequireSingle(root.GetComponentsInChildren<HumanVisual>(true), "HumanVisual");
                 var settings = new SerializedObject(visual);
+                if (profile == null) profile = settings.FindProperty("animationProfile").objectReferenceValue as HumanAnimationProfile;
+                if (profile == null) throw new InvalidOperationException("Create and assign a Human Animation Profile first.");
                 var animator = settings.FindProperty("animator").objectReferenceValue as Animator;
                 if (animator == null) animator = RequireSingle(root.GetComponentsInChildren<Animator>(true), "Animator");
                 var source = RequireSingle(animator.GetComponentsInChildren<SkinnedMeshRenderer>(true), "SkinnedMeshRenderer");
@@ -73,17 +75,12 @@ namespace BusPuzzle3D.Editor
                 if (animator.runtimeAnimatorController == null)
                     throw new InvalidOperationException("The source Animator needs its original controller.");
 
-                AnimationClip idle = FindClip(animator, GlobalStringConfig.HUMAN_IDLE_STATE);
-                AnimationClip run = FindClip(animator, GlobalStringConfig.HUMAN_RUN_STATE);
-                AnimationClip jump = FindClip(animator, GlobalStringConfig.HUMAN_JUMP_STATE);
-                foreach (var clip in new[] { idle, run, jump })
-                    ValidateClip(clip, animator.transform);
+                List<AnimationClip> clips = CollectClips(animator);
 
                 string visualPath = AnimationUtility.CalculateTransformPath(visual.transform, root.transform);
                 string sourcePath = AnimationUtility.CalculateTransformPath(source.transform, root.transform);
                 string pivotPath = AnimationUtility.CalculateTransformPath(pivot, root.transform);
                 string animatorPath = AnimationUtility.CalculateTransformPath(animator.transform, root.transform);
-                float idleTime = Mathf.Clamp01(settings.FindProperty("idlePoseNormalizedTime").floatValue) * idle.length;
 
                 // Sampling occurs on a disposable prefab instance. Restore defaults before EVERY
                 // sample so unkeyed properties cannot leak from another clip or previous frame.
@@ -107,7 +104,6 @@ namespace BusPuzzle3D.Editor
                         transforms[i].localRotation = rotations[i];
                         transforms[i].localScale = scales[i];
                     }
-                    idle.SampleAnimation(animator.gameObject, idleTime);
                     clip.SampleAnimation(animator.gameObject, time);
                     // Bake without scale, then transform once into the floating pivot's space.
                     var snapshot = new Mesh();
@@ -129,10 +125,10 @@ namespace BusPuzzle3D.Editor
                     finally { Object.DestroyImmediate(snapshot); }
                 }
 
-                HumanBakedAnimation.Clip CaptureClip(AnimationClip clip, bool loop)
+                HumanBakedAnimation.Clip CaptureClip(AnimationClip clip)
                 {
                     int intervals = Mathf.Max(1, Mathf.CeilToInt(clip.length * fps));
-                    int count = loop ? intervals : intervals + 1;
+                    int count = intervals + 1;
                     var frames = new Mesh[count];
                     for (int i = 0; i < count; i++)
                     {
@@ -140,17 +136,17 @@ namespace BusPuzzle3D.Editor
                             throw new OperationCanceledException("Bake cancelled; the prefab was not changed.");
                         frames[i] = Capture(clip, clip.length * i / intervals, clip.name + "_" + i.ToString("D3"));
                     }
-                    return new HumanBakedAnimation.Clip { Duration = clip.length, Loop = loop, Frames = frames };
+                    return new HumanBakedAnimation.Clip { Duration = clip.length, Frames = frames };
                 }
 
                 data = CreateInstance<HumanBakedAnimation>();
                 data.SampleRate = fps;
-                data.Source = prefabPath + "\n" + DateTime.UtcNow.ToString("O") + "\n" +
-                    "Run loops without duplicate endpoint; Jump includes both endpoints. No crossfade.";
-                data.Idle = Capture(idle, idleTime, "Idle");
-                data.Run = CaptureClip(run, true);
-                data.Jump = CaptureClip(jump, false);
-                if (!data.IsValid) throw new InvalidOperationException("Bake validation failed.");
+                data.Source = prefabPath + "\n" + DateTime.UtcNow.ToString("O") + "\nAll Animator clips; profile-controlled playback.";
+                var entries = new List<HumanBakedAnimation.Entry>(clips.Count);
+                foreach (var clip in clips)
+                    entries.Add(new HumanBakedAnimation.Entry { Name = clip.name, SourceClip = clip, Animation = CaptureClip(clip) });
+                data.Animations = entries.ToArray();
+                if (!profile.ValidateFor(data, out string profileError)) throw new InvalidOperationException(profileError);
 
                 PrefabUtility.UnloadPrefabContents(root);
                 root = null;
@@ -183,7 +179,9 @@ namespace BusPuzzle3D.Editor
                 filter.transform.localPosition = Vector3.zero;
                 filter.transform.localRotation = Quaternion.identity;
                 filter.transform.localScale = Vector3.one;
-                filter.sharedMesh = data.Idle;
+                var idleBinding = profile.Idle;
+                var idleClip = data.GetClip(idleBinding.Clip);
+                filter.sharedMesh = idleClip.Frames[idleClip.FrameAt(idleBinding.Playback == HumanAnimationPlayback.HoldPose ? idleBinding.Pose : 0f)];
                 renderer.sharedMaterials = source.sharedMaterials;
                 renderer.shadowCastingMode = source.shadowCastingMode;
                 renderer.receiveShadows = source.receiveShadows;
@@ -192,11 +190,13 @@ namespace BusPuzzle3D.Editor
                 renderer.probeAnchor = source.probeAnchor;
                 renderer.sortingLayerID = source.sortingLayerID;
                 renderer.sortingOrder = source.sortingOrder;
-                renderer.enabled = true;
-                source.enabled = false;
-                animator.enabled = false;
+                // Keep the authored prefab previewable; HumanVisual enables baked rendering in Play Mode.
+                renderer.enabled = false;
+                source.enabled = true;
+                animator.enabled = true;
 
                 settings.FindProperty("bakedAnimation").objectReferenceValue = data;
+                settings.FindProperty("animationProfile").objectReferenceValue = profile;
                 settings.FindProperty("bakedFilter").objectReferenceValue = filter;
                 settings.FindProperty("bakedRenderer").objectReferenceValue = renderer;
                 settings.FindProperty("sourceRenderer").objectReferenceValue = source;
@@ -242,12 +242,6 @@ namespace BusPuzzle3D.Editor
         private static bool IsFinite(Vector3 v) => !float.IsNaN(v.x) && !float.IsNaN(v.y) && !float.IsNaN(v.z)
             && !float.IsInfinity(v.x) && !float.IsInfinity(v.y) && !float.IsInfinity(v.z);
 
-        private static AnimationClip FindClip(Animator animator, int hash)
-        {
-            foreach (var clip in animator.runtimeAnimatorController.animationClips) if (Animator.StringToHash(clip.name) == hash) return clip;
-            throw new InvalidOperationException("Controller must contain clips named Cube_idle_stand, Cube_run and Cube_jump.");
-        }
-
         private static void ValidateClip(AnimationClip clip, Transform root)
         {
             if (clip.isHumanMotion || clip.length <= 0f)
@@ -273,6 +267,20 @@ namespace BusPuzzle3D.Editor
                 if (!AssetDatabase.IsValidFolder(child)) AssetDatabase.CreateFolder(parent, parts[i]);
                 parent = child;
             }
+        }
+        private static List<AnimationClip> CollectClips(Animator animator)
+        {
+            var clips = new List<AnimationClip>();
+            var unique = new HashSet<AnimationClip>();
+            foreach (var clip in animator.runtimeAnimatorController.animationClips)
+            {
+                if (clip == null || !unique.Add(clip)) continue;
+                ValidateClip(clip, animator.transform);
+                clips.Add(clip);
+            }
+            if (clips.Count == 0) throw new InvalidOperationException("Animator contains no clips.");
+            clips.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+            return clips;
         }
     }
 }

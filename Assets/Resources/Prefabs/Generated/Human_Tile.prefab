@@ -42,7 +42,7 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1680835802556178209}
-  m_Enabled: 0
+  m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 9100000, guid: c2ab033f9fd44e944b1f4830ca12cd11, type: 2}
   m_CullingMode: 0
@@ -75,6 +75,7 @@ MonoBehaviour:
   bakedFilter: {fileID: 3916464050620319991}
   bakedRenderer: {fileID: 8124110052417478725}
   sourceRenderer: {fileID: 8241033929296529463}
+  animationProfile: {fileID: 11400000, guid: be40c195ecbace44c807ec93327620ea, type: 2}
   idleFloatPivot: {fileID: 1950975097748381696}
   idleFloatHeight: 0.14
   idleFloatPeriod: 1.5
@@ -171,9 +172,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
   maxSpeed: 7
-  acceleration: 20
-  startupDuration: 0.4
-  rotationSpeed: 720
+  maxSpeedRandom: 1
+  initialSpeed: 2
+  acceleration: 10
+  rotationSpeed: 360
 --- !u!114 &7980724458704400186
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -186,7 +188,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c2c8797a8eb95854c91a5a88bfbe8d12, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanAvoidanceSensor
-  probeRadius: 0.25
+  probeRadius: 0.24
   collisionSkin: 0
   humanMask:
     serializedVersion: 2
@@ -207,12 +209,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0145d63b9ad1f4d4d9e20c4b415083ec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
-  timeHorizon: 1.1
+  timeHorizon: 1
   neighbourDistance: 3
   maxNeighbours: 6
-  agentRadius: 0.45
+  agentRadius: 0.43
   lateralSpacing: 1.4
-  lateralSpreadStrength: 0.7
+  lateralSpreadStrength: 0.4
   stuckTimeout: 0.5
   overlapRecoveryTime: 0.18
   maxOverlapRecoverySpeed: 2.5
@@ -358,7 +360,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6285762966496593615}
-  m_Mesh: {fileID: 7127586683229993225, guid: f1670a544316ccb4894bd3675e123979, type: 2}
+  m_Mesh: {fileID: -5966449527490665105, guid: f1670a544316ccb4894bd3675e123979, type: 2}
 --- !u!23 &8124110052417478725
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -366,7 +368,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6285762966496593615}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 0
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -566,11 +568,39 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2642630398113444443, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
       propertyPath: m_Enabled
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2642630398113444443, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
       propertyPath: m_CastShadows
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.014892418
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.001183419
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.08320059
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0.99642086
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: -9.542
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0.281
+      objectReference: {fileID: 0}
+    - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 178.264
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

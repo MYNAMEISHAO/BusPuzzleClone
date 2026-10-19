@@ -258,19 +258,30 @@ namespace BusPuzzle3D
         {
             float speed = math.length(preferred);
             if (speed < Epsilon) return speed;
+
             float2 forward = preferred / speed;
             float2 offset = other.Position - self.Position;
+
             float longitudinal = math.dot(offset, forward);
             float lateral = math.abs(Det(forward, offset));
             float radii = self.Radius + other.Radius;
-            if (longitudinal <= 0 || longitudinal > radii * 3f || lateral >= radii * .8f) return speed;
+
+            float predictionTime = math.max(.05f, horizon);
+            float lookAhead = math.max(radii * 3f, speed * predictionTime + radii);
+
+            if (longitudinal <= 0f || longitudinal > lookAhead || lateral >= radii * .8f) return speed;
+
             float otherSpeed = math.length(other.Velocity);
-            // Crossing/opposing traffic belongs to ORCA, not the following controller.
+
+            // Người đi ngược chiều hoặc cắt ngang vẫn do ORCA xử lý.
             if (otherSpeed > .05f && math.dot(other.Velocity / otherSpeed, forward) < .8f) return speed;
-            float aheadSpeed = math.max(0, math.dot(other.Velocity, forward));
-            float contactLength = math.sqrt(math.max(0, radii * radii - lateral * lateral));
-            float gap = math.max(0, longitudinal - contactLength);
-            return math.min(speed, aheadSpeed + gap / math.max(.05f, horizon * 1.2f));
+
+            float aheadSpeed = math.max(0f, math.dot(other.Velocity, forward));
+            float contactLength = math.sqrt(math.max(0f, radii * radii - lateral * lateral));
+            float gap = math.max(0f, longitudinal - contactLength);
+
+            // Càng gần người phía trước thì tốc độ mục tiêu càng gần tốc độ của họ.
+            return math.min(speed, aheadSpeed + gap / predictionTime);
         }
 
         // ... (Giữ nguyên OnLine, LinearProgram, WallConstraint) ...
