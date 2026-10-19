@@ -86,7 +86,7 @@ MonoBehaviour:
   boardingSquash: 0.14
   finalBoardingSquash: 0.3
   boardingAnticipationDuration: 0.1
-  finalBoardingAnticipationDuration: 0.12
+  finalBoardingAnticipationDuration: 0.17
   boardingFlightDuration: 0.6
   shadowRenderer: {fileID: 2945830301135046005}
   shadowHeightRange: 3

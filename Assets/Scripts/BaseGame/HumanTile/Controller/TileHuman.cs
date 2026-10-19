@@ -25,7 +25,7 @@ namespace BusPuzzle3D
             if (delta.sqrMagnitude > distance * distance) return false;
             if (TargetCar != null && TargetCar == magnet.Owner && TargetCar.IsLastToStartBoarding(this))
             {
-                distance = Mathf.Min(distance, Mathf.Max(.05f, finalBoardingDistance));
+                distance = Mathf.Max(.05f, slowJumpDistance);
                 return delta.sqrMagnitude <= distance * distance;
             }
             return true;
@@ -68,8 +68,6 @@ namespace BusPuzzle3D
         private float slowJumpDistance = 2f;
         [SerializeField, Min(.05f), Tooltip("Khoảng bắt đầu nhảy khi nhanh, nhân với scale ngang của Human.")]
         private float fastJumpDistance = 4f;
-        [SerializeField, Min(.05f), Tooltip("Human cuối tới gần cửa xe trong khoảng này rồi đứng nhún trước khi nhảy. Đơn vị world-space.")]
-        private float finalBoardingDistance = .7f;
         [SerializeField, Min(0f), Tooltip("Độ cao cung nhảy khi chậm, nhân với scale dọc của Human.")]
         private float slowJumpHeight = .5f;
         [SerializeField, Min(0f), Tooltip("Độ cao cung nhảy khi nhanh, nhân với scale dọc của Human.")]
@@ -337,7 +335,7 @@ namespace BusPuzzle3D
             float t = Mathf.Clamp01(boardingElapsed / duration);
             float flight = BoardingJumpProgress;
             float blend = Mathf.SmoothStep(0f, 1f, flight);
-            // The final passenger pauses at the door; other passengers keep their forward momentum.
+            // The final passenger pauses at the minimum jump distance; others keep forward momentum.
             float travel = PlayBoardingJump ? flight : t;
             Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, BoardingTravelBlend(travel, boardingStartSlope));
             position.y = Mathf.Lerp(boardingStart.y, boardingMagnet.Destination.y, blend);
