@@ -5,7 +5,7 @@ namespace BusPuzzle3D
 {
     public sealed class HumanGridPathfinder
     {
-        private static readonly Unity.Profiling.ProfilerMarker FieldMarker = new Unity.Profiling.ProfilerMarker("Human.Path.FlowField");
+        // private static readonly Unity.Profiling.ProfilerMarker FieldMarker = new Unity.Profiling.ProfilerMarker("Human.Path.FlowField");
         private static readonly Vector2Int[] Directions = { Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up };
         private static readonly Vector2Int[] EightDirections = {
             Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up,
@@ -114,7 +114,7 @@ namespace BusPuzzle3D
                 }
             }
             if (reachableByGoal.TryGetValue(goal, out IntegrationField reachable)) return reachable;
-            using var measure = FieldMarker.Auto();
+            // using var measure = FieldMarker.Auto();
             if (reachableByGoal.Count >= 256) RecycleReachable();
             reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new IntegrationField();
             reachable.Reset(reachableBounds);

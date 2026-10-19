@@ -34,15 +34,15 @@ namespace BusPuzzle3D
         }
 
         private static HumanAvoidanceJobs instance;
-        private static readonly ProfilerMarker Marker = new ProfilerMarker("Human.ORCA.Batch");
-        private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
-        private static readonly ProfilerMarker PairMarker = new ProfilerMarker("Human.ORCA.GridPairWeights");
-        private static readonly ProfilerMarker BuffersMarker = new ProfilerMarker("Human.ORCA.PrepareBuffers");
-        private static readonly ProfilerMarker CaptureMarker = new ProfilerMarker("Human.ORCA.CaptureRequests");
-        private static readonly ProfilerMarker NeighboursMarker = new ProfilerMarker("Human.ORCA.CollectNeighbours");
-        private static readonly ProfilerMarker ScheduleMarker = new ProfilerMarker("Human.ORCA.Schedule");
-        private static readonly ProfilerMarker CompleteMarker = new ProfilerMarker("Human.ORCA.Complete");
-        private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.ORCA.ApplyResults");
+        // private static readonly ProfilerMarker Marker = new ProfilerMarker("Human.ORCA.Batch");
+        // private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
+        // private static readonly ProfilerMarker PairMarker = new ProfilerMarker("Human.ORCA.GridPairWeights");
+        // private static readonly ProfilerMarker BuffersMarker = new ProfilerMarker("Human.ORCA.PrepareBuffers");
+        // private static readonly ProfilerMarker CaptureMarker = new ProfilerMarker("Human.ORCA.CaptureRequests");
+        // private static readonly ProfilerMarker NeighboursMarker = new ProfilerMarker("Human.ORCA.CollectNeighbours");
+        // private static readonly ProfilerMarker ScheduleMarker = new ProfilerMarker("Human.ORCA.Schedule");
+        // private static readonly ProfilerMarker CompleteMarker = new ProfilerMarker("Human.ORCA.Complete");
+        // private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.ORCA.ApplyResults");
 
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
@@ -92,12 +92,12 @@ namespace BusPuzzle3D
         private void Process()
         {
             if (pending.Count == 0) return;
-            using var marker = Marker.Auto();
+            // using var marker = Marker.Auto();
             JobHandle handle = default;
 
             try
             {
-                using (BuffersMarker.Auto())
+                // using (BuffersMarker.Auto())
                 {
                     Ensure(ref requests, pending.Count);
                     Ensure(ref results, pending.Count);
@@ -105,12 +105,12 @@ namespace BusPuzzle3D
                     Ensure(ref pairWeights, pending.Count * NeighbourCapacity);
                 }
 
-                using (CaptureMarker.Auto())
+                // using (CaptureMarker.Auto())
                 {
                     CaptureRequests();
                 }
 
-                using (NeighboursMarker.Auto())
+                // using (NeighboursMarker.Auto())
                 {
                     CollectNeighbours();
                 }
@@ -119,17 +119,17 @@ namespace BusPuzzle3D
                 PrepareRoutes();
                 PrepareGridPairWeights();
 
-                using (ScheduleMarker.Auto())
+                // using (ScheduleMarker.Auto())
                 {
                     handle = new OrcaJob { Requests = requests, Neighbours = points, PairWeights = pairWeights, Results = results }.Schedule(pending.Count, 16);
                 }
 
-                using (CompleteMarker.Auto())
+                // using (CompleteMarker.Auto())
                 {
                     handle.Complete();
                 }
 
-                using (ApplyMarker.Auto())
+                // using (ApplyMarker.Auto())
                 {
                     for (int i = 0; i < pending.Count; i++)
                     {
@@ -251,7 +251,7 @@ namespace BusPuzzle3D
 
         private void PrepareRoutes()
         {
-            using var marker = RouteMarker.Auto();
+            // using var marker = RouteMarker.Auto();
 
             if (routeBudgetFrame != Time.frameCount)
             {
@@ -288,7 +288,7 @@ namespace BusPuzzle3D
 
         private void PrepareGridPairWeights()
         {
-            using var marker = PairMarker.Auto();
+            // using var marker = PairMarker.Auto();
 
             neighbourSlots.Clear();
             for (int i = 0; i < pending.Count; i++)

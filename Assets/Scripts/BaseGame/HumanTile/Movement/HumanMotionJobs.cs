@@ -18,8 +18,8 @@ namespace BusPuzzle3D
         private readonly List<int> accepted = new List<int>(128);
         private NativeArray<Input> inputs;
         private NativeArray<Output> outputs;
-        private static readonly ProfilerMarker ComputeMarker = new ProfilerMarker("Human.Motion.Compute");
-        private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.Motion.ApplyMainThread");
+        // private static readonly ProfilerMarker ComputeMarker = new ProfilerMarker("Human.Motion.Compute");
+        // private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.Motion.ApplyMainThread");
 
         internal void Enqueue(HumanMovementMotor motor, int version, Input input)
         {
@@ -35,7 +35,7 @@ namespace BusPuzzle3D
             {
                 Ensure(ref inputs, pending.Count); Ensure(ref outputs, pending.Count);
                 for (int i = 0; i < pending.Count; i++) inputs[i] = pending[i].Input;
-                using (ComputeMarker.Auto())
+                // using (ComputeMarker.Auto())
                 {
                     var handle = new MotionJob { Inputs = inputs, Outputs = outputs }.Schedule(pending.Count, 16);
                     try
@@ -48,7 +48,7 @@ namespace BusPuzzle3D
                     }
                     finally { handle.Complete(); }
                 }
-                using (ApplyMarker.Auto())
+                // using (ApplyMarker.Auto())
                     foreach (int index in accepted)
                     {
                         var item = pending[index];

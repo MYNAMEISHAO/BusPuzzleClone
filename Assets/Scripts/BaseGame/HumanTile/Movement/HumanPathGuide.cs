@@ -18,7 +18,7 @@ namespace BusPuzzle3D
         private const float DensityThreshold = .6f;
         private float nextDensityCheck;
 
-        private static readonly Unity.Profiling.ProfilerMarker DensityMarker = new Unity.Profiling.ProfilerMarker("Human.Path.DensityCheck");
+        // private static readonly Unity.Profiling.ProfilerMarker DensityMarker = new Unity.Profiling.ProfilerMarker("Human.Path.DensityCheck");
 
         private HumanMovementContext context;
         private readonly HumanCongestionRoute congestion = new HumanCongestionRoute();
@@ -261,7 +261,7 @@ namespace BusPuzzle3D
 
         private bool IsDenseAhead(HumanCrowdDensity density, Vector3 position, Vector3 target, out Vector3 crowdedStep)
         {
-            using var marker = DensityMarker.Auto();
+            // using var marker = DensityMarker.Auto();
 
             crowdedStep = flowTarget;
             if (!routeTargetValid) return false;
