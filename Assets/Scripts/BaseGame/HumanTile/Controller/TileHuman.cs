@@ -22,7 +22,13 @@ namespace BusPuzzle3D
             Vector3 delta = transform.position - magnet.transform.position;
             delta.y = 0f;
             float distance = BoardingJumpDistance;
-            return delta.sqrMagnitude <= distance * distance;
+            if (delta.sqrMagnitude > distance * distance) return false;
+            if (TargetCar != null && TargetCar == magnet.Owner && TargetCar.IsLastToStartBoarding(this))
+            {
+                distance = Mathf.Min(distance, Mathf.Max(.05f, finalBoardingDistance));
+                return delta.sqrMagnitude <= distance * distance;
+            }
+            return true;
         }
         public float BoardingProgress => IsBoarding
             ? Mathf.Clamp01(boardingElapsed / Mathf.Max(.01f, boardingDuration)) : 0f;
@@ -62,6 +68,8 @@ namespace BusPuzzle3D
         private float slowJumpDistance = 2f;
         [SerializeField, Min(.05f), Tooltip("Khoảng bắt đầu nhảy khi nhanh, nhân với scale ngang của Human.")]
         private float fastJumpDistance = 4f;
+        [SerializeField, Min(.05f), Tooltip("Human cuối tới gần cửa xe trong khoảng này rồi đứng nhún trước khi nhảy. Đơn vị world-space.")]
+        private float finalBoardingDistance = .7f;
         [SerializeField, Min(0f), Tooltip("Độ cao cung nhảy khi chậm, nhân với scale dọc của Human.")]
         private float slowJumpHeight = .5f;
         [SerializeField, Min(0f), Tooltip("Độ cao cung nhảy khi nhanh, nhân với scale dọc của Human.")]
@@ -289,6 +297,7 @@ namespace BusPuzzle3D
                 movement.Stop();
             }
             PlayBoardingJump = TargetCar.IsLastToStartBoarding(this);
+            if (PlayBoardingJump) { entrySpeed = 0f; height = Mathf.Max(0f, slowJumpHeight); }
             IsBoarding = true;
             ChangeState(IdleState);
             boardingMagnet = magnet;
@@ -328,8 +337,9 @@ namespace BusPuzzle3D
             float t = Mathf.Clamp01(boardingElapsed / duration);
             float flight = BoardingJumpProgress;
             float blend = Mathf.SmoothStep(0f, 1f, flight);
-            Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, BoardingTravelBlend(t, boardingStartSlope));
-            // Keep forward travel continuous, but stay grounded until the visual anticipation finishes.
+            // The final passenger pauses at the door; other passengers keep their forward momentum.
+            float travel = PlayBoardingJump ? flight : t;
+            Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, BoardingTravelBlend(travel, boardingStartSlope));
             position.y = Mathf.Lerp(boardingStart.y, boardingMagnet.Destination.y, blend);
             float height = Mathf.Sin(flight * Mathf.PI) * boardingHeight;
             transform.position = t >= 1f ? boardingMagnet.Destination : position + Vector3.up * height;

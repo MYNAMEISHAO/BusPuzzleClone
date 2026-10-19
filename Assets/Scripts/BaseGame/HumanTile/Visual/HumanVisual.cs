@@ -86,6 +86,7 @@ namespace BusPuzzle3D
         [SerializeField, Range(0f, .5f)] private float finalBoardingSquash = .22f;
         [Tooltip("Seconds spent taking off, while still moving forward on the ground.")]
         [SerializeField, Min(0f)] private float boardingAnticipationDuration = .06f;
+        [Tooltip("Seconds the final passenger stands still and squashes at the door before jumping.")]
         [SerializeField, Min(0f)] private float finalBoardingAnticipationDuration = .14f;
         [Tooltip("Seconds in flight after anticipation. Total boarding time is anticipation + flight.")]
         [SerializeField, Min(.05f)] private float boardingFlightDuration = .6f;
