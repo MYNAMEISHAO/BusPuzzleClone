@@ -13,11 +13,20 @@ namespace BusPuzzle3D
             public Vector2 Max;
         }
 
+        private struct SegmentCache
+        {
+            internal bool Valid;
+            internal Vector3 From, To;
+            internal float Fraction;
+        }
+        // Exact endpoints only: no rounding and no reuse of dynamic Human occupancy results.
+        private readonly SegmentCache[] segmentCache = new SegmentCache[256];
         private readonly List<Wall> walls = new List<Wall>();
 
         internal void Rebuild(BoxCollider[] sources, float padding)
         {
             walls.Clear();
+            Array.Clear(segmentCache, 0, segmentCache.Length);
             padding = Mathf.Max(0f, padding);
 
             if (sources == null)
@@ -87,6 +96,17 @@ namespace BusPuzzle3D
         }
 
         internal float GetAllowedFraction(Vector3 from, Vector3 to)
+        {
+            if (walls.Count == 0) return 1f;
+            int index = unchecked(from.GetHashCode() * 397 ^ to.GetHashCode()) & (segmentCache.Length - 1);
+            var cached = segmentCache[index];
+            if (cached.Valid && cached.From.Equals(from) && cached.To.Equals(to)) return cached.Fraction;
+            float fraction = CalculateAllowedFraction(from, to);
+            segmentCache[index] = new SegmentCache { Valid = true, From = from, To = to, Fraction = fraction };
+            return fraction;
+        }
+
+        private float CalculateAllowedFraction(Vector3 from, Vector3 to)
         {
             float allowed = 1f;
 

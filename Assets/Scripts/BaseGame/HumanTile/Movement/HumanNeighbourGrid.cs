@@ -59,6 +59,10 @@ namespace BusPuzzle3D
             for (int x = min.x; x <= max.x; x++)
             for (int z = min.y; z <= max.y; z++)
             {
+                // Reject whole buckets outside the circle, retaining a conservative boundary margin.
+                float dx = Mathf.Max(0f, Mathf.Max(x * CellSize - origin.x, origin.x - (x + 1) * CellSize));
+                float dz = Mathf.Max(0f, Mathf.Max(z * CellSize - origin.z, origin.z - (z + 1) * CellSize));
+                if (dx * dx + dz * dz > squaredRadius + .0001f) continue;
                 if (!cells.TryGetValue(new Vector2Int(x, z), out var list)) continue;
                 foreach (var entry in list)
                 {

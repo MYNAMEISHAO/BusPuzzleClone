@@ -216,9 +216,10 @@ namespace BusPuzzle3D
         private float TraceFraction(Vector3 from, Vector3 to, TileHuman human)
         {
             Vector2 start = GridPosition(from);
-            Vector2 delta = GridPosition(to) - start;
-            Vector2Int cell = WorldToCell(from);
-            Vector2Int end = WorldToCell(to);
+            Vector2 finish = GridPosition(to);
+            Vector2 delta = finish - start;
+            Vector2Int cell = new Vector2Int(Mathf.FloorToInt(start.x + .5f), Mathf.FloorToInt(start.y + .5f));
+            Vector2Int end = new Vector2Int(Mathf.FloorToInt(finish.x + .5f), Mathf.FloorToInt(finish.y + .5f));
             int stepX = delta.x > 0f ? 1 : -1;
             int stepY = delta.y > 0f ? 1 : -1;
             float intervalX = Mathf.Abs(delta.x) > .000001f ? 1f / Mathf.Abs(delta.x) : float.PositiveInfinity;

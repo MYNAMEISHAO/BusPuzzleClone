@@ -46,6 +46,7 @@ namespace BusPuzzle3D
 
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
+        private readonly Dictionary<ulong, int> neighbourSlots = new Dictionary<ulong, int>(1024);
         private readonly Dictionary<int, int> snapshotIndices = new Dictionary<int, int>(128);
         private readonly List<HumanOrcaMath.Agent> trafficSnapshot = new List<HumanOrcaMath.Agent>(128);
         private readonly List<HumanCongestionRoute.Reservation> routeReservations = new List<HumanCongestionRoute.Reservation>(128);
@@ -227,6 +228,13 @@ namespace BusPuzzle3D
         private void InsertNeighbour(Request request, HumanOrcaMath.Agent agent, int limit, ref int count)
         {
             float distance = math.distancesq(agent.Position, request.Agent.Position);
+            // Reject candidates outside the existing top K before walking the sorted list.
+            if (count == limit)
+            {
+                var farthest = points[request.Start + count - 1];
+                float farthestDistance = math.distancesq(farthest.Position, request.Agent.Position);
+                if (distance > farthestDistance || (distance == farthestDistance && agent.Id >= farthest.Id)) return;
+            }
             int at = count;
             while (at > 0)
             {
@@ -282,10 +290,16 @@ namespace BusPuzzle3D
         {
             using var marker = PairMarker.Auto();
 
+            neighbourSlots.Clear();
             for (int i = 0; i < pending.Count; i++)
             {
                 var request = requests[i];
-                for (int n = 0; n < request.Count; n++) pairWeights[request.Start + n] = 1f;
+                for (int n = 0; n < request.Count; n++)
+                {
+                    int slot = request.Start + n;
+                    pairWeights[slot] = 1f;
+                    neighbourSlots[PairKey(i, points[slot].SnapshotIndex)] = slot;
+                }
             }
 
             for (int i = 0; i < pending.Count; i++)
@@ -300,8 +314,7 @@ namespace BusPuzzle3D
                     if (otherIndex <= i) continue;
                     var b = requests[otherIndex];
                     if (b.LaneMotion) continue;
-                    int slotB = FindNeighbourSlot(b, a.Agent.Id);
-                    if (slotB < 0) continue;
+                    if (!neighbourSlots.TryGetValue(PairKey(otherIndex, i), out int slotB)) continue;
                     float weight = CalculateGridWeight(i, otherIndex, a, b);
                     pairWeights[slotA] = weight;
                     pairWeights[slotB] = 1f - weight;
@@ -309,16 +322,7 @@ namespace BusPuzzle3D
             }
         }
 
-        private int FindNeighbourSlot(Request request, int humanId)
-        {
-            for (int n = 0; n < request.Count; n++)
-            {
-                int slot = request.Start + n;
-                if (points[slot].Id == humanId) return slot;
-            }
-
-            return -1;
-        }
+        private static ulong PairKey(int from, int to) => ((ulong)(uint)from << 32) | (uint)to;
 
         private float CalculateGridWeight(int indexA, int indexB, Request a, Request b)
         {
