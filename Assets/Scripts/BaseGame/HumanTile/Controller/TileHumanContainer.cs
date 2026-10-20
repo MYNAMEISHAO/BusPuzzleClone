@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using TW.Utility.DesignPattern;
 using UnityEngine;
 
@@ -14,12 +14,11 @@ namespace BusPuzzle3D
         private HumanGridLayout layout;
         private bool isClearing;
 
-        [Tooltip("Scales human bodies and grid spacing together relative to MapBase. 1.1 makes both 10% larger. Applied when loading a level.")]
-        [SerializeField, Min(.1f)] private float humanLayoutScale = 1.1f;
-        [Tooltip("Above 16x16, each doubling of the map side divides Human and cell size by this value. 1.75 shrinks less than the original 2. Expands the grid while preserving its front edge.")]
-        [SerializeField, Range(1.01f, 2f)] private float sizeDoublingDivisor = 1.75f;
-        public float HumanLayoutScale => Mathf.Max(.1f, humanLayoutScale);
-        public HumanGridLayout CreateLayout(int size) => new HumanGridLayout(MapBase, size, HumanLayoutScale, sizeDoublingDivisor);
+        [Tooltip("Fraction of HumanBase occupied by the grid. Cannot exceed its bounds.")]
+        [SerializeField, Range(.1f, 1f)] private float humanLayoutScale = 1f;
+        public float HumanLayoutScale => Mathf.Clamp(humanLayoutScale, .1f, 1f);
+        public HumanGridLayout CreateLayout(int size) => new HumanGridLayout(MapBase, size, HumanLayoutScale);
+        internal BoxCollider[] ParkingWalls => parkingWalls;
         public TileHuman[,] Grid { get; private set; }
         [Tooltip("Grid region: BoxCollider size/center and Transform scale define its width, length and surface.")]
         public Transform MapBase;

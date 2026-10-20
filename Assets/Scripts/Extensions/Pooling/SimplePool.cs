@@ -1,3 +1,4 @@
+using BusPuzzle3D.Caching;
 using System;
 using UnityEngine;
 using System.Collections.Generic;
@@ -184,9 +185,9 @@ namespace TW.Utility.DesignPattern
         // are going to be exceptionally large (for example, your bullets.)
         private const int DefaultPoolSize = 10;
         // Dictionary to store cached transforms for GameObjects
-        private static readonly Dictionary<GameObject, Transform> CachedTransforms = new Dictionary<GameObject, Transform>();
+        private static readonly LookupCache<GameObject, Transform> CachedTransforms = new LookupCache<GameObject, Transform>();
         // Dictionary to store cached components for GameObjects
-        private static readonly Dictionary<GameObject, Dictionary<Type, Component>> CachedComponents = new Dictionary<GameObject, Dictionary<Type, Component>>();
+        private static readonly LookupCache<GameObject, Dictionary<Type, Component>> CachedComponents = new LookupCache<GameObject, Dictionary<Type, Component>>();
 
         private static Transform sRoot = null;
 
@@ -345,8 +346,16 @@ namespace TW.Utility.DesignPattern
             return pools.ContainsKey(prefab.GetPoolId()) ? pools[prefab.GetPoolId()].StackCount : 0;
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ClearReferenceCaches()
+        {
+            CachedTransforms.Clear();
+            CachedComponents.Clear();
+        }
+
         public static void ClearPool()
         {
+            ClearReferenceCaches();
             if (pools != null)
             {
                 pools.Clear();
@@ -366,17 +375,24 @@ namespace TW.Utility.DesignPattern
         // Helper method to get the cached component for a GameObject
         private static T GetCachedComponent<T>(this GameObject obj) where T : Component
         {
-            if (!CachedComponents.ContainsKey(obj)) CachedComponents[obj] = new Dictionary<Type, Component>();
-            if (!CachedComponents[obj].ContainsKey(typeof(T)))
-                CachedComponents[obj].Add(typeof(T), obj.GetComponent<T>());
-            return CachedComponents[obj][typeof(T)] as T;
+            if (!CachedComponents.TryGet(obj, out var components))
+            {
+                components = new Dictionary<Type, Component>();
+                CachedComponents.Store(obj, components);
+            }
+            if (!components.TryGetValue(typeof(T), out var component))
+            {
+                component = obj.GetComponent<T>();
+                components.Add(typeof(T), component);
+            }
+            return component as T;
         }
-        // Helper method to get the cached transform for a GameObject
         private static Transform GetCachedTransform(this GameObject obj)
         {
-            if (!CachedTransforms.ContainsKey(obj))
-                CachedTransforms.Add(obj, obj.transform);
-            return CachedTransforms[obj];
+            if (CachedTransforms.TryGet(obj, out var value)) return value;
+            value = obj.transform;
+            CachedTransforms.Store(obj, value);
+            return value;
         }
 
         // Helper method to get a unique object id regardless of Unity version.

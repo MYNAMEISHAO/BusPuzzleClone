@@ -1,3 +1,4 @@
+using BusPuzzle3D.Caching;
 using System;
 using System.Collections.Generic;
 using Unity.Burst;
@@ -33,7 +34,7 @@ namespace BusPuzzle3D
             if (pending.Count == 0) return;
             try
             {
-                Ensure(ref inputs, pending.Count); Ensure(ref outputs, pending.Count);
+                NativeBufferUtility.Ensure(ref inputs, pending.Count); NativeBufferUtility.Ensure(ref outputs, pending.Count);
                 for (int i = 0; i < pending.Count; i++) inputs[i] = pending[i].Input;
                 // using (ComputeMarker.Auto())
                 {
@@ -61,12 +62,7 @@ namespace BusPuzzle3D
         }
 
         internal void Clear() { pending.Clear(); slots.Clear(); accepted.Clear(); }
-        private static void Ensure<T>(ref NativeArray<T> array, int count) where T : struct
-        {
-            if (array.IsCreated && array.Length >= count) return;
-            if (array.IsCreated) array.Dispose();
-            array = new NativeArray<T>(Mathf.NextPowerOfTwo(Mathf.Max(16, count)), Allocator.Persistent);
-        }
+
         public void Dispose()
         {
             Clear();

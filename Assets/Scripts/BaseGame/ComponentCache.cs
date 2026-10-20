@@ -1,10 +1,11 @@
+using BusPuzzle3D.Caching;
 using System.Collections.Generic;
 using UnityEngine;
 namespace BusPuzzle3D {
     public static class ComponentCache
     {
         private struct ColliderOwners { public TileHuman Human; public Car Car; }
-        private static readonly Dictionary<Collider, ColliderOwners> colliderOwners = new Dictionary<Collider, ColliderOwners>();
+        private static readonly LookupCache<Collider, ColliderOwners> colliderOwners = new LookupCache<Collider, ColliderOwners>();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         public static void ClearColliderOwners() => colliderOwners.Clear();
@@ -14,11 +15,11 @@ namespace BusPuzzle3D {
         private static ColliderOwners GetOwners(Collider collider)
         {
             if (collider == null) return default;
-            if (!colliderOwners.TryGetValue(collider, out var owners))
+            if (!colliderOwners.TryGet(collider, out var owners))
             {
                 owners = new ColliderOwners { Human = collider.GetComponentInParent<TileHuman>(),
                     Car = collider.GetComponentInParent<Car>() };
-                colliderOwners.Add(collider, owners);
+                colliderOwners.Store(collider, owners);
             }
             return owners;
         }

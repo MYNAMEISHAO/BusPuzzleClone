@@ -1,3 +1,4 @@
+using BusPuzzle3D.Caching;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,20 +14,21 @@ namespace BusPuzzle3D
             public Vector2 Max;
         }
 
-        private struct SegmentCache
+        private readonly struct SegmentKey : IEquatable<SegmentKey>
         {
-            internal bool Valid;
-            internal Vector3 From, To;
-            internal float Fraction;
+            private readonly Vector3 from, to;
+            internal SegmentKey(Vector3 from, Vector3 to) { this.from = from; this.to = to; }
+            public bool Equals(SegmentKey other) => from.Equals(other.from) && to.Equals(other.to);
+            public override bool Equals(object obj) => obj is SegmentKey other && Equals(other);
+            public override int GetHashCode() => unchecked(from.GetHashCode() * 397 ^ to.GetHashCode());
         }
-        // Exact endpoints only: no rounding and no reuse of dynamic Human occupancy results.
-        private readonly SegmentCache[] segmentCache = new SegmentCache[256];
+        private readonly FixedQueryCache<SegmentKey, float> segmentCache = new FixedQueryCache<SegmentKey, float>(256);
         private readonly List<Wall> walls = new List<Wall>();
 
         internal void Rebuild(BoxCollider[] sources, float padding)
         {
             walls.Clear();
-            Array.Clear(segmentCache, 0, segmentCache.Length);
+            segmentCache.Clear();
             padding = Mathf.Max(0f, padding);
 
             if (sources == null)
@@ -98,11 +100,10 @@ namespace BusPuzzle3D
         internal float GetAllowedFraction(Vector3 from, Vector3 to)
         {
             if (walls.Count == 0) return 1f;
-            int index = unchecked(from.GetHashCode() * 397 ^ to.GetHashCode()) & (segmentCache.Length - 1);
-            var cached = segmentCache[index];
-            if (cached.Valid && cached.From.Equals(from) && cached.To.Equals(to)) return cached.Fraction;
+            var key = new SegmentKey(from, to);
+            if (segmentCache.TryGet(key, out float cached)) return cached;
             float fraction = CalculateAllowedFraction(from, to);
-            segmentCache[index] = new SegmentCache { Valid = true, From = from, To = to, Fraction = fraction };
+            segmentCache.Store(key, fraction);
             return fraction;
         }
 

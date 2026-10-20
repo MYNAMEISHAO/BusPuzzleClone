@@ -983,6 +983,7 @@ MonoBehaviour:
   cameraBound: {fileID: 1945810589}
   padding: 1
   depthPadding: 0.5
+  referenceResolution: {x: 1080, y: 1920}
 --- !u!1 &1118986954
 GameObject:
   m_ObjectHideFlags: 0
@@ -1010,8 +1011,8 @@ Transform:
   m_GameObject: {fileID: 1118986954}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0, z: 2.2192}
-  m_LocalScale: {x: 3, y: 1, z: 3}
+  m_LocalPosition: {x: 0, y: -0, z: 4.032}
+  m_LocalScale: {x: 5, y: 1, z: 5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 9007144017522250890}
@@ -1504,6 +1505,22 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.WaitSlotContainer
   slotSpacing: 3
+--- !u!114 &880104011220330001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1189719599330880035}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 373ac42112644dd0b8aa88578675d536, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.LevelScreenLayout
+  responsiveLayout: 1
+  humanAnchor: 1
+  slotAnchor: 0
+  carAnchor: 0
 --- !u!1 &1189719599330880035
 GameObject:
   m_ObjectHideFlags: 0
@@ -1514,6 +1531,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4314723078369869676}
   - component: {fileID: 3075911327579182313}
+  - component: {fileID: 880104011220330001}
   m_Layer: 0
   m_Name: Level
   m_TagString: Untagged
@@ -1680,7 +1698,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.65, y: 1, z: 1.65}
+  m_Size: {x: 1.7, y: 1, z: 1.7}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!33 &3004534556411928854
 MeshFilter:
@@ -1734,11 +1752,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2496586180474021829}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: -14.4}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 7863590181110646449}
   m_Father: {fileID: 4314723078369869676}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &4314723078369869676
@@ -1754,9 +1773,8 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7863590181110646449}
-  - {fileID: 9007144017522250890}
   - {fileID: 4123636968226377953}
+  - {fileID: 9007144017522250890}
   - {fileID: 194372205021301410}
   - {fileID: 146478437}
   m_Father: {fileID: 9001491}
@@ -1821,7 +1839,7 @@ Transform:
   m_GameObject: {fileID: 2164044871773598452}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.33, z: 1.19}
+  m_LocalPosition: {x: 0, y: 0.33, z: 0.84}
   m_LocalScale: {x: 8.25, y: 0.25, z: 8.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1885,11 +1903,11 @@ Transform:
   m_GameObject: {fileID: 5779105035831565927}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -32.7544}
-  m_LocalScale: {x: 3, y: 1, z: 5.4488}
+  m_LocalPosition: {x: 0, y: 0.05, z: -20.9}
+  m_LocalScale: {x: 6.9711, y: 1, z: 5.4488}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4314723078369869676}
+  m_Father: {fileID: 4123636968226377953}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &9007144017522250890
 Transform:

@@ -1,3 +1,4 @@
+using BusPuzzle3D.Caching;
 using System.Collections.Generic;
 using Unity.Burst;
 using Unity.Collections;
@@ -82,12 +83,7 @@ namespace BusPuzzle3D
 
         private static float2 Flat(Vector3 value) => new float2(value.x, value.z);
 
-        private static void Ensure<T>(ref NativeArray<T> array, int count) where T : struct
-        {
-            if (array.IsCreated && array.Length >= count) return;
-            if (array.IsCreated) array.Dispose();
-            array = new NativeArray<T>(Mathf.NextPowerOfTwo(Mathf.Max(16, count)), Allocator.Persistent);
-        }
+
 
         private void Process()
         {
@@ -99,10 +95,10 @@ namespace BusPuzzle3D
             {
                 // using (BuffersMarker.Auto())
                 {
-                    Ensure(ref requests, pending.Count);
-                    Ensure(ref results, pending.Count);
-                    Ensure(ref points, pending.Count * NeighbourCapacity);
-                    Ensure(ref pairWeights, pending.Count * NeighbourCapacity);
+                    NativeBufferUtility.Ensure(ref requests, pending.Count);
+                    NativeBufferUtility.Ensure(ref results, pending.Count);
+                    NativeBufferUtility.Ensure(ref points, pending.Count * NeighbourCapacity);
+                    NativeBufferUtility.Ensure(ref pairWeights, pending.Count * NeighbourCapacity);
                 }
 
                 // using (CaptureMarker.Auto())
