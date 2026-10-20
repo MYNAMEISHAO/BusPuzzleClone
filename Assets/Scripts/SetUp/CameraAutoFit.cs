@@ -7,10 +7,14 @@ public class CameraAutoFit : MonoBehaviour
     [SerializeField, Min(1f)] private float padding = 1.1f;
     [SerializeField, Min(0.01f)] private float depthPadding = 0.5f;
 
+    [Tooltip("Reference portrait framing. Width / height, independent of device pixel count.")]
+    [SerializeField] private Vector2 referenceResolution = new Vector2(1080f, 1920f);
+
+    public float ReferenceHalfHeight { get; private set; }
+
     private Camera targetCamera;
     private Rect lastPixelRect;
     private float lastAspect;
-
     private void Awake()
     {
         targetCamera = GetComponent<Camera>();
@@ -47,7 +51,8 @@ public class CameraAutoFit : MonoBehaviour
         float requiredDistance = 0f;
 
         float verticalTangent = Mathf.Tan(targetCamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
-        float horizontalTangent = verticalTangent * aspect;
+        float referenceAspect = Mathf.Max(1f, referenceResolution.x) / Mathf.Max(1f, referenceResolution.y);
+        float horizontalTangent = verticalTangent * Mathf.Min(aspect, referenceAspect);
 
         for (int i = 0; i < 8; i++)
         {
@@ -72,7 +77,10 @@ public class CameraAutoFit : MonoBehaviour
 
         if (targetCamera.orthographic)
         {
-            targetCamera.orthographicSize = Mathf.Max(0.01f, Mathf.Max(halfHeight, halfWidth / aspect) * padding);
+            float referenceSize = Mathf.Max(halfHeight, halfWidth / referenceAspect) * padding;
+            ReferenceHalfHeight = referenceSize;
+            // Preserve the authored horizontal world span; anchors handle the extra vertical space.
+            targetCamera.orthographicSize = Mathf.Max(.01f, referenceSize * referenceAspect / aspect);
             requiredDistance = Mathf.Max(0f, Vector3.Dot(center - transform.position, transform.forward));
         }
 

@@ -11,6 +11,7 @@ using UnityEngine.InputSystem;
 #endif
 namespace BusPuzzle3D
 {
+    [RequireComponent(typeof(LevelScreenLayout))]
     [DefaultExecutionOrder(10000)]
     public class Level : MonoBehaviour
     {
@@ -55,6 +56,9 @@ namespace BusPuzzle3D
                     "Level cần Humans, Cars, CarLines và WaitSlots.");
             }
             ClearLevel();
+            view = Camera.main;
+            if (!TryGetComponent<LevelScreenLayout>(out var screenLayout)) screenLayout = gameObject.AddComponent<LevelScreenLayout>();
+            screenLayout.Apply(this, view);
             WaitSlots.OnInit(data.maxSlot);
             Humans.OnInit(data);
             foreach (var lineData in data.lines)
