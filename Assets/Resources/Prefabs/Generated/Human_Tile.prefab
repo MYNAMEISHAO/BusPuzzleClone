@@ -71,11 +71,12 @@ MonoBehaviour:
   animator: {fileID: 4526577066800043696}
   human: {fileID: 1345134304940695082}
   useBakedAnimation: 1
-  bakedAnimation: {fileID: 11400000, guid: f1670a544316ccb4894bd3675e123979, type: 2}
+  bakedAnimation: {fileID: 11400000, guid: d75e25bff4119894b8b9f20350f1c650, type: 2}
   bakedFilter: {fileID: 3916464050620319991}
   bakedRenderer: {fileID: 8124110052417478725}
   sourceRenderer: {fileID: 8241033929296529463}
   animationProfile: {fileID: 11400000, guid: be40c195ecbace44c807ec93327620ea, type: 2}
+  runAnimationReferenceSpeed: 6
   idleFloatPivot: {fileID: 1950975097748381696}
   idleFloatHeight: 0.14
   idleFloatPeriod: 1.5
@@ -85,9 +86,8 @@ MonoBehaviour:
   animationSpeedSmooth: 0.1
   boardingSquash: 0.14
   finalBoardingSquash: 0.3
-  boardingAnticipationDuration: 0.1
-  finalBoardingAnticipationDuration: 0.17
-  boardingFlightDuration: 0.6
+  boardingAnticipationDuration: 0
+  finalBoardingAnticipationDuration: 0.15
   shadowRenderer: {fileID: 2945830301135046005}
   shadowHeightRange: 3
   shadowMaxScale: 1.15
@@ -151,11 +151,13 @@ MonoBehaviour:
   cachedRenderers:
   - {fileID: 8241033929296529463}
   - {fileID: 8124110052417478725}
-  slowJumpDistance: 2
-  fastJumpDistance: 3
+  boardingSlowdownDistance: 3
+  jumpDistance: 2
   slowJumpHeight: 1
   fastJumpHeight: 1.5
-  speedForMaxJump: 10
+  boardingDeceleration: 1.7
+  minimumFlightDuration: 0.15
+  maximumFlightDuration: 0.8
   boardingApproachSpeed: 3.5
   minBoardingScale: 0.85
 --- !u!114 &1264301695729296458
@@ -376,7 +378,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6285762966496593615}
-  m_Mesh: {fileID: -5966449527490665105, guid: f1670a544316ccb4894bd3675e123979, type: 2}
+  m_Mesh: {fileID: 7160366639734834985, guid: d75e25bff4119894b8b9f20350f1c650, type: 2}
 --- !u!23 &8124110052417478725
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -617,6 +619,34 @@ PrefabInstance:
     - target: {fileID: 6760129749136552256, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 178.264
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.68445086
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0.02142805
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.022805424
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.7283871
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0.223
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 3.58
+      objectReference: {fileID: 0}
+    - target: {fileID: 8357418130794147934, guid: ad5e5cd83bbec9448a25b5900ff18dcd, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: -93.555
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

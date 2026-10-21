@@ -28,6 +28,10 @@ namespace BusPuzzle3D
         [SerializeField] private SkinnedMeshRenderer sourceRenderer;
         private bool bakedActive;
         [SerializeField] private HumanAnimationProfile animationProfile;
+        [Header("Run Animation")]
+        [SerializeField, Min(.1f)]
+        [Tooltip("Tốc độ di chuyển khớp với clip Run phát ở 1x, khi Human có scale 1.")]
+        private float runAnimationReferenceSpeed = 5f;
         private readonly HumanBakedAnimationPlayer bakedPlayer = new HumanBakedAnimationPlayer();
 
 #if UNITY_EDITOR
@@ -88,14 +92,11 @@ namespace BusPuzzle3D
         [Header("Boarding Anticipation")]
         [SerializeField, Range(0f, .5f)] private float boardingSquash = .08f;
         [SerializeField, Range(0f, .5f)] private float finalBoardingSquash = .22f;
-        [Tooltip("Seconds spent taking off, while still moving forward on the ground.")]
+        [Tooltip("Seconds spent standing still and squashing before flight begins.")]
         [SerializeField, Min(0f)] private float boardingAnticipationDuration = .06f;
         [Tooltip("Seconds the final passenger stands still and squashes at the minimum jump distance before jumping.")]
         [SerializeField, Min(0f)] private float finalBoardingAnticipationDuration = .14f;
-        [Tooltip("Seconds in flight after anticipation. Total boarding time is anticipation + flight.")]
-        [SerializeField, Min(.05f)] private float boardingFlightDuration = .6f;
         internal float GetAnticipationDuration(bool final) => Mathf.Max(0f, final ? finalBoardingAnticipationDuration : boardingAnticipationDuration);
-        internal float BoardingFlightDuration => Mathf.Max(.05f, boardingFlightDuration);
 
         [Header("Boarding Shadow")]
         [SerializeField] private Renderer shadowRenderer;
@@ -155,7 +156,25 @@ namespace BusPuzzle3D
             }
             ConfigureBakedMode();
         }
+        private float GetRunAnimationRate()
+        {
+            if (currentState != VisualState.Run ||
+                human.IsBoarding ||
+                movement == null)
+                return 1f;
 
+            // Nhân vật nhỏ có bước chân ngắn hơn.
+            Vector3 scale = human.transform.lossyScale;
+            float size = Mathf.Max(.01f,
+                Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z)));
+
+            float referenceSpeed = runAnimationReferenceSpeed * size;
+
+            return Mathf.Clamp(
+                movement.ActualSpeed / referenceSpeed,
+                0f,
+                3f);
+        }
         internal void BeginBoardingShadow()
         {
             if (shadowRenderer == null || human == null) return;
@@ -347,8 +366,7 @@ namespace BusPuzzle3D
             using var profileScope = BakedMarker.Auto();
 #endif
             bakedPlayer.SetBehavior(GetBakedBehavior());
-            float targetRate = !human.IsBoarding && movement != null
-                ? Mathf.Clamp(movement.ActualSpeed / Mathf.Max(.1f, movement.MaxSpeed), .15f, 1.5f) : 1f;
+            float targetRate = GetRunAnimationRate();
             animationRate = Mathf.Lerp(animationRate, targetRate, 1f - Mathf.Exp(-dt / Mathf.Max(.01f, animationSpeedSmooth)));
             bakedPlayer.Tick(dt, animationRate, human.BoardingJumpProgress);
         }
@@ -505,14 +523,7 @@ namespace BusPuzzle3D
                 return;
             }
 
-            float targetRate =
-                currentState == VisualState.Run && !human.IsBoarding && movement != null
-                    ? Mathf.Clamp(
-                        movement.ActualSpeed /
-                        Mathf.Max(0.1f, movement.MaxSpeed),
-                        0.15f,
-                        1.5f)
-                    : 1f;
+            float targetRate = GetRunAnimationRate();
 
             float blend = 1f - Mathf.Exp(
                 -dt / Mathf.Max(0.01f, animationSpeedSmooth));

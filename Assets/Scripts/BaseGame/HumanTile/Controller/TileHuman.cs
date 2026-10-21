@@ -19,27 +19,30 @@ namespace BusPuzzle3D
         public bool IsBoarding { get; private set; }
         public bool PlayBoardingJump { get; private set; }
         internal float BoardingEntrySpeed => movement != null ? movement.ActualSpeed : 0f;
-        private float BoardingSpeedBlend => Mathf.Clamp01(BoardingEntrySpeed / Mathf.Max(.1f, speedForMaxJump));
         internal float BoardingApproachSpeed => Mathf.Max(.1f, boardingApproachSpeed);
-        internal float BoardingApproachDistance => Mathf.Lerp(Mathf.Max(.05f, slowJumpDistance), Mathf.Max(slowJumpDistance, fastJumpDistance), Mathf.Clamp01(BoardingApproachSpeed / Mathf.Max(.1f, speedForMaxJump)));
-        internal float BoardingJumpDistance => Mathf.Min(BoardingApproachDistance, Mathf.Lerp(Mathf.Max(.05f, slowJumpDistance), Mathf.Max(.05f, Mathf.Max(slowJumpDistance, fastJumpDistance)), BoardingSpeedBlend));
+
+        internal float BoardingJumpDistance => Mathf.Max(.05f, jumpDistance);
+
+        internal float BoardingSlowdownDistance => Mathf.Max(BoardingJumpDistance, boardingSlowdownDistance);
+
+        internal float BoardingDeceleration => Mathf.Max(.1f, boardingDeceleration);
+
+        // Giữ độ cao thay đổi theo tốc độ, dùng tốc độ tối đa hiện tại làm mốc.
+        private float BoardingSpeedBlend => Mathf.Clamp01(BoardingEntrySpeed / Mathf.Max(.1f, movement != null ? movement.MaxSpeed : 1f));
 
         internal bool IsWithinBoardingRange(CarMagnet magnet)
         {
-#if ENABLE_PROFILER
+        #if ENABLE_PROFILER
             using var profileScope = RangeMarker.Auto();
-#endif
-            if (!isActiveAndEnabled || IsBoarding || HasBoarded || magnet == null) return false;
+        #endif
+            if (!isActiveAndEnabled || IsBoarding || HasBoarded || magnet == null)
+                return false;
+
             Vector3 delta = transform.position - magnet.transform.position;
             delta.y = 0f;
+
             float distance = BoardingJumpDistance;
-            if (delta.sqrMagnitude > distance * distance) return false;
-            if (TargetCar != null && TargetCar == magnet.Owner && TargetCar.IsLastToStartBoarding(this))
-            {
-                distance = Mathf.Max(.05f, slowJumpDistance);
-                return delta.sqrMagnitude <= distance * distance;
-            }
-            return true;
+            return delta.sqrMagnitude <= distance * distance;
         }
         public float BoardingProgress => IsBoarding
             ? Mathf.Clamp01(boardingElapsed / Mathf.Max(.01f, boardingDuration)) : 0f;
@@ -74,19 +77,27 @@ namespace BusPuzzle3D
         private float boardingFlightDuration;
         private float boardingHeight;
         private float boardingStartSlope;
-        [Header("Boarding Jump (At Scale 1)")]
-        [SerializeField, Min(.05f), Tooltip("Khoảng bắt đầu nhảy khi chậm, nhân với scale ngang của Human.")]
-        private float slowJumpDistance = 2f;
-        [SerializeField, Min(.05f), Tooltip("Khoảng bắt đầu nhảy khi nhanh, nhân với scale ngang của Human.")]
-        private float fastJumpDistance = 4f;
-        [SerializeField, Min(0f), Tooltip("Độ cao cung nhảy khi chậm, nhân với scale dọc của Human.")]
-        private float slowJumpHeight = .5f;
-        [SerializeField, Min(0f), Tooltip("Độ cao cung nhảy khi nhanh, nhân với scale dọc của Human.")]
+        [SerializeField, Min(.1f)]
+        private float boardingSlowdownDistance = 4f;
+
+        [SerializeField, Min(.05f)]
+        private float jumpDistance = 2f;
+        [SerializeField, Min(.05f)]
+        private float slowJumpHeight = 1f;
+        [SerializeField, Min(.05f)]
         private float fastJumpHeight = 1.5f;
-        [SerializeField, Min(.1f), Tooltip("Tốc độ thực tế (world units/giây) đạt khoảng nhảy và độ cao tối đa.")]
-        private float speedForMaxJump = 8f;
-        [SerializeField, Min(.1f), Tooltip("Tốc độ mong muốn trước khi nhảy. Human phanh bằng acceleration khi gần điểm nhảy; giảm giá trị để tới gần xe hơn.")]
+        [SerializeField, Min(.1f)]
+        private float boardingDeceleration = 4f;
+
+        [SerializeField, Min(.05f)]
+        private float minimumFlightDuration = .15f;
+
+        [SerializeField, Min(.05f)]
+        private float maximumFlightDuration = .8f;
+        [SerializeField, Min(.1f)]
+        [Tooltip("Tốc độ mong muốn tối thiểu khi giảm tốc trong vùng tiếp cận xe. ORCA vẫn được phép giảm thấp hơn để tránh va chạm.")]
         private float boardingApproachSpeed = 2f;
+
         [Tooltip("Minimum size while boarding, relative to the size before jumping. 1 disables shrinking.")]
         [SerializeField, Range(0.01f, 1f)] private float minBoardingScale = .3f;
         private float boardingElapsed;
@@ -285,57 +296,103 @@ namespace BusPuzzle3D
 
         public bool BeginBoarding(CarMagnet magnet)
         {
-#if ENABLE_PROFILER
+        #if ENABLE_PROFILER
             using var profileScope = BoardBeginMarker.Auto();
-#endif
-            if (!isActiveAndEnabled) return false;
-            if (HasBoarded) return false;
-            if (IsBoarding) return false;
-            if (CurrentState != RunState) return false;
-            if (magnet == null) return false;
-            if (!magnet.isActiveAndEnabled) return false;
-            if (TargetCar == null) return false;
-            if (magnet.Owner != TargetCar) return false;
-            if (!TargetCar.IsParked) return false;
-            if (!TargetCar.HasReservation(this)) return false;
-            if (!IsWithinBoardingRange(magnet)) return false;
-            Vector3 approach = transform.position - magnet.transform.position;
-            approach.y = 0f;
-            float closeDistance = Mathf.Max(.05f, slowJumpDistance);
-            // Preserve near-door capture. Extended jumps must have a clear approach to the door.
-            if (approach.sqrMagnitude > closeDistance * closeDistance && (movement == null || !movement.CanReachBoardingApproach(magnet.transform.position))) return false;
+        #endif
+            if (!isActiveAndEnabled || HasBoarded || IsBoarding)
+                return false;
+
+            if (CurrentState != RunState)
+                return false;
+
+            if (magnet == null || !magnet.isActiveAndEnabled)
+                return false;
+
+            if (TargetCar == null ||
+                magnet.Owner != TargetCar ||
+                !TargetCar.IsParked ||
+                !TargetCar.HasReservation(this))
+                return false;
+
+            if (!IsWithinBoardingRange(magnet))
+                return false;
+
+            // Đủ khoảng cách vẫn phải có đường tiếp cận không bị Wall chắn.
+            if (movement == null) return false;
+            // Lưu tốc độ thực tế trước khi dừng movement.
             float entrySpeed = BoardingEntrySpeed;
-            float height = Mathf.Lerp(Mathf.Max(0f, slowJumpHeight), Mathf.Max(0f, Mathf.Max(slowJumpHeight, fastJumpHeight)), BoardingSpeedBlend);
-            if (movement != null)
-            {
-                movement.Stop();
-            }
+            float flightEntrySpeed = entrySpeed;
+
+            float height = Mathf.Lerp(
+                Mathf.Max(0f, slowJumpHeight),
+                Mathf.Max(0f, Mathf.Max(slowJumpHeight, fastJumpHeight)),
+                BoardingSpeedBlend);
+
             PlayBoardingJump = TargetCar.IsLastToStartBoarding(this);
-            if (PlayBoardingJump) { entrySpeed = 0f; height = Mathf.Max(0f, slowJumpHeight); }
+
+            // Human cuối vẫn dừng nhún rồi nhảy.
+            if (PlayBoardingJump)
+            {
+                entrySpeed = 0f;
+                height = Mathf.Max(0f, slowJumpHeight);
+            }
+
+            movement.Stop();
+
             IsBoarding = true;
             ChangeState(IdleState);
+
             boardingMagnet = magnet;
             boardingStart = transform.position;
             boardingScale = transform.localScale;
-            boardingAnticipationDuration = humanVisual != null ? humanVisual.GetAnticipationDuration(PlayBoardingJump) : 0f;
-            boardingFlightDuration = humanVisual != null ? humanVisual.BoardingFlightDuration : .6f;
-            boardingDuration = boardingAnticipationDuration + boardingFlightDuration;
-            boardingHeight = height;
+
+            boardingAnticipationDuration = humanVisual != null
+                ? humanVisual.GetAnticipationDuration(PlayBoardingJump)
+                : 0f;
+
             Vector3 flatDelta = magnet.Destination - boardingStart;
             flatDelta.y = 0f;
-            boardingStartSlope = flatDelta.magnitude > .0001f ? entrySpeed * boardingDuration / flatDelta.magnitude : 0f;
+            float flightDistance = flatDelta.magnitude;
+
+            float minDuration = Mathf.Max(.05f, minimumFlightDuration);
+            float maxDuration = Mathf.Max(minDuration, maximumFlightDuration);
+
+            // Tốc độ lúc bắt đầu boarding càng cao thì thời gian bay càng ngắn.
+            boardingFlightDuration = Mathf.Clamp(
+                flightDistance / Mathf.Max(.1f, flightEntrySpeed),
+                minDuration,
+                maxDuration);
+
+            boardingDuration =
+                boardingAnticipationDuration + boardingFlightDuration;
+
+            boardingHeight = height;
+            boardingStartSlope = flightDistance > .0001f
+                ? entrySpeed * boardingFlightDuration / flightDistance
+                : 0f;
+
             boardingElapsed = 0f;
             humanVisual?.BeginBoardingShadow();
+
             CacheReferences();
             boardingColliders = cachedColliders;
-            colliderWasEnabled = new bool[boardingColliders.Length];
+
+            // Tái sử dụng bộ nhớ khi Human được lấy lại từ pool.
+            if (colliderWasEnabled == null ||
+                colliderWasEnabled.Length != boardingColliders.Length)
+            {
+                colliderWasEnabled = new bool[boardingColliders.Length];
+            }
+
             for (int i = 0; i < boardingColliders.Length; i++)
             {
-                if (boardingColliders[i] == null) continue;
+                if (boardingColliders[i] == null)
+                    continue;
 
                 colliderWasEnabled[i] = boardingColliders[i].enabled;
                 boardingColliders[i].enabled = false;
             }
+
             return true;
         }
 
@@ -355,7 +412,7 @@ namespace BusPuzzle3D
             float flight = BoardingJumpProgress;
             float blend = Mathf.SmoothStep(0f, 1f, flight);
             // The final passenger pauses at the minimum jump distance; others keep forward momentum.
-            float travel = PlayBoardingJump ? flight : t;
+            float travel = flight;
             Vector3 position = Vector3.Lerp(boardingStart, boardingMagnet.Destination, BoardingTravelBlend(travel, boardingStartSlope));
             position.y = Mathf.Lerp(boardingStart.y, boardingMagnet.Destination.y, blend);
             float height = Mathf.Sin(flight * Mathf.PI) * boardingHeight;

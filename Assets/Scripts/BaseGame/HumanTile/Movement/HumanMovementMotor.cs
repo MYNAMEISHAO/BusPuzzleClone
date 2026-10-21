@@ -111,20 +111,31 @@ namespace BusPuzzle3D
             // Góc càng lớn càng giảm tốc, tối đa turnSlowAmount.
             float slowFactor = Mathf.InverseLerp(smallTurnAngle, 90f, angle);
             float targetSpeed = EffectiveMaxSpeed * (1f - turnSlowAmount * slowFactor);
-            if (context.PathGuide.IsMovingDirectlyToCar && context.Target != null)
+            bool inBoardingZone = false;
+            if (context.PathGuide.IsMovingDirectlyToCar &&
+                context.Target != null)
             {
                 Vector3 toCar = context.Target.ApproachPosition - Position;
                 toCar.y = 0f;
-                float remaining = Mathf.Max(0f, toCar.magnitude - context.Human.BoardingApproachDistance);
-                float arrivalSpeed = Mathf.Min(targetSpeed, context.Human.BoardingApproachSpeed);
-                float brakingSpeed = Mathf.Sqrt(arrivalSpeed * arrivalSpeed + 2f * EffectiveAcceleration * remaining);
-                targetSpeed = Mathf.Min(targetSpeed, brakingSpeed);
-            }
 
+                float range = context.Human.BoardingSlowdownDistance;
+                inBoardingZone = toCar.sqrMagnitude <= range * range;
+            }
+            float speedChangeRate = EffectiveAcceleration;
+            if (inBoardingZone)
+            {
+                // Không cần đạt tốc độ này mới được nhảy.
+                targetSpeed = Mathf.Min(
+                    targetSpeed,
+                    context.Human.BoardingApproachSpeed);
+
+                if (preferredSpeed > targetSpeed)
+                    speedChangeRate = context.Human.BoardingDeceleration;
+            }
             preferredSpeed = Mathf.MoveTowards(
                 preferredSpeed,
                 targetSpeed,
-                EffectiveAcceleration * dt);
+                speedChangeRate * dt);
 
             Vector3 nextDirection = desiredDirection;
 
