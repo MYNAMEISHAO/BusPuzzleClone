@@ -3,16 +3,18 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public class CarLocalMovement : MonoBehaviour
+    public partial class CarLocalMovement : MonoBehaviour
     {
         [Header("Tốc độ tối đa")]
         public float queueSpeed = 10f;
+
         public float parkingSpeed = 8f;
 
         [Header("Tăng tốc")]
         [Min(.01f)]
         [Tooltip("Mức tăng tốc mỗi giây, dùng chung cho các trạng thái di chuyển.")]
         public float acceleration = 12f;
+
         [Min(.01f), Tooltip("Gia tốc riêng khi lùi ra khỏi slot.")]
         public float reverseAcceleration = 6f;
 
@@ -34,30 +36,43 @@ namespace BusPuzzle3D
 
         [Header("Rời bãi")]
         public float pullOutDistance = 2.5f;
+
         [Min(0f), Tooltip("Biên độ random cộng/trừ vào khoảng lùi, lấy một lần khi rời slot. 0 để tắt.")]
         public float pullOutDistanceRandom = .15f;
+
         [Min(0f), Tooltip("Quãng lùi thẳng thêm sau khi xe quay đủ góc, trước khi dừng. 0 để tắt.")]
         public float pullOutStraightDistance = .35f;
+
         public float pullOutSpeed = 8f;
+
         [Min(.01f), Tooltip("Thời gian phanh cuối đoạn lùi. Quãng lùi ngắn tự rút thời gian phanh để giữ đoạn phanh trong 20% quãng đường cuối.")]
         public float pullOutBrakeDuration = .12f;
+
         public float driveAwaySpeed = 20f;
 
         [Tooltip("90 = Rẽ phải, -90 = Rẽ trái")]
         public float turnAngle = -90f;
 
         private EffectManager effects;
+
         private Vector3 previousPosition;
+
         private ICarMoveState currentState;
 
         private bool blockMovementActive;
+
         private Vector3 blockOrigin;
+
         private Vector3 blockDirection;
 
         public WaitSlot TargetSlot { get; set; }
+
         public Vector3 TargetLocalPosition { get; set; }
+
         public Action OnArrivalCallback { get; set; }
+
         public Action OnDriveAwayDone { get; set; }
+
         public Car OwnerCar { get; private set; }
 
         public void Initialize(Car owner)
@@ -121,168 +136,5 @@ namespace BusPuzzle3D
             return acceleratingDistance + constantDistance;
         }
 
-        public void MoveInQueue(Vector3 localPos)
-        {
-            if (currentState is CarMovingToSlotState ||
-                currentState is CarDrivingAwayState)
-            {
-                return;
-            }
-
-            blockMovementActive = false;
-            OwnerCar?.Visual?.StopBlockForMovement();
-
-            TargetLocalPosition = localPos;
-            ChangeState(new CarInQueueState());
-        }
-
-        public void MoveTo(WaitSlot slot, Action onArrival)
-        {
-            blockMovementActive = false;
-            TargetSlot = slot;
-            OnArrivalCallback = onArrival;
-            ChangeState(new CarMovingToSlotState());
-        }
-
-        public void DriveAway(Action onComplete)
-        {
-            blockMovementActive = false;
-            OnDriveAwayDone = onComplete;
-            ChangeState(new CarDrivingAwayState());
-        }
-
-        public void Bump()
-        {
-            if (currentState is CarMovingToSlotState ||
-                currentState is CarDrivingAwayState)
-            {
-                return;
-            }
-
-            OwnerCar?.Visual?.Block();
-        }
-
-        public void BeginBlockMovement()
-        {
-            ResetSpeed();
-
-            blockOrigin = transform.localPosition;
-            blockDirection = transform.localRotation * Vector3.forward;
-            blockMovementActive = true;
-        }
-
-        public void ApplyBlockMovement(float distance)
-        {
-            if (blockMovementActive)
-            {
-                transform.localPosition = blockOrigin + blockDirection * distance;
-            }
-        }
-
-        public void EndBlockMovement()
-        {
-            if (!blockMovementActive)
-                return;
-
-            transform.localPosition = blockOrigin;
-            blockMovementActive = false;
-            ResetSpeed();
-        }
-
-        private void Update()
-        {
-            Vector3 previousForward = transform.forward;
-
-            if (!blockMovementActive)
-                currentState?.UpdateState(this);
-
-            bool driving = currentState is CarInQueueState || currentState is CarMovingToSlotState || currentState is CarDrivingAwayState;
-
-            OwnerCar?.Visual?.UpdateTurnLean( Vector3.SignedAngle( previousForward, transform.forward, Vector3.up), driving);
-
-            bool moving = isActiveAndEnabled && driving && (transform.position - previousPosition).sqrMagnitude > .0000001f;
-
-            if (effects != null)
-            {
-                effects.SetCarMoving( transform, OwnerCar != null ? OwnerCar.SmokePoint : null, moving);
-            }
-
-            previousPosition = transform.position;
-        }
-        public void StopForPool()
-        {
-            blockMovementActive = false;
-
-            OnArrivalCallback = null;
-            OnDriveAwayDone = null;
-
-            ChangeState(null);
-
-            TargetSlot = null;
-            TargetLocalPosition = Vector3.zero;
-            ResetSpeed();
-
-            if (effects != null)
-                effects.StopCarSmoke(transform);
-        }
-        private void OnDisable()
-        {
-            StopForPool();
-        }
-
-        public Vector3 LimitQueuePosition(Vector3 wanted)
-        {
-            CarLine line = OwnerCar != null ? OwnerCar.Line : null;
-
-            if (line == null || wanted.z <= transform.localPosition.z)
-                return wanted;
-
-            int index = line.Cars.IndexOf(OwnerCar);
-            if (index <= 0)
-                return wanted;
-
-            Car ahead = line.Cars[index - 1];
-            if (ahead == null || ahead.Line != line)
-                return wanted;
-
-            BoxCollider ownBody = OwnerCar.QueueBody;
-            BoxCollider frontBody = ahead.QueueBody;
-            float limit;
-
-            if (ownBody != null && frontBody != null)
-            {
-                float ownFront = ProjectBoxEdge(ownBody, line.transform, true) - transform.localPosition.z;
-
-                float frontRear = ProjectBoxEdge(frontBody, line.transform, false);
-
-                limit = frontRear - ownFront - .01f;
-            }
-            else
-            {
-                limit = ahead.transform.localPosition.z - line.CarSpacing;
-            }
-
-            wanted.z = Mathf.Min( wanted.z, Mathf.Max(transform.localPosition.z, limit));
-
-            return wanted;
-        }
-
-        private static float ProjectBoxEdge(
-            BoxCollider box,
-            Transform line,
-            bool front)
-        {
-            Vector3 half = box.size * .5f;
-
-            float center = line.InverseTransformPoint( box.transform.TransformPoint(box.center)).z;
-
-            float radius =
-                Mathf.Abs(line.InverseTransformVector(
-                    box.transform.TransformVector(
-                        Vector3.right * half.x)).z) +
-                Mathf.Abs(line.InverseTransformVector( box.transform.TransformVector( Vector3.up * half.y)).z) + Mathf.Abs(line.InverseTransformVector( box.transform.TransformVector( Vector3.forward * half.z)).z);
-
-            return center + (front ? radius : -radius);
-        }
     }
 }
