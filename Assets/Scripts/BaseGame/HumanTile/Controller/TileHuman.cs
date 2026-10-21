@@ -5,6 +5,12 @@ namespace BusPuzzle3D
 {
     public class TileHuman : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker RangeMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.CheckRange");
+        private static readonly Unity.Profiling.ProfilerMarker BoardBeginMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Begin");
+        private static readonly Unity.Profiling.ProfilerMarker BoardTickMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Tick");
+        private static readonly Unity.Profiling.ProfilerMarker BoardCompleteMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Complete");
+#endif
         public int x { get; private set; }
         public int y { get; private set; }
         public int color { get; private set; }
@@ -18,6 +24,9 @@ namespace BusPuzzle3D
 
         internal bool IsWithinBoardingRange(CarMagnet magnet)
         {
+#if ENABLE_PROFILER
+            using var profileScope = RangeMarker.Auto();
+#endif
             if (!isActiveAndEnabled || IsBoarding || HasBoarded || magnet == null) return false;
             Vector3 delta = transform.position - magnet.transform.position;
             delta.y = 0f;
@@ -272,6 +281,9 @@ namespace BusPuzzle3D
 
         public bool BeginBoarding(CarMagnet magnet)
         {
+#if ENABLE_PROFILER
+            using var profileScope = BoardBeginMarker.Auto();
+#endif
             if (!isActiveAndEnabled) return false;
             if (HasBoarded) return false;
             if (IsBoarding) return false;
@@ -325,6 +337,9 @@ namespace BusPuzzle3D
 
         private void TickBoarding(float deltaTime)
         {
+#if ENABLE_PROFILER
+            using var profileScope = BoardTickMarker.Auto();
+#endif
             if (!CanContinueBoarding())
             {
                 CancelBoarding();
@@ -367,6 +382,9 @@ namespace BusPuzzle3D
 
         private void CompleteBoarding()
         {
+#if ENABLE_PROFILER
+            using var profileScope = BoardCompleteMarker.Auto();
+#endif
             Car car = TargetCar;
             if (!car.TryBoard(this))
             {

@@ -5,6 +5,10 @@ namespace BusPuzzle3D
     [DisallowMultipleComponent]
     public sealed class HumanMovementMotor : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker PreferredMarker = new Unity.Profiling.ProfilerMarker("Human.Movement.PreferredVelocity");
+        private static readonly Unity.Profiling.ProfilerMarker TurnMarker = new Unity.Profiling.ProfilerMarker("Human.Movement.TurnClearance");
+#endif
         [Min(.1f)] public float maxSpeed = 5f;
 
         [Min(.1f), Tooltip("Tốc độ tối đa khi đường tới xe thông thoáng. Vẫn tăng dần bằng acceleration và giảm theo góc cua.")]
@@ -69,6 +73,9 @@ namespace BusPuzzle3D
 
         internal Vector3 BuildPreferredVelocity(Vector3 desiredDirection, float waypointDistance, float dt)
         {
+#if ENABLE_PROFILER
+            using var profileScope = PreferredMarker.Auto();
+#endif
             desiredDirection.y = 0f;
 
             if (dt <= 0f || desiredDirection.sqrMagnitude < .000001f)
@@ -131,6 +138,9 @@ namespace BusPuzzle3D
 
         private bool HasRoomForTurn(Vector3 direction, float speed, float waypointDistance, float dt)
         {
+#if ENABLE_PROFILER
+            using var profileScope = TurnMarker.Auto();
+#endif
             var grid = context.Human.Owner?.NavigationGrid;
             if (grid == null) return false;
 

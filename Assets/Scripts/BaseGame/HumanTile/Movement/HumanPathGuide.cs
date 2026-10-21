@@ -7,6 +7,9 @@ namespace BusPuzzle3D
     [DisallowMultipleComponent]
     public sealed class HumanPathGuide : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker DirectionMarker = new Unity.Profiling.ProfilerMarker("Human.Path.DesiredDirection");
+#endif
         [Header("Flow Field Refresh")]
         [SerializeField, Min(.02f)] private float flowRefreshCooldown = .1f;
 
@@ -18,7 +21,9 @@ namespace BusPuzzle3D
         private const float DensityThreshold = .6f;
         private float nextDensityCheck;
 
-        // private static readonly Unity.Profiling.ProfilerMarker DensityMarker = new Unity.Profiling.ProfilerMarker("Human.Path.DensityCheck");
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker DensityMarker = new Unity.Profiling.ProfilerMarker("Human.Path.DensityCheck");
+#endif
 
         private HumanMovementContext context;
         private readonly HumanCongestionRoute congestion = new HumanCongestionRoute();
@@ -69,6 +74,9 @@ namespace BusPuzzle3D
 
         public Vector3 GetDesiredDirection()
         {
+#if ENABLE_PROFILER
+            using var profileScope = DirectionMarker.Auto();
+#endif
             if (context == null || context.Human == null || context.Target == null || context.Human.Owner?.NavigationGrid == null) return Vector3.zero;
             Vector3 position = context.Motor.Position;
             Vector3 target = context.Target.ApproachPosition;
@@ -261,7 +269,9 @@ namespace BusPuzzle3D
 
         private bool IsDenseAhead(HumanCrowdDensity density, Vector3 position, Vector3 target, out Vector3 crowdedStep)
         {
-            // using var marker = DensityMarker.Auto();
+#if ENABLE_PROFILER
+            using var marker = DensityMarker.Auto();
+#endif
 
             crowdedStep = flowTarget;
             if (!routeTargetValid) return false;

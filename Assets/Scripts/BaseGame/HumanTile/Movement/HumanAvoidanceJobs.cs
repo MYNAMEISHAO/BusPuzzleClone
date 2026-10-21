@@ -10,6 +10,12 @@ namespace BusPuzzle3D
 {
     public sealed class HumanAvoidanceJobs : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker NarrowMarker = new Unity.Profiling.ProfilerMarker("Human.ORCA.Capture.NarrowPassage");
+        private static readonly Unity.Profiling.ProfilerMarker WallCollectMarker = new Unity.Profiling.ProfilerMarker("Human.ORCA.Capture.CollectWalls");
+        private static readonly Unity.Profiling.ProfilerMarker WallCheckMarker = new Unity.Profiling.ProfilerMarker("Human.ORCA.Capture.CheckBlocked");
+        private static readonly Unity.Profiling.ProfilerMarker WriteRequestMarker = new Unity.Profiling.ProfilerMarker("Human.ORCA.Capture.WriteRequest");
+#endif
         private const int NeighbourCapacity = 32;
 
         internal struct Request
@@ -34,15 +40,33 @@ namespace BusPuzzle3D
         }
 
         private static HumanAvoidanceJobs instance;
-        // private static readonly ProfilerMarker Marker = new ProfilerMarker("Human.ORCA.Batch");
-        // private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
-        // private static readonly ProfilerMarker PairMarker = new ProfilerMarker("Human.ORCA.GridPairWeights");
-        // private static readonly ProfilerMarker BuffersMarker = new ProfilerMarker("Human.ORCA.PrepareBuffers");
-        // private static readonly ProfilerMarker CaptureMarker = new ProfilerMarker("Human.ORCA.CaptureRequests");
-        // private static readonly ProfilerMarker NeighboursMarker = new ProfilerMarker("Human.ORCA.CollectNeighbours");
-        // private static readonly ProfilerMarker ScheduleMarker = new ProfilerMarker("Human.ORCA.Schedule");
-        // private static readonly ProfilerMarker CompleteMarker = new ProfilerMarker("Human.ORCA.Complete");
-        // private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.ORCA.ApplyResults");
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker Marker = new ProfilerMarker("Human.ORCA.Batch");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker RouteMarker = new ProfilerMarker("Human.Path.CongestionRoutes");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker PairMarker = new ProfilerMarker("Human.ORCA.GridPairWeights");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker BuffersMarker = new ProfilerMarker("Human.ORCA.PrepareBuffers");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker CaptureMarker = new ProfilerMarker("Human.ORCA.CaptureRequests");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker NeighboursMarker = new ProfilerMarker("Human.ORCA.CollectNeighbours");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker ScheduleMarker = new ProfilerMarker("Human.ORCA.Schedule");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker CompleteMarker = new ProfilerMarker("Human.ORCA.Complete");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker ApplyMarker = new ProfilerMarker("Human.ORCA.ApplyResults");
+#endif
 
         private readonly List<Pending> pending = new List<Pending>(128);
         private readonly List<HumanNeighbourGrid.Neighbour> neighbours = new List<HumanNeighbourGrid.Neighbour>(64);
@@ -92,12 +116,16 @@ namespace BusPuzzle3D
         private void Process()
         {
             if (pending.Count == 0) return;
-            // using var marker = Marker.Auto();
+#if ENABLE_PROFILER
+            using var marker = Marker.Auto();
+#endif
             JobHandle handle = default;
 
             try
             {
-                // using (BuffersMarker.Auto())
+#if ENABLE_PROFILER
+                using (BuffersMarker.Auto())
+#endif
                 {
                     Ensure(ref requests, pending.Count);
                     Ensure(ref results, pending.Count);
@@ -105,12 +133,16 @@ namespace BusPuzzle3D
                     Ensure(ref pairWeights, pending.Count * NeighbourCapacity);
                 }
 
-                // using (CaptureMarker.Auto())
+#if ENABLE_PROFILER
+                using (CaptureMarker.Auto())
+#endif
                 {
                     CaptureRequests();
                 }
 
-                // using (NeighboursMarker.Auto())
+#if ENABLE_PROFILER
+                using (NeighboursMarker.Auto())
+#endif
                 {
                     CollectNeighbours();
                 }
@@ -119,17 +151,23 @@ namespace BusPuzzle3D
                 PrepareRoutes();
                 PrepareGridPairWeights();
 
-                // using (ScheduleMarker.Auto())
+#if ENABLE_PROFILER
+                using (ScheduleMarker.Auto())
+#endif
                 {
                     handle = new OrcaJob { Requests = requests, Neighbours = points, PairWeights = pairWeights, Results = results }.Schedule(pending.Count, 16);
                 }
 
-                // using (CompleteMarker.Auto())
+#if ENABLE_PROFILER
+                using (CompleteMarker.Auto())
+#endif
                 {
                     handle.Complete();
                 }
 
-                // using (ApplyMarker.Auto())
+#if ENABLE_PROFILER
+                using (ApplyMarker.Auto())
+#endif
                 {
                     for (int i = 0; i < pending.Count; i++)
                     {
@@ -157,7 +195,11 @@ namespace BusPuzzle3D
                 var c = item.Context;
                 float2 preferred = Flat(item.Preferred);
 
-                bool narrow = c.PathGuide.IsNarrowPassage(item.Preferred);
+                bool narrow;
+#if ENABLE_PROFILER
+                using (NarrowMarker.Auto())
+#endif
+                narrow = c.PathGuide.IsNarrowPassage(item.Preferred);
                 bool stuck = item.Movement != null && item.Movement.BypassOrcaWhileStuck;
                 bool bypassOrca = narrow || stuck;
 
@@ -166,8 +208,14 @@ namespace BusPuzzle3D
                 // Chỉ dựng ràng buộc Wall khi Human thực sự dùng ORCA.
                 if (!bypassOrca)
                 {
+#if ENABLE_PROFILER
+                    using (WallCollectMarker.Auto())
+#endif
                     walls = c.Sensor.CollectWallConstraints(item.DeltaTime);
 
+#if ENABLE_PROFILER
+                    using (WallCheckMarker.Auto())
+#endif
                     for (int j = 0; j < walls.Length; j++)
                     {
                         if (HumanOrcaMath.Det(walls[j].Direction, walls[j].Point - preferred) <= .0001f) continue;
@@ -176,6 +224,9 @@ namespace BusPuzzle3D
                     }
                 }
 
+#if ENABLE_PROFILER
+                using var writeScope = WriteRequestMarker.Auto();
+#endif
                 var agent = new HumanOrcaMath.Agent { Position = Flat(c.Transform.position), Velocity = Flat(c.Motor.Velocity), Radius = c.Sensor.AgentRadius, Id = c.HumanId, SnapshotIndex = i };
                 requests[i] = new Request
                 {
@@ -251,7 +302,9 @@ namespace BusPuzzle3D
 
         private void PrepareRoutes()
         {
-            // using var marker = RouteMarker.Auto();
+#if ENABLE_PROFILER
+            using var marker = RouteMarker.Auto();
+#endif
 
             if (routeBudgetFrame != Time.frameCount)
             {
@@ -288,7 +341,9 @@ namespace BusPuzzle3D
 
         private void PrepareGridPairWeights()
         {
-            // using var marker = PairMarker.Auto();
+#if ENABLE_PROFILER
+            using var marker = PairMarker.Auto();
+#endif
 
             neighbourSlots.Clear();
             for (int i = 0; i < pending.Count; i++)

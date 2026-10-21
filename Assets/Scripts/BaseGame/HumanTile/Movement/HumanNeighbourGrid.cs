@@ -6,6 +6,12 @@ namespace BusPuzzle3D
     // One reusable position snapshot per physics tick, shared by all avoidance scans.
     internal static class HumanNeighbourGrid
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker SnapshotMarker = new Unity.Profiling.ProfilerMarker("Human.Neighbours.RebuildSnapshot");
+#endif
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker QueryMarker = new Unity.Profiling.ProfilerMarker("Human.Neighbours.Query");
+#endif
         internal struct Neighbour
         {
             public TileHuman Human;
@@ -36,9 +42,15 @@ namespace BusPuzzle3D
         private static Vector2Int Cell(Vector3 position) => new Vector2Int(Mathf.FloorToInt(position.x / CellSize), Mathf.FloorToInt(position.z / CellSize));
         internal static void Collect(Vector3 origin, float radius, int mask, List<Neighbour> result)
         {
+#if ENABLE_PROFILER
+            using var profileScope = QueryMarker.Auto();
+#endif
             result.Clear();
             if (snapshotTime != Time.fixedTimeAsDouble)
             {
+#if ENABLE_PROFILER
+                using var snapshotScope = SnapshotMarker.Auto();
+#endif
                 foreach (var list in cells.Values) { list.Clear(); spareLists.Push(list); }
                 cells.Clear();
                 foreach (var sensor in sensors)

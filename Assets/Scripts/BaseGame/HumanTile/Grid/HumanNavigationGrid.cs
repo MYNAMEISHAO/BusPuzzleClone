@@ -21,6 +21,7 @@ namespace BusPuzzle3D
         public RectInt Bounds { get; private set; }
         public int Version { get; private set; }
         public int BlockingVersion { get; private set; }
+        internal event System.Action<Vector2Int> HumanCellOpened;
         public float WorldCellSize => Mathf.Min(root.TransformVector(Vector3.right * cellSize.x).magnitude,
             root.TransformVector(Vector3.forward * cellSize.y).magnitude);
         internal HumanGridWallQuery WallQuery { get; }
@@ -114,6 +115,7 @@ namespace BusPuzzle3D
             }
 
             Version++;
+            if (existed && !walls.ContainsKey(previous)) HumanCellOpened?.Invoke(previous);
             return true;
         }
 

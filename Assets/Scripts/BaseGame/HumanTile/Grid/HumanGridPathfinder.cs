@@ -5,7 +5,10 @@ namespace BusPuzzle3D
 {
     public sealed class HumanGridPathfinder
     {
-        // private static readonly Unity.Profiling.ProfilerMarker FieldMarker = new Unity.Profiling.ProfilerMarker("Human.Path.FlowField");
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker FieldMarker = new Unity.Profiling.ProfilerMarker("Human.Path.FlowField");
+        private static readonly Unity.Profiling.ProfilerMarker RelaxMarker = new Unity.Profiling.ProfilerMarker("Human.Path.FlowField.Incremental");
+#endif
         private static readonly Vector2Int[] Directions = { Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up };
         private static readonly Vector2Int[] EightDirections = {
             Vector2Int.down, Vector2Int.left, Vector2Int.right, Vector2Int.up,
@@ -46,6 +49,10 @@ namespace BusPuzzle3D
         private readonly Dictionary<Vector2Int, IntegrationField> reachableByGoal = new Dictionary<Vector2Int, IntegrationField>();
         private readonly Stack<IntegrationField> spareReachable = new Stack<IntegrationField>();
         private int reachableVersion = -1;
+        private int reachableBlockingVersion = -1;
+        private readonly HashSet<Vector2Int> openedCells = new HashSet<Vector2Int>();
+        private bool[] queued = System.Array.Empty<bool>();
+        private int relaxHead, relaxTail, relaxCount;
         private RectInt reachableBounds;
         private int[] frontier = System.Array.Empty<int>();
         // Lazy shared topology: 0 = unknown; walkability 1 = blocked, 2 = open.
@@ -57,6 +64,13 @@ namespace BusPuzzle3D
         public HumanGridPathfinder(HumanNavigationGrid grid)
         {
             this.grid = grid;
+            // Grid and pathfinder share the level lifetime; no static subscription survives reset.
+            grid.HumanCellOpened += OnHumanCellOpened;
+        }
+
+        private void OnHumanCellOpened(Vector2Int cell)
+        {
+            if (reachableByGoal.Count > 0) openedCells.Add(cell);
         }
 
         // Kiểm tra xem đám đông có đường ra không (Giữ nguyên logic cũ)
@@ -95,15 +109,18 @@ namespace BusPuzzle3D
 
         private IntegrationField GetIntegrationField(Vector2Int goal)
         {
-            if (reachableVersion != grid.Version || !reachableBounds.Equals(grid.Bounds))
+            if (reachableBlockingVersion != grid.BlockingVersion || !reachableBounds.Equals(grid.Bounds))
             {
                 RecycleReachable();
+                openedCells.Clear();
                 reachableVersion = grid.Version;
+                reachableBlockingVersion = grid.BlockingVersion;
                 reachableBounds = grid.Bounds;
                 int count = checked(reachableBounds.width * reachableBounds.height);
                 if (frontier.Length < count)
                 {
                     frontier = new int[count];
+                    queued = new bool[count];
                     walkability = new byte[count];
                     edges = new byte[count];
                 }
@@ -113,8 +130,15 @@ namespace BusPuzzle3D
                     System.Array.Clear(edges, 0, count);
                 }
             }
+            else if (reachableVersion != grid.Version)
+            {
+                UpdateOpenedCells();
+                reachableVersion = grid.Version;
+            }
             if (reachableByGoal.TryGetValue(goal, out IntegrationField reachable)) return reachable;
-            // using var measure = FieldMarker.Auto();
+#if ENABLE_PROFILER
+            using var measure = FieldMarker.Auto();
+#endif
             if (reachableByGoal.Count >= 256) RecycleReachable();
             reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new IntegrationField();
             reachable.Reset(reachableBounds);
@@ -151,6 +175,79 @@ namespace BusPuzzle3D
             }
             reachableByGoal.Add(goal, reachable);
             return reachable;
+        }
+
+        // Only deletions of Human walls reach this path. Additions/static changes rebuild above.
+        private void UpdateOpenedCells()
+        {
+            if (openedCells.Count == 0) return;
+#if ENABLE_PROFILER
+            using var measure = RelaxMarker.Auto();
+#endif
+            int width = reachableBounds.width;
+            foreach (var cell in openedCells)
+                if (reachableBounds.Contains(cell)) walkability[FlatIndex(cell)] = (byte)(grid.IsWalkable(cell, null) ? 2 : 1);
+
+            foreach (var field in reachableByGoal.Values)
+            {
+                relaxHead = relaxTail = relaxCount = 0;
+                // Seed from reachable predecessors. Other newly opened cells will be reached by propagation.
+                foreach (var cell in openedCells)
+                {
+                    if (!reachableBounds.Contains(cell)) continue;
+                    int index = FlatIndex(cell);
+                    if (walkability[index] != 2) continue;
+                    int best = field.Has(index) ? field.Distances[index] : int.MaxValue;
+                    for (int d = 0; d < Directions.Length; d++)
+                    {
+                        Vector2Int previous = cell - Directions[d];
+                        if (!field.TryGetValue(previous, out int cost)) continue;
+                        if (cost + 1 < best && CanCrossEdge(FlatIndex(previous), previous, d)) best = cost + 1;
+                    }
+                    if (best == int.MaxValue) continue;
+                    field.Set(index, best);
+                    EnqueueRelaxation(index);
+                }
+                while (relaxCount > 0)
+                {
+                    int current = frontier[relaxHead];
+                    relaxHead = (relaxHead + 1) % frontier.Length;
+                    relaxCount--;
+                    queued[current] = false;
+                    Vector2Int cell = new Vector2Int(current % width + reachableBounds.xMin, current / width + reachableBounds.yMin);
+                    int cost = field.Distances[current] + 1;
+                    for (int d = 0; d < Directions.Length; d++)
+                    {
+                        Vector2Int nextCell = cell + Directions[d];
+                        if (!reachableBounds.Contains(nextCell)) continue;
+                        int next = FlatIndex(nextCell);
+                        if (field.Has(next) && field.Distances[next] <= cost) continue;
+                        if (walkability[next] == 0) walkability[next] = (byte)(grid.IsWalkable(nextCell, null) ? 2 : 1);
+                        if (walkability[next] != 2 || !CanCrossEdge(current, cell, d)) continue;
+                        field.Set(next, cost);
+                        EnqueueRelaxation(next);
+                    }
+                }
+            }
+            openedCells.Clear();
+        }
+
+        private int FlatIndex(Vector2Int cell) => (cell.y - reachableBounds.yMin) * reachableBounds.width + cell.x - reachableBounds.xMin;
+
+        private bool CanCrossEdge(int index, Vector2Int cell, int direction)
+        {
+            int bit = 1 << direction, tested = bit << 4;
+            if ((edges[index] & tested) == 0) edges[index] |= (byte)(tested | (grid.FastCanCrossStaticEdge(cell, Directions[direction]) ? bit : 0));
+            return (edges[index] & bit) != 0;
+        }
+
+        private void EnqueueRelaxation(int index)
+        {
+            if (queued[index]) return;
+            queued[index] = true;
+            frontier[relaxTail] = index;
+            relaxTail = (relaxTail + 1) % frontier.Length;
+            relaxCount++;
         }
 
         // BƯỚC 2: Truy xuất Vector Field (Hướng Đi Mũi Tên)

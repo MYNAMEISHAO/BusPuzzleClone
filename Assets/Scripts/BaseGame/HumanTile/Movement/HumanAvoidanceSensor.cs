@@ -5,6 +5,9 @@ namespace BusPuzzle3D
     [DisallowMultipleComponent]
     public sealed class HumanAvoidanceSensor : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker StepMarker = new Unity.Profiling.ProfilerMarker("Human.Movement.AllowedDistance");
+#endif
         [Min(.01f)] public float probeRadius = .18f;
         [Min(0f)] public float collisionSkin = .03f;
         public LayerMask humanMask;
@@ -66,6 +69,9 @@ namespace BusPuzzle3D
 
         public float GetAllowedDistance(Vector3 direction, float wantedDistance)
         {
+#if ENABLE_PROFILER
+            using var profileScope = StepMarker.Auto();
+#endif
             if (wantedDistance <= 0f) return 0f;
             var grid = context.Human.Owner?.NavigationGrid;
             if (grid == null) return 0f;
