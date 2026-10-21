@@ -72,6 +72,34 @@ namespace BusPuzzle3D
             if (selectedHuman != null) selectedHuman.SelectAsYou();
         }
 
+        internal void PrepareNavigationBounds(Level level)
+        {
+            if (NavigationGrid == null) return;
+            float reach = NavigationGrid.WorldCellSize * navigationPadding;
+            foreach (var car in level.Cars.Cars)
+                if (car != null && car.magnet != null) reach = Mathf.Max(reach, (car.ApproachPosition - car.transform.position).magnitude + NavigationGrid.WorldCellSize * navigationPadding);
+            foreach (var slot in level.WaitSlots.Slots)
+            {
+                if (slot == null) continue;
+                for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                    NavigationGrid.Include(slot.transform.position + new Vector3(x * reach, 0f, z * reach));
+            }
+        }
+
+        internal void PrepareNavigationStep()
+        {
+            if (NavigationGrid == null || Pathfinder == null) return;
+            // Include every query endpoint before any Human reads its field.
+            foreach (var human in running)
+            {
+                if (human == null || human.IsBoarding || human.HasBoarded) continue;
+                NavigationGrid.Include(human.transform.position);
+                if (human.TargetCar != null) NavigationGrid.Include(human.TargetCar.ApproachPosition);
+            }
+            Pathfinder.SynchronizeChanges();
+        }
+
         public void ClearHumans()
         {
             isClearing = true;

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BusPuzzle3D
@@ -6,6 +6,11 @@ namespace BusPuzzle3D
     [DefaultExecutionOrder(100)]
     public sealed class HumanUpdateManager : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker SimulationMarker = new Unity.Profiling.ProfilerMarker("Human.Update.SimulationTick");
+        private static readonly Unity.Profiling.ProfilerMarker RegistryMarker = new Unity.Profiling.ProfilerMarker("Human.Update.CaptureRegistry");
+        private static readonly Unity.Profiling.ProfilerMarker VisualsMarker = new Unity.Profiling.ProfilerMarker("Human.Update.Visuals");
+#endif
         // Generation checks make removal, pooling and re-registration during a tick safe.
         private sealed class Registry<T> where T : Object
         {
@@ -25,6 +30,10 @@ namespace BusPuzzle3D
         }
 
         private static HumanUpdateManager instance;
+        private readonly HashSet<TileHumanContainer> navigationOwners = new HashSet<TileHumanContainer>();
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker NavigationMarker = new Unity.Profiling.ProfilerMarker("Human.Path.PrepareSharedFields");
+#endif
         private readonly Registry<TileHuman> simulation = new Registry<TileHuman>();
         private readonly Registry<HumanVisual> visuals = new Registry<HumanVisual>();
         private readonly Registry<HumanVisual> awakeVisuals = new Registry<HumanVisual>();
@@ -91,7 +100,24 @@ namespace BusPuzzle3D
         private void FixedUpdate()
         {
             currentRouteGroup = (currentRouteGroup + 1) % RouteGroupCount;
-            var humans = simulation.Capture();
+            List<KeyValuePair<TileHuman, int>> humans;
+#if ENABLE_PROFILER
+            using (RegistryMarker.Auto())
+#endif
+            humans = simulation.Capture();
+#if ENABLE_PROFILER
+            using (NavigationMarker.Auto())
+#endif
+            {
+                navigationOwners.Clear();
+                foreach (var item in humans)
+                    if (simulation.Valid(item) && item.Key.Owner != null) navigationOwners.Add(item.Key.Owner);
+                foreach (var owner in navigationOwners) owner.PrepareNavigationStep();
+                navigationOwners.Clear();
+            }
+#if ENABLE_PROFILER
+            using (SimulationMarker.Auto())
+#endif
             foreach (var item in humans)
             {
                 if (simulation.Valid(item)) item.Key.ManualFixedUpdate();
@@ -102,6 +128,9 @@ namespace BusPuzzle3D
 
         private void Update()
         {
+#if ENABLE_PROFILER
+            using var profileScope = VisualsMarker.Auto();
+#endif
             if (lastSpeed != GameSpeed.Multiplier)
             {
                 lastSpeed = GameSpeed.Multiplier;

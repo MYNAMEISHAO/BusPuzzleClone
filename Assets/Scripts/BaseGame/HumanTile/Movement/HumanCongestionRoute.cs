@@ -138,8 +138,12 @@ namespace BusPuzzle3D
         internal State Status { get; private set; }
 
         internal bool Matches(HumanNavigationGrid value, Vector3 destination) => grid == value && version == value.Version && bounds.Equals(value.Bounds) && (destination - target).sqrMagnitude < .0001f;
-        // private static readonly ProfilerMarker BeginMarker = new ProfilerMarker("Human.Path.Detour.Begin");
-        // private static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("Human.Path.Detour.Advance");
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker BeginMarker = new ProfilerMarker("Human.Path.Detour.Begin");
+#endif
+#if ENABLE_PROFILER
+        private static readonly ProfilerMarker AdvanceMarker = new ProfilerMarker("Human.Path.Detour.Advance");
+#endif
         internal void Reset()
         {
             Status = State.Clear;
@@ -179,7 +183,9 @@ namespace BusPuzzle3D
 
         internal void Begin(HumanNavigationGrid navigationGrid, TileHuman owner, int id, Vector3 from, Vector3 destination, Vector3 blockedStep, float agentRadius, float travelSpeed, float lookAhead, IReadOnlyList<HumanOrcaMath.Agent> agents, IReadOnlyList<Reservation> reserved, float now)
         {
-            // using var marker = BeginMarker.Auto();
+#if ENABLE_PROFILER
+            using var marker = BeginMarker.Auto();
+#endif
             Reset();
             grid = navigationGrid;
             human = owner;
@@ -213,7 +219,9 @@ namespace BusPuzzle3D
 
         internal void Advance(ref int budget, int slice = 16)
         {
-            // using var marker = AdvanceMarker.Auto();
+#if ENABLE_PROFILER
+            using var marker = AdvanceMarker.Auto();
+#endif
             while (Status == State.Searching && budget > 0 && slice-- > 0)
             {
                 if (heap.Count == 0)

@@ -5,6 +5,10 @@ namespace BusPuzzle3D
     [DisallowMultipleComponent]
     public sealed class HumanMovementMotor : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker PreferredMarker = new Unity.Profiling.ProfilerMarker("Human.Movement.PreferredVelocity");
+        private static readonly Unity.Profiling.ProfilerMarker TurnMarker = new Unity.Profiling.ProfilerMarker("Human.Movement.TurnClearance");
+#endif
         [Min(.1f)] public float maxSpeed = 5f;
 
         [Min(.1f), Tooltip("Tốc độ tối đa khi đường tới xe thông thoáng. Vẫn tăng dần bằng acceleration và giảm theo góc cua.")]
@@ -12,6 +16,9 @@ namespace BusPuzzle3D
 
         [Min(0f), Tooltip("Random cộng/trừ vào tốc độ tối đa mỗi lần bắt đầu chạy.")]
         public float maxSpeedRandom = 1f;
+
+        [Min(.01f), Tooltip("Scale thế giới làm mốc tốc độ. Human nhỏ hơn mốc giảm tốc theo căn bậc hai; lớn hơn mốc giữ tốc độ đã đặt.")]
+        public float speedReferenceScale = 1f;
 
         [Min(0f), Tooltip("Tốc độ khởi đầu, không vượt tốc độ tối đa đã random.")]
         public float initialSpeed = 0f;
@@ -36,7 +43,7 @@ namespace BusPuzzle3D
             get
             {
                 bool direct = context != null && context.PathGuide != null && context.PathGuide.IsMovingDirectlyToCar;
-                return Mathf.Max(.1f, (direct ? directToCarMaxSpeed : maxSpeed) + maxSpeedOffset);
+                return Mathf.Max(.1f, ((direct ? directToCarMaxSpeed : maxSpeed) + maxSpeedOffset) * sizeSpeedMultiplier);
             }
         }
         public float ActualSpeed { get; private set; }
@@ -47,6 +54,8 @@ namespace BusPuzzle3D
 
         private HumanMovementContext context;
         private float maxSpeedOffset;
+        private float sizeSpeedMultiplier = 1f;
+        private float EffectiveAcceleration => Mathf.Max(.1f, acceleration * sizeSpeedMultiplier);
         private int motionVersion;
         private bool hasPreparedPosition;
         private Vector3 originalPosition;
@@ -56,9 +65,14 @@ namespace BusPuzzle3D
         public void BeginMove()
         {
             Stop();
+            // Chỉ lấy kích thước khi bắt đầu chạy, không lấy squash của animation mỗi frame.
+            Vector3 scale = context.Transform.lossyScale;
+            float horizontalScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            sizeSpeedMultiplier = Mathf.Sqrt(Mathf.Clamp(
+                horizontalScale / Mathf.Max(.01f, speedReferenceScale), .0001f, 1f));
             float variation = Mathf.Max(0f, maxSpeedRandom);
             maxSpeedOffset = variation > 0f ? Random.Range(-variation, variation) : 0f;
-            preferredSpeed = Mathf.Clamp(initialSpeed, 0f, EffectiveMaxSpeed);
+            preferredSpeed = Mathf.Clamp(initialSpeed * sizeSpeedMultiplier, 0f, EffectiveMaxSpeed);
         }
 
         internal void BeginSimulationStep()
@@ -69,6 +83,9 @@ namespace BusPuzzle3D
 
         internal Vector3 BuildPreferredVelocity(Vector3 desiredDirection, float waypointDistance, float dt)
         {
+#if ENABLE_PROFILER
+            using var profileScope = PreferredMarker.Auto();
+#endif
             desiredDirection.y = 0f;
 
             if (dt <= 0f || desiredDirection.sqrMagnitude < .000001f)
@@ -94,11 +111,20 @@ namespace BusPuzzle3D
             // Góc càng lớn càng giảm tốc, tối đa turnSlowAmount.
             float slowFactor = Mathf.InverseLerp(smallTurnAngle, 90f, angle);
             float targetSpeed = EffectiveMaxSpeed * (1f - turnSlowAmount * slowFactor);
+            if (context.PathGuide.IsMovingDirectlyToCar && context.Target != null)
+            {
+                Vector3 toCar = context.Target.ApproachPosition - Position;
+                toCar.y = 0f;
+                float remaining = Mathf.Max(0f, toCar.magnitude - context.Human.BoardingApproachDistance);
+                float arrivalSpeed = Mathf.Min(targetSpeed, context.Human.BoardingApproachSpeed);
+                float brakingSpeed = Mathf.Sqrt(arrivalSpeed * arrivalSpeed + 2f * EffectiveAcceleration * remaining);
+                targetSpeed = Mathf.Min(targetSpeed, brakingSpeed);
+            }
 
             preferredSpeed = Mathf.MoveTowards(
                 preferredSpeed,
                 targetSpeed,
-                Mathf.Max(.1f, acceleration) * dt);
+                EffectiveAcceleration * dt);
 
             Vector3 nextDirection = desiredDirection;
 
@@ -131,6 +157,9 @@ namespace BusPuzzle3D
 
         private bool HasRoomForTurn(Vector3 direction, float speed, float waypointDistance, float dt)
         {
+#if ENABLE_PROFILER
+            using var profileScope = TurnMarker.Auto();
+#endif
             var grid = context.Human.Owner?.NavigationGrid;
             if (grid == null) return false;
 

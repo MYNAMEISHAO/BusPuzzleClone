@@ -72,6 +72,7 @@ namespace BusPuzzle3D
                 CarLines.Add(line);
             }
             view = Camera.main;
+            Humans.PrepareNavigationBounds(this);
             initialized = true;
         }
 
@@ -226,6 +227,9 @@ namespace BusPuzzle3D
                     if (grid == null) break;
 
                     // Freeze eligibility before departures open new cells. Lower rows, then left.
+                    foreach (WaitSlot slot in WaitSlots.Slots)
+                        if (slot != null && CanSearchCar(slot.Car)) Humans.NavigationGrid.Include(slot.Car.ApproachPosition);
+                    Humans.Pathfinder.SynchronizeChanges();
                     for (int y = 0; y < grid.GetLength(1); y++)
                     {
                         for (int x = 0; x < grid.GetLength(0); x++)

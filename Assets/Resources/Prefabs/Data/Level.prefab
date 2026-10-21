@@ -8,9 +8,9 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
+  - component: {fileID: 880104011220330001}
   - component: {fileID: 4314723079066829959}
   - component: {fileID: 3075911326915768066}
-  - component: {fileID: 880104011220330001}
   m_Layer: 0
   m_Name: Level
   m_TagString: Untagged
@@ -635,7 +635,6 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
-
 --- !u!114 &880104011220330001
 MonoBehaviour:
   m_ObjectHideFlags: 0

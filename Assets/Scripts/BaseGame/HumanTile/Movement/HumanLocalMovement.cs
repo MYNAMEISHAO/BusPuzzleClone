@@ -6,6 +6,9 @@ namespace BusPuzzle3D
     [RequireComponent(typeof(HumanPathGuide))]
     public sealed class HumanLocalMovement : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker TickMarker = new Unity.Profiling.ProfilerMarker("Human.Movement.Tick");
+#endif
         private HumanMovementContext context;
         private bool isRunning;
         private int version;
@@ -53,6 +56,9 @@ namespace BusPuzzle3D
         }
         public void Tick(float deltaTime)
         {
+#if ENABLE_PROFILER
+            using var profileScope = TickMarker.Auto();
+#endif
             if (!isRunning || deltaTime <= 0f) return;
             if (context.Target == null || !context.Target.IsParked) { Stop(); return; }
             if (context.Target.magnet != null && context.Target.magnet.IsWithinRange(context.Human)

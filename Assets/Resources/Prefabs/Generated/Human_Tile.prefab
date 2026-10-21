@@ -152,10 +152,11 @@ MonoBehaviour:
   - {fileID: 8241033929296529463}
   - {fileID: 8124110052417478725}
   slowJumpDistance: 2
-  fastJumpDistance: 4
-  slowJumpHeight: 0.5
+  fastJumpDistance: 3
+  slowJumpHeight: 1
   fastJumpHeight: 1.5
   speedForMaxJump: 10
+  boardingApproachSpeed: 3.5
   minBoardingScale: 0.85
 --- !u!114 &1264301695729296458
 MonoBehaviour:
@@ -184,6 +185,7 @@ MonoBehaviour:
   maxSpeed: 6
   directToCarMaxSpeed: 10
   maxSpeedRandom: 1.5
+  speedReferenceScale: 1
   initialSpeed: 2
   acceleration: 8
   rotationSpeed: 360
@@ -225,10 +227,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanSteeringSolver
   timeHorizon: 1
   neighbourDistance: 3
-  maxNeighbours: 6
+  maxNeighbours: 10
   agentRadius: 0.43
   lateralSpacing: 1.4
-  lateralSpreadStrength: 0.7
+  lateralSpreadStrength: 0.6
   stuckTimeout: 0.5
   overlapRecoveryTime: 0.18
   maxOverlapRecoverySpeed: 2.5
@@ -246,7 +248,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanPathGuide
   flowRefreshCooldown: 0.1
   detourSearchCooldown: 1
-  densityLookAheadCells: 3
+  densityLookAheadCells: 2
 --- !u!136 &2648023478074253393
 CapsuleCollider:
   m_ObjectHideFlags: 0

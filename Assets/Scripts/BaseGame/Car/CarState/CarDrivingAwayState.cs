@@ -17,8 +17,16 @@ namespace BusPuzzle3D
         private Quaternion pullOutStartRot;
 
         private float pullOutDistance;
+        private float pullOutCurveDistance;
         private float pullOutAngle;
         private float pullOutTravelled;
+        private float pullOutTimer;
+        private float reverseTopSpeed;
+        private float reverseAcceleration;
+        private float accelerationTime;
+        private float accelerationDistance;
+        private float cruiseTime;
+        private float brakeTime;
         private float driveAwayTimer;
 
         public void Enter(CarLocalMovement car)
@@ -30,10 +38,31 @@ namespace BusPuzzle3D
 
             float variation = Mathf.Max(0f, car.pullOutDistanceRandom);
             float offset = variation > 0f ? Random.Range(-variation, variation) : 0f;
-            pullOutDistance = Mathf.Max(0f, car.pullOutDistance + offset);
+            pullOutCurveDistance = Mathf.Max(0f, car.pullOutDistance + offset);
+            pullOutDistance = pullOutCurveDistance + Mathf.Max(0f, car.pullOutStraightDistance);
             pullOutAngle = car.turnAngle;
 
             pullOutTravelled = 0f;
+            pullOutTimer = 0f;
+            reverseTopSpeed = Mathf.Max(.01f, car.pullOutSpeed);
+            // Giữ nguyên điểm kết thúc; dành tối đa 20% quãng lùi cho phanh.
+            brakeTime = Mathf.Min(Mathf.Max(.01f, car.pullOutBrakeDuration),
+                .4f * pullOutDistance / reverseTopSpeed);
+            reverseAcceleration = Mathf.Max(.01f, car.reverseAcceleration);
+
+            // Giải D = v²/(2a) + v*tPhanh/2 để giữ đúng gia tốc,
+            // đồng thời nối liên tục quãng tăng tốc và quãng phanh.
+            float halfBrakeTime = .5f * brakeTime;
+            float denominator = Mathf.Sqrt(halfBrakeTime * halfBrakeTime
+                + 2f * pullOutDistance / reverseAcceleration) + halfBrakeTime;
+            reverseTopSpeed = Mathf.Min(reverseTopSpeed,
+                denominator > 0f ? 2f * pullOutDistance / denominator : 0f);
+            float brakeDistance = .5f * reverseTopSpeed * brakeTime;
+            accelerationTime = reverseTopSpeed / reverseAcceleration;
+            accelerationDistance = .5f * reverseTopSpeed * accelerationTime;
+            cruiseTime = reverseTopSpeed > 0f
+                ? Mathf.Max(0f, (pullOutDistance - accelerationDistance - brakeDistance) / reverseTopSpeed)
+                : 0f;
             driveAwayTimer = 0f;
 
             // Bắt đầu lùi từ trạng thái đứng yên.
@@ -58,9 +87,35 @@ namespace BusPuzzle3D
 
         private void UpdatePullOut(CarLocalMovement car)
         {
-            pullOutTravelled = Mathf.Min( pullOutDistance, pullOutTravelled + car.StepDistance(car.pullOutSpeed));
+            // Tính theo thời gian tuyệt đối để frame dài không bỏ qua điểm bắt đầu phanh.
+            pullOutTimer += Mathf.Max(0f, GameSpeed.DeltaTime);
+            float endTime = accelerationTime + cruiseTime + brakeTime;
+            if (pullOutDistance <= .00001f || pullOutTimer >= endTime)
+            {
+                pullOutTravelled = pullOutDistance;
+                car.ResetSpeed();
+            }
+            else if (pullOutTimer < accelerationTime)
+            {
+                car.ResetSpeed(reverseAcceleration * pullOutTimer);
+                pullOutTravelled = .5f * reverseAcceleration * pullOutTimer * pullOutTimer;
+            }
+            else if (pullOutTimer < accelerationTime + cruiseTime)
+            {
+                car.ResetSpeed(reverseTopSpeed);
+                pullOutTravelled = accelerationDistance + reverseTopSpeed * (pullOutTimer - accelerationTime);
+            }
+            else
+            {
+                float remainingTime = endTime - pullOutTimer;
+                float deceleration = reverseTopSpeed / brakeTime;
+                car.ResetSpeed(deceleration * remainingTime);
+                pullOutTravelled = pullOutDistance - .5f * deceleration * remainingTime * remainingTime;
+            }
 
-            float progress = pullOutDistance > .00001f ? pullOutTravelled / pullOutDistance : 1f;
+            float curveTravelled = Mathf.Min(pullOutTravelled, pullOutCurveDistance);
+            float progress = pullOutCurveDistance > .00001f
+                ? curveTravelled / pullOutCurveDistance : 1f;
 
             float angle = pullOutAngle * Mathf.Deg2Rad;
             float sweptAngle = angle * progress;
@@ -69,19 +124,22 @@ namespace BusPuzzle3D
 
             if (Mathf.Abs(angle) < .0001f)
             {
-                localOffset = Vector3.back * pullOutTravelled;
+                localOffset = Vector3.back * curveTravelled;
             }
             else
             {
-                float radius = pullOutDistance / angle;
+                float radius = pullOutCurveDistance / angle;
                 float halfSin = Mathf.Sin(sweptAngle * .5f);
 
                 localOffset = new Vector3( -2f * radius * halfSin * halfSin, 0f, -radius * Mathf.Sin(sweptAngle));
             }
 
+            // Hết cung quay thì giữ góc và tiếp tục lùi theo hướng xe lúc đó.
+            float straightTravelled = Mathf.Max(0f, pullOutTravelled - pullOutCurveDistance);
+            localOffset += Quaternion.Euler(0f, pullOutAngle, 0f) * Vector3.back * straightTravelled;
             car.transform.SetPositionAndRotation( pullOutStartPos + pullOutStartRot * localOffset, pullOutStartRot * Quaternion.Euler(0f, pullOutAngle * progress, 0f));
 
-            if (progress < 1f)
+            if (pullOutDistance > .00001f && pullOutTimer < endTime)
                 return;
 
             // Cuối cùng của pull out: Chuyển sang Phase chờ và chạy ReverseBrake

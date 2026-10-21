@@ -4,6 +4,10 @@ namespace BusPuzzle3D
 {
     public sealed class HumanVisual : MonoBehaviour
     {
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker BakedMarker = new Unity.Profiling.ProfilerMarker("Human.Visual.BakedAnimation");
+        private static readonly Unity.Profiling.ProfilerMarker ShadowMarker = new Unity.Profiling.ProfilerMarker("Human.Visual.BoardingShadow");
+#endif
         private enum VisualState
         {
             None,
@@ -175,6 +179,9 @@ namespace BusPuzzle3D
 
         internal void UpdateBoardingShadow()
         {
+#if ENABLE_PROFILER
+            using var profileScope = ShadowMarker.Auto();
+#endif
             if (!boardingShadowActive || shadowRenderer == null || human == null) return;
             Transform shadow = shadowRenderer.transform;
             Vector3 position = human.transform.position + shadowWorldOffset;
@@ -336,6 +343,9 @@ namespace BusPuzzle3D
 
         private void TickBakedAnimation(float dt)
         {
+#if ENABLE_PROFILER
+            using var profileScope = BakedMarker.Auto();
+#endif
             bakedPlayer.SetBehavior(GetBakedBehavior());
             float targetRate = !human.IsBoarding && movement != null
                 ? Mathf.Clamp(movement.ActualSpeed / Mathf.Max(.1f, movement.MaxSpeed), .15f, 1.5f) : 1f;
