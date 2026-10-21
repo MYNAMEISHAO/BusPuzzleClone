@@ -30,6 +30,10 @@ namespace BusPuzzle3D
         }
 
         private static HumanUpdateManager instance;
+        private readonly HashSet<TileHumanContainer> navigationOwners = new HashSet<TileHumanContainer>();
+#if ENABLE_PROFILER
+        private static readonly Unity.Profiling.ProfilerMarker NavigationMarker = new Unity.Profiling.ProfilerMarker("Human.Path.PrepareSharedFields");
+#endif
         private readonly Registry<TileHuman> simulation = new Registry<TileHuman>();
         private readonly Registry<HumanVisual> visuals = new Registry<HumanVisual>();
         private readonly Registry<HumanVisual> awakeVisuals = new Registry<HumanVisual>();
@@ -101,6 +105,16 @@ namespace BusPuzzle3D
             using (RegistryMarker.Auto())
 #endif
             humans = simulation.Capture();
+#if ENABLE_PROFILER
+            using (NavigationMarker.Auto())
+#endif
+            {
+                navigationOwners.Clear();
+                foreach (var item in humans)
+                    if (simulation.Valid(item) && item.Key.Owner != null) navigationOwners.Add(item.Key.Owner);
+                foreach (var owner in navigationOwners) owner.PrepareNavigationStep();
+                navigationOwners.Clear();
+            }
 #if ENABLE_PROFILER
             using (SimulationMarker.Auto())
 #endif

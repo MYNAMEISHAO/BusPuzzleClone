@@ -107,7 +107,7 @@ namespace BusPuzzle3D
             return false;
         }
 
-        private IntegrationField GetIntegrationField(Vector2Int goal)
+        internal void SynchronizeChanges()
         {
             if (reachableBlockingVersion != grid.BlockingVersion || !reachableBounds.Equals(grid.Bounds))
             {
@@ -135,15 +135,27 @@ namespace BusPuzzle3D
                 UpdateOpenedCells();
                 reachableVersion = grid.Version;
             }
+        }
+
+        private IntegrationField GetIntegrationField(Vector2Int goal)
+        {
+            SynchronizeChanges();
             if (reachableByGoal.TryGetValue(goal, out IntegrationField reachable)) return reachable;
+            if (reachableByGoal.Count >= 256) RecycleReachable();
+            reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new IntegrationField();
+            BuildField(goal, reachable);
+            if (reachableBounds.Contains(goal)) reachableByGoal.Add(goal, reachable);
+            return reachable;
+        }
+
+        private void BuildField(Vector2Int goal, IntegrationField reachable)
+        {
 #if ENABLE_PROFILER
             using var measure = FieldMarker.Auto();
 #endif
-            if (reachableByGoal.Count >= 256) RecycleReachable();
-            reachable = spareReachable.Count > 0 ? spareReachable.Pop() : new IntegrationField();
             reachable.Reset(reachableBounds);
             // Queries normally Include(goal) first. Preserve the empty-field fallback outside bounds.
-            if (!reachableBounds.Contains(goal)) return reachable;
+            if (!reachableBounds.Contains(goal)) return;
             int width = reachableBounds.width, height = reachableBounds.height;
             int goalIndex = (goal.y - reachableBounds.yMin) * width + goal.x - reachableBounds.xMin;
             int head = 0, tail = 0;
@@ -173,8 +185,6 @@ namespace BusPuzzle3D
                     frontier[tail++] = next;
                 }
             }
-            reachableByGoal.Add(goal, reachable);
-            return reachable;
         }
 
         // Only deletions of Human walls reach this path. Additions/static changes rebuild above.
@@ -188,8 +198,17 @@ namespace BusPuzzle3D
             foreach (var cell in openedCells)
                 if (reachableBounds.Contains(cell)) walkability[FlatIndex(cell)] = (byte)(grid.IsWalkable(cell, null) ? 2 : 1);
 
-            foreach (var field in reachableByGoal.Values)
+            int cellCount = reachableBounds.width * reachableBounds.height;
+            int workLimit = Mathf.Max(64, cellCount / 2);
+            foreach (var pair in reachableByGoal)
             {
+                var field = pair.Value;
+                if (openedCells.Count >= Mathf.Max(32, cellCount / 4))
+                {
+                    BuildField(pair.Key, field);
+                    continue;
+                }
+                int work = 0;
                 relaxHead = relaxTail = relaxCount = 0;
                 // Seed from reachable predecessors. Other newly opened cells will be reached by propagation.
                 foreach (var cell in openedCells)
@@ -210,6 +229,14 @@ namespace BusPuzzle3D
                 }
                 while (relaxCount > 0)
                 {
+                    // Stop repeated relaxation work and finish with one complete BFS.
+                    if (++work > workLimit)
+                    {
+                        System.Array.Clear(queued, 0, queued.Length);
+                        relaxCount = 0;
+                        BuildField(pair.Key, field);
+                        break;
+                    }
                     int current = frontier[relaxHead];
                     relaxHead = (relaxHead + 1) % frontier.Length;
                     relaxCount--;
