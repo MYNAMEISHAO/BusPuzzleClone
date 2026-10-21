@@ -13,6 +13,8 @@ namespace BusPuzzle3D
         [Min(.01f)]
         [Tooltip("Mức tăng tốc mỗi giây, dùng chung cho các trạng thái di chuyển.")]
         public float acceleration = 12f;
+        [Min(.01f), Tooltip("Gia tốc riêng khi lùi ra khỏi slot.")]
+        public float reverseAcceleration = 6f;
 
         // Tốc độ được điều khiển, chưa tính việc bị giới hạn bởi xe trước.
         public float CurrentSpeed { get; private set; }
@@ -34,7 +36,11 @@ namespace BusPuzzle3D
         public float pullOutDistance = 2.5f;
         [Min(0f), Tooltip("Biên độ random cộng/trừ vào khoảng lùi, lấy một lần khi rời slot. 0 để tắt.")]
         public float pullOutDistanceRandom = .15f;
+        [Min(0f), Tooltip("Quãng lùi thẳng thêm sau khi xe quay đủ góc, trước khi dừng. 0 để tắt.")]
+        public float pullOutStraightDistance = .35f;
         public float pullOutSpeed = 8f;
+        [Min(.01f), Tooltip("Thời gian phanh cuối đoạn lùi. Quãng lùi ngắn tự rút thời gian phanh để giữ đoạn phanh trong 20% quãng đường cuối.")]
+        public float pullOutBrakeDuration = .12f;
         public float driveAwaySpeed = 20f;
 
         [Tooltip("90 = Rẽ phải, -90 = Rẽ trái")]
@@ -93,14 +99,14 @@ namespace BusPuzzle3D
 
         // Mỗi state gọi đúng một lần trong một Update.
         // Trả về quãng đường được đi trong frame.
-        public float StepDistance(float targetSpeed)
+        public float StepDistance(float targetSpeed, bool reversing = false)
         {
             float dt = Mathf.Max(0f, GameSpeed.DeltaTime);
             if (dt <= 0f)
                 return 0f;
 
             targetSpeed = Mathf.Max(0f, targetSpeed);
-            float rate = Mathf.Max(.01f, acceleration);
+            float rate = Mathf.Max(.01f, reversing ? reverseAcceleration : acceleration);
             float initialSpeed = CurrentSpeed;
 
             // Tính quãng đường theo gia tốc, kể cả frame chạm tốc độ tối đa.

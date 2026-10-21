@@ -20,7 +20,9 @@ namespace BusPuzzle3D
         public bool PlayBoardingJump { get; private set; }
         internal float BoardingEntrySpeed => movement != null ? movement.ActualSpeed : 0f;
         private float BoardingSpeedBlend => Mathf.Clamp01(BoardingEntrySpeed / Mathf.Max(.1f, speedForMaxJump));
-        internal float BoardingJumpDistance => Mathf.Lerp(Mathf.Max(.05f, slowJumpDistance), Mathf.Max(.05f, Mathf.Max(slowJumpDistance, fastJumpDistance)), BoardingSpeedBlend);
+        internal float BoardingApproachSpeed => Mathf.Max(.1f, boardingApproachSpeed);
+        internal float BoardingApproachDistance => Mathf.Lerp(Mathf.Max(.05f, slowJumpDistance), Mathf.Max(slowJumpDistance, fastJumpDistance), Mathf.Clamp01(BoardingApproachSpeed / Mathf.Max(.1f, speedForMaxJump)));
+        internal float BoardingJumpDistance => Mathf.Min(BoardingApproachDistance, Mathf.Lerp(Mathf.Max(.05f, slowJumpDistance), Mathf.Max(.05f, Mathf.Max(slowJumpDistance, fastJumpDistance)), BoardingSpeedBlend));
 
         internal bool IsWithinBoardingRange(CarMagnet magnet)
         {
@@ -83,6 +85,8 @@ namespace BusPuzzle3D
         private float fastJumpHeight = 1.5f;
         [SerializeField, Min(.1f), Tooltip("Tốc độ thực tế (world units/giây) đạt khoảng nhảy và độ cao tối đa.")]
         private float speedForMaxJump = 8f;
+        [SerializeField, Min(.1f), Tooltip("Tốc độ mong muốn trước khi nhảy. Human phanh bằng acceleration khi gần điểm nhảy; giảm giá trị để tới gần xe hơn.")]
+        private float boardingApproachSpeed = 2f;
         [Tooltip("Minimum size while boarding, relative to the size before jumping. 1 disables shrinking.")]
         [SerializeField, Range(0.01f, 1f)] private float minBoardingScale = .3f;
         private float boardingElapsed;

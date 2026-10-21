@@ -2,13 +2,12 @@
 - Project name: BusPuzzleClone
 - Unity version: Unity 6000.3.9f1
 - Active scene:
-  - Name: Human_Tile
   - Tags:
     - Untagged, Respawn, Finish, EditorOnly, MainCamera, Player, GameController
   - Layers:
-    - Default, TransparentFX, Ignore Raycast, Water, UI, Human, Car, Wall
+    - Default, TransparentFX, Ignore Raycast, Water, UI
 - Active game object:
-  - Name: Cube_anim
+  - Name: Car_Wrapper
   - Tag: Untagged
-  - Layer: Default
+  - Layer: 7
 <!-- UNITY CODE ASSIST INSTRUCTIONS END -->
