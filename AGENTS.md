@@ -2,6 +2,7 @@
 - Project name: BusPuzzleClone
 - Unity version: Unity 6000.3.9f1
 - Active scene:
+  - Name: Human_Tile
   - Tags:
     - Untagged, Respawn, Finish, EditorOnly, MainCamera, Player, GameController
   - Layers:

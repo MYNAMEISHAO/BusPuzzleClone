@@ -48,7 +48,7 @@ Tools/Bus Puzzle/Validate Crowd Pipeline contains grid, ORCA pair, static cast, 
 - `UIManager`, `UICanvas`, `CvMain`, `CvGameplay`, `CvLoad`, `CvSetting`, `CvVictory`, `CvLose`, `CvFail`, `ButtonPressScale`: hiển thị màn hình và xử lý nút. Win/Lose SFX được gọi trong `Open()` của UI kết quả. Các callback đang gắn trong prefab được giữ lại.
 - `AudioManager`: clip, nguồn phát, bật/tắt âm thanh và CarDrive riêng cho từng xe.
 - `EffectManager`: khói và particle hoàn tất slot.
-- `SimplePool`, `Singleton`, `ComponentCache`, `CubeVisual`: tiện ích dùng chung. Không đưa logic quyết định thắng/thua hoặc gọi Human vào nhóm này.
+- `SimplePool`, `Singleton`, `ComponentCache`: tiện ích dùng chung. Không đưa logic quyết định thắng/thua hoặc gọi Human vào nhóm này.
 - `CameraAutoFit`, `CameraBound`: vùng nhìn và căn camera.
 - `HumanMapPainterWindow` cùng các phần `Cars`/`Scene`, `CarColumnDraft`, `CarLayoutValidation`, `ImagePaletteConverter`: công cụ tạo và kiểm tra level trong Editor.
 - `GlobalConfigSetup`, `GlobalConfigValidation`, `GlobalColorConfigInspector`, `PaletteMaterialGenerator`: thiết lập/kiểm tra cấu hình và tạo material trong Editor.

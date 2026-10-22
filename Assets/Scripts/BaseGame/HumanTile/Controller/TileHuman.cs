@@ -57,16 +57,11 @@ namespace BusPuzzle3D
             return delta.sqrMagnitude <= distance * distance;
         }
 
-        public float BoardingProgress => IsBoarding
-            ? Mathf.Clamp01(boardingElapsed / Mathf.Max(.01f, boardingDuration)) : 0f;
+        public float BoardingProgress => IsBoarding ? boardingMotion.Progress : 0f;
 
-        public float BoardingJumpProgress => IsBoarding
-            ? Mathf.Clamp01((boardingElapsed - boardingAnticipationDuration) / Mathf.Max(.01f, boardingFlightDuration)) : 0f;
+        public float BoardingJumpProgress => IsBoarding ? boardingMotion.FlightProgress : 0f;
 
-        internal float BoardingAnticipationWeight => !IsBoarding || boardingAnticipationDuration <= 0f ? 0f
-            : boardingElapsed < boardingAnticipationDuration
-                ? Mathf.SmoothStep(0f, 1f, boardingElapsed / boardingAnticipationDuration)
-                : 1f - Mathf.SmoothStep(0f, 1f, (boardingElapsed - boardingAnticipationDuration) / Mathf.Min(.1f, boardingFlightDuration * .25f));
+        internal float BoardingAnticipationWeight => IsBoarding ? boardingMotion.AnticipationWeight : 0f;
 
         public bool CanDispatch => !isClear && !HasBoarded && !IsBoarding && CurrentState == IdleState && movement != null;
 
@@ -97,19 +92,7 @@ namespace BusPuzzle3D
 
         private CarMagnet boardingMagnet;
 
-        private Vector3 boardingStart;
-
-        private Vector3 boardingScale;
-
-        private float boardingDuration;
-
-        private float boardingAnticipationDuration;
-
-        private float boardingFlightDuration;
-
-        private float boardingHeight;
-
-        private float boardingStartSlope;
+        private HumanBoardingMotion boardingMotion;
 
         [SerializeField, Min(.1f)]
         private float boardingSlowdownDistance = 4f;
@@ -138,8 +121,6 @@ namespace BusPuzzle3D
 
         [Tooltip("Minimum size while boarding, relative to the size before jumping. 1 disables shrinking.")]
         [SerializeField, Range(0.01f, 1f)] private float minBoardingScale = .3f;
-
-        private float boardingElapsed;
 
         private Collider[] cachedColliders;
 

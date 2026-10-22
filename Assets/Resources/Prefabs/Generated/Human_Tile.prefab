@@ -186,10 +186,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.HumanMovementMotor
   maxSpeed: 6
   directToCarMaxSpeed: 10
-  maxSpeedRandom: 1.5
+  maxSpeedRandom: 1.3
   speedReferenceScale: 1
-  initialSpeed: 2
-  acceleration: 8
+  initialSpeed: 3
+  acceleration: 10
   rotationSpeed: 360
   smallTurnAngle: 35
   steeringTurnSpeed: 440
