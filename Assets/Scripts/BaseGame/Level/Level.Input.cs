@@ -86,13 +86,8 @@ namespace BusPuzzle3D
             // Selection removes empty lines, so fetch the next front car anew.
             while (CarLines.Lines.Count > 0)
             {
-                CarLine line = CarLines.Lines[0];
-                if (line.Cars.Count == 0)
-                {
-                    CarLines.RemoveEmpty();
-                    continue;
-                }
-                if (!TrySelectCar(line.Cars[0])) break;
+                CarLines.RemoveEmpty();
+                if (!TryAutoSelectFront()) break;
             }
         }
 
@@ -116,6 +111,7 @@ namespace BusPuzzle3D
             }
             // Unlock when Block has returned to its starting position.
             if (car.Visual != null && !car.Visual.CanAcceptClick()) return false;
+            if (car.LinkedCar != null) return TrySelectLinkedCars(car, car.LinkedCar);
             if (!car.isFirstRow)
             {
                 car.RejectMove();

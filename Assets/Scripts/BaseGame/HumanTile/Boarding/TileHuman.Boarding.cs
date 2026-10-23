@@ -28,35 +28,36 @@ namespace BusPuzzle3D
                 return false;
 
             if (movement == null) return false;
-            // Lưu tốc độ thực tế trước khi dừng movement.
+            JumpState.Prepare(this, magnet);
+            ChangeState(JumpState);
+            return true;
+        }
+
+        internal HumanBoardingMotion BuildJumpMotion(CarMagnet magnet, out bool finalJump)
+        {
             float entrySpeed = BoardingEntrySpeed;
             float flightEntrySpeed = entrySpeed;
-
-            float height = Mathf.Lerp(
-                Mathf.Max(0f, slowJumpHeight),
-                Mathf.Max(0f, Mathf.Max(slowJumpHeight, fastJumpHeight)),
-                BoardingSpeedBlend);
-
-            PlayBoardingJump = TargetCar.IsLastToStartBoarding(this);
-
-            // Human cuối vẫn dừng nhún rồi nhảy.
-            if (PlayBoardingJump)
+            float height = Mathf.Lerp(Mathf.Max(0f, slowJumpHeight),
+                Mathf.Max(0f, Mathf.Max(slowJumpHeight, fastJumpHeight)), BoardingSpeedBlend);
+            finalJump = TargetCar.IsLastToStartBoarding(this);
+            if (finalJump)
             {
                 entrySpeed = 0f;
                 height = Mathf.Max(0f, slowJumpHeight);
             }
+            float anticipation = humanVisual != null ? humanVisual.GetAnticipationDuration(finalJump) : 0f;
+            var motion = new HumanBoardingMotion();
+            motion.Begin(transform.position, transform.localScale, magnet.Destination,
+                entrySpeed, flightEntrySpeed, anticipation, height, minimumFlightDuration, maximumFlightDuration);
+            return motion;
+        }
 
-            movement.Stop();
-
-            IsBoarding = true;
-            ChangeState(IdleState);
-
-            boardingMagnet = magnet;
-            float anticipation = humanVisual != null
-                ? humanVisual.GetAnticipationDuration(PlayBoardingJump) : 0f;
-            boardingMotion.Begin(transform.position, transform.localScale, magnet.Destination,
-                entrySpeed, flightEntrySpeed, anticipation, height,
-                minimumFlightDuration, maximumFlightDuration);
+        internal void EnterJumpBody(bool finalJump)
+        {
+            PlayBoardingJump = finalJump;
+            // Preserve the existing boarding layer; colliders are disabled below.
+            SetIdleLayer();
+            StopMovement();
             humanVisual?.BeginBoardingShadow();
 
             CacheReferences();
@@ -78,28 +79,8 @@ namespace BusPuzzle3D
                 boardingColliders[i].enabled = false;
             }
 
-            return true;
         }
 
-        private void TickBoarding(float deltaTime)
-        {
-#if ENABLE_PROFILER
-            using var profileScope = BoardTickMarker.Auto();
-#endif
-            if (!CanContinueBoarding())
-            {
-                CancelBoarding();
-                return;
-            }
-            boardingMotion.Advance(deltaTime);
-            boardingMotion.Evaluate(boardingMagnet.Destination, minBoardingScale,
-                out Vector3 position, out Vector3 scale);
-            transform.position = position;
-            transform.localScale = scale;
-            humanVisual?.UpdateBoardingShadow();
-            if (!boardingMotion.Complete) return;
-            CompleteBoarding();
-        }
-
+        internal void UpdateJumpShadow() => humanVisual?.UpdateBoardingShadow();
     }
 }

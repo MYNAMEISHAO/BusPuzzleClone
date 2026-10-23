@@ -59,6 +59,7 @@ namespace BusPuzzle3D
 
         private void Update()
         {
+            OwnerCar?.TickHiddenColor(GameSpeed.DeltaTime);
             Vector3 previousForward = transform.forward;
 
             if (!blockMovementActive)

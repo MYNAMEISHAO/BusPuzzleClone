@@ -71,7 +71,7 @@ MonoBehaviour:
   animator: {fileID: 4526577066800043696}
   human: {fileID: 1345134304940695082}
   useBakedAnimation: 1
-  bakedAnimation: {fileID: 11400000, guid: d75e25bff4119894b8b9f20350f1c650, type: 2}
+  bakedAnimation: {fileID: 11400000, guid: 59ed23a45f653aa41af81f5c4949057e, type: 2}
   bakedFilter: {fileID: 3916464050620319991}
   bakedRenderer: {fileID: 8124110052417478725}
   sourceRenderer: {fileID: 8241033929296529463}
@@ -191,7 +191,7 @@ MonoBehaviour:
   initialSpeed: 3
   acceleration: 10
   rotationSpeed: 360
-  smallTurnAngle: 35
+  smallTurnAngle: 25
   steeringTurnSpeed: 440
   turnSlowAmount: 0.25
 --- !u!114 &7980724458704400186
@@ -271,9 +271,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.5
-  m_Height: 2.341837
+  m_Height: 2.067037
   m_Direction: 1
-  m_Center: {x: 0, y: 0.67091846, z: -0}
+  m_Center: {x: 0, y: 0.8083184, z: -0}
 --- !u!1 &2706573635427991955
 GameObject:
   m_ObjectHideFlags: 0
@@ -378,7 +378,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6285762966496593615}
-  m_Mesh: {fileID: 7160366639734834985, guid: d75e25bff4119894b8b9f20350f1c650, type: 2}
+  m_Mesh: {fileID: -6072353921292464284, guid: 59ed23a45f653aa41af81f5c4949057e, type: 2}
 --- !u!23 &8124110052417478725
 MeshRenderer:
   m_ObjectHideFlags: 0

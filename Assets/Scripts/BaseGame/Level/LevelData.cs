@@ -2,14 +2,14 @@ using System;
 using UnityEngine;
 namespace BusPuzzle3D {
 
-    [CreateAssetMenu(menuName="Bus Puzzle/Level Data")]
     public class LevelData : ScriptableObject {
         public int level;
         public int size=8;
         [Tooltip("Row-major: index = y * size + x; -1 means empty.")] public int[] colors;
-        public int maxSlot=3;
+        public int maxSlot=5;
         public CarLineData[] lines;
         public void ValidateData() {
+            if (!CarLinkRules.Validate(lines, maxSlot, out string linkError)) throw new ArgumentException(linkError);
             if(size<1 || colors==null || colors.Length!=size*size || maxSlot<1 || lines==null || lines.Length==0) throw new ArgumentException("Invalid board, slots or car lines");
             var palette=GlobalColorConfig.Instance;palette.ValidateConfig();
             var humans=new System.Collections.Generic.Dictionary<int,int>();var seats=new System.Collections.Generic.Dictionary<int,int>();

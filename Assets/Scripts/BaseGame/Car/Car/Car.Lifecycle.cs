@@ -9,6 +9,8 @@ namespace BusPuzzle3D
     {
         private void OnDisable()
         {
+            ClearCarLink();
+            if (Application.isPlaying) ResetHiddenColor();
             departureVersion++;
             if (lightEffectManager != null) lightEffectManager.HideCarLights(transform);
             lightEffectManager = null;
@@ -82,6 +84,7 @@ namespace BusPuzzle3D
 
         private void OnDestroy()
         {
+            hiddenColorVisual?.Dispose();
             UnregisterFromContainer();
         }
 

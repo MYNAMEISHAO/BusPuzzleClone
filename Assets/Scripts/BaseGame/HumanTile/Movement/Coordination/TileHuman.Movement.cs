@@ -54,15 +54,16 @@ namespace BusPuzzle3D
         public void ChangeState(IHumanState state)
         {
             if (CurrentState == state) return;
+            if (state != null && !state.CanEnter) return;
             CurrentState?.Exit(this);
             CurrentState = state;
-            owner?.UpdateNavigation(this);
             CurrentState?.Enter(this);
+            owner?.UpdateNavigation(this);
             HumanUpdateManager.Refresh(this);
             humanVisual?.WakeUpdates();
             if (humanName != null)
             {
-                humanName.SetRunning(state == RunState && !HasBoarded);
+                humanName.SetRunning(state != null && state.ShowsRunningName && !HasBoarded);
             }
         }
 
@@ -74,11 +75,6 @@ namespace BusPuzzle3D
 
         internal void ManualFixedUpdate()
         {
-            if (IsBoarding)
-            {
-                TickBoarding(GameSpeed.FixedDeltaTime);
-                return;
-            }
             CurrentState?.Tick(this);
         }
 

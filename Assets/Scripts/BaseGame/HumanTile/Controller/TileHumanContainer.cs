@@ -125,7 +125,7 @@ namespace BusPuzzle3D
         public void UpdateNavigation(TileHuman human)
         {
             if (NavigationGrid == null || isClearing) return;
-            bool blocked = human.isActiveAndEnabled && !human.HasBoarded && !human.IsBoarding && human.CurrentState == human.IdleState;
+            bool blocked = human.isActiveAndEnabled && !human.HasBoarded && !human.IsBoarding && human.CurrentState != null && human.CurrentState.BlocksNavigation;
             if (NavigationGrid.SetWall(human, blocked)) NotifyDispatch();
         }
 

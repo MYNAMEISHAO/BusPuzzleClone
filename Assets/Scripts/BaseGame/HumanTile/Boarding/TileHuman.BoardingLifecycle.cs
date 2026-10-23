@@ -7,10 +7,10 @@ namespace BusPuzzle3D
         private bool HasValidBoardingReservation => TargetCar != null
             && TargetCar.isActiveAndEnabled && TargetCar.IsParked && TargetCar.HasReservation(this);
 
-        private bool CanContinueBoarding() => boardingMagnet != null
-            && boardingMagnet.isActiveAndEnabled && HasValidBoardingReservation;
+        internal bool CanContinueBoarding(CarMagnet magnet) => magnet != null
+            && magnet.isActiveAndEnabled && magnet.Owner == TargetCar && HasValidBoardingReservation;
 
-        private void CompleteBoarding()
+        internal void CompleteBoarding()
         {
 #if ENABLE_PROFILER
             using var profileScope = BoardCompleteMarker.Auto();
@@ -22,10 +22,7 @@ namespace BusPuzzle3D
                 return;
             }
             HasBoarded = true;
-            IsBoarding = false;
-            boardingMagnet = null;
-            RestoreBoardingBody();
-            owner?.UpdateNavigation(this);
+            ChangeState(null); // JumpState.Exit restores the body without rewinding a successful jump.
             if (owner != null)
             {
                 owner.OnBoarded(this);
@@ -42,39 +39,28 @@ namespace BusPuzzle3D
             }
         }
 
-        private void CancelBoarding(bool resumeMovement = true)
+        internal void CancelBoarding(bool resumeMovement = true)
         {
-            bool wasBoarding = IsBoarding;
-            if (wasBoarding)
-            {
-                transform.position = boardingMotion.StartPosition;
-            }
-            IsBoarding = false;
-            boardingMagnet = null;
-            RestoreBoardingBody();
-            if (!wasBoarding) return;
-            if (resumeMovement && CanResumeMovement()) ChangeState(RunState);
-            else owner?.UpdateNavigation(this);
-            HumanUpdateManager.Refresh(this);
-            humanVisual?.WakeUpdates();
+            if (!IsBoarding) return;
+            // Exit owns cleanup. A failed reservation cannot leave a half-active jump.
+            ChangeState(resumeMovement && CanResumeMovement() ? (IHumanState)RunState : IdleState);
         }
 
         private bool CanResumeMovement() => movement != null && HasValidBoardingReservation;
 
-        private void RestoreBoardingBody()
+        internal void RestoreBoardingBody(Vector3 startScale)
         {
             PlayBoardingJump = false;
             humanVisual?.ResetBoardingSquash();
             humanVisual?.ResetBoardingShadow();
             if (boardingColliders == null) return;
-            transform.localScale = boardingMotion.StartScale;
+            transform.localScale = startScale;
             for (int i = 0; i < boardingColliders.Length; i++)
             {
                 if (boardingColliders[i] == null) continue;
                 boardingColliders[i].enabled = colliderWasEnabled[i];
             }
             boardingColliders = null;
-            colliderWasEnabled = null;
         }
 
     }

@@ -72,7 +72,7 @@ namespace BusPuzzle3D
             return Slots.Find(s => !s.isTaken);
         }
 
-        public WaitSlot GetFreeForCar(Car car)
+        public WaitSlot GetFreeForCar(Car car, WaitSlot excluded = null)
         {
             if (car == null) return null;
             Vector3 origin = car.transform.position;
@@ -82,7 +82,7 @@ namespace BusPuzzle3D
             float smallestAngle = float.PositiveInfinity;
             foreach (WaitSlot slot in Slots)
             {
-                if (slot == null || slot.isTaken) continue;
+                if (slot == null || slot.isTaken || slot == excluded) continue;
                 Vector3 delta = Vector3.ProjectOnPlane(slot.transform.position - origin, Vector3.up);
                 float distance = delta.sqrMagnitude;
                 if (distance < nearestDistance)
@@ -102,7 +102,7 @@ namespace BusPuzzle3D
             float bestDistance = float.PositiveInfinity;
             foreach (WaitSlot slot in Slots)
             {
-                if (slot == null || slot.isTaken) continue;
+                if (slot == null || slot.isTaken || slot == excluded) continue;
                 Vector3 delta = Vector3.ProjectOnPlane(slot.transform.position - origin, Vector3.up);
                 if (Vector3.Dot(forward, delta) <= 0f
                     || Vector3.Angle(forward, delta) > smallestAngle + angleTolerance) continue;

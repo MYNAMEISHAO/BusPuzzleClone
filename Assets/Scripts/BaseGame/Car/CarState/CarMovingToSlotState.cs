@@ -57,6 +57,7 @@ namespace BusPuzzle3D
             float total = curveLength + straightLength;
 
             travelled = Mathf.Min(total, travelled + car.StepDistance(car.parkingSpeed));
+            car.OwnerCar?.UpdateLinkTravel(total > .0001f ? travelled / total : 1f);
 
             Vector3 previousForward = car.transform.forward;
             if (travelled < curveLength)

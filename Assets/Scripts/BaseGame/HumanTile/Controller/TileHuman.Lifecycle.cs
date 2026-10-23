@@ -6,7 +6,7 @@ namespace BusPuzzle3D
     {
         public void OnInit(int gridX, int gridY, int colorIndex, TileHumanContainer humanOwner)
         {
-            CancelBoarding(false);
+            ChangeState(null);
             if (movement != null)
             {
                 movement.Shutdown();
@@ -21,7 +21,6 @@ namespace BusPuzzle3D
             owner = humanOwner;
             isClear = color < 0;
             HasBoarded = false;
-            IsBoarding = false;
             CurrentState = null;
             TargetCar = null;
             if (isClear)
@@ -54,7 +53,7 @@ namespace BusPuzzle3D
         private void OnDisable()
         {
             HumanUpdateManager.Remove(this);
-            CancelBoarding(false);
+            ChangeState(null);
             if (movement != null)
             {
                 movement.Shutdown();

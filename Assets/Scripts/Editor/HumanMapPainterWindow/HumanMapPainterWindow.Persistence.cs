@@ -60,7 +60,8 @@ namespace BusPuzzle3D.Editor
                     return;
                 }
             }
-            if (!CarLayoutValidation.Validate(colors, ExportCars(), out string error))
+            if (!CarLayoutValidation.Validate(colors, ExportCars(), out string error)
+                || !CarLinkRules.Validate(ExportCars(), waitSlotCount, out error))
             {
                 editorTab = 1;
                 EditorUtility.DisplayDialog("Không thể lưu level", error, "OK");
@@ -95,7 +96,7 @@ namespace BusPuzzle3D.Editor
                         return;
                     }
 
-                    levelData = CreateInstance<LevelData>();
+                    levelData = LevelDataCreation.CreateData();
                     levelData.lines = Array.Empty<CarLineData>();
 
                     AssetDatabase.CreateAsset(levelData, path);

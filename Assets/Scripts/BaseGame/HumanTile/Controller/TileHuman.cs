@@ -10,8 +10,6 @@ namespace BusPuzzle3D
 
         private static readonly Unity.Profiling.ProfilerMarker BoardBeginMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Begin");
 
-        private static readonly Unity.Profiling.ProfilerMarker BoardTickMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Tick");
-
         private static readonly Unity.Profiling.ProfilerMarker BoardCompleteMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Complete");
 
 #endif
@@ -25,7 +23,7 @@ namespace BusPuzzle3D
 
         public bool HasBoarded { get; private set; }
 
-        public bool IsBoarding { get; private set; }
+        public bool IsBoarding => CurrentState == JumpState;
 
         public bool PlayBoardingJump { get; private set; }
 
@@ -57,13 +55,13 @@ namespace BusPuzzle3D
             return delta.sqrMagnitude <= distance * distance;
         }
 
-        public float BoardingProgress => IsBoarding ? boardingMotion.Progress : 0f;
+        public float BoardingProgress => IsBoarding ? JumpState.Progress : 0f;
 
-        public float BoardingJumpProgress => IsBoarding ? boardingMotion.FlightProgress : 0f;
+        public float BoardingJumpProgress => IsBoarding ? JumpState.FlightProgress : 0f;
 
-        internal float BoardingAnticipationWeight => IsBoarding ? boardingMotion.AnticipationWeight : 0f;
+        internal float BoardingAnticipationWeight => IsBoarding ? JumpState.AnticipationWeight : 0f;
 
-        public bool CanDispatch => !isClear && !HasBoarded && !IsBoarding && CurrentState == IdleState && movement != null;
+        public bool CanDispatch => !isClear && !HasBoarded && !IsBoarding && CurrentState != null && CurrentState.CanDispatch && movement != null;
 
         public Car TargetCar { get; private set; }
 
@@ -74,6 +72,10 @@ namespace BusPuzzle3D
         public IdleState IdleState { get; } = new IdleState();
 
         public RunState RunState { get; } = new RunState();
+
+        public JumpState JumpState { get; } = new JumpState();
+
+        internal float MinBoardingScale => minBoardingScale;
 
         [Header("References")]
         [SerializeField] private Transform namePoint;
@@ -89,10 +91,6 @@ namespace BusPuzzle3D
         private HumanVisual humanVisual;
 
         private TileHumanContainer owner;
-
-        private CarMagnet boardingMagnet;
-
-        private HumanBoardingMotion boardingMotion;
 
         [SerializeField, Min(.1f)]
         private float boardingSlowdownDistance = 4f;
@@ -136,7 +134,7 @@ namespace BusPuzzle3D
             HumanName[] names = canvas.GetComponents<HumanName>();
             humanName = names.Length > 0 ? names[0] : canvas.AddComponent<HumanName>();
             humanName.Initialize(namePoint);
-            humanName.SetRunning(CurrentState == RunState && !HasBoarded);
+            humanName.SetRunning(CurrentState != null && CurrentState.ShowsRunningName && !HasBoarded);
         }
 
         private void CacheReferences()

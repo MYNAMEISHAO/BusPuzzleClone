@@ -124,6 +124,7 @@ namespace BusPuzzle3D.Editor
                         car.name = $"Car [{j + 1}] Color {data.color} - {data.quantity} seats";
                         car.transform.localPosition = new Vector3(0, 0, -j * line.CarSpacing);
                         car.OnInit(data, line);
+                        car.SetFirstRow(j == 0, true);
                         line.Cars.Add(car);
                     }
                     PreparePreview(line.gameObject);

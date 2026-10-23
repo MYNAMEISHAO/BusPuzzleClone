@@ -63,6 +63,8 @@ namespace BusPuzzle3D
 
         public void OnInit(LevelData data)
         {
+            if (!CarLinkRules.Validate(data.lines, data.maxSlot, out string linkError))
+                throw new InvalidOperationException(linkError);
             if (Humans == null ||
                 Cars == null ||
                 CarLines == null ||
@@ -88,6 +90,7 @@ namespace BusPuzzle3D
                 CarLines.Add(line);
             }
             view = Camera.main;
+            BuildCarLinks();
             Humans.PrepareNavigationBounds(this);
             initialized = true;
         }

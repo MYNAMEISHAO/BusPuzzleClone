@@ -78,6 +78,8 @@ namespace BusPuzzle3D
 
         public void OnInit(CarData data, CarLine line)
         {
+            ClearCarLink();
+            LinkId = data.linkId;
             departureVersion++;
             UnregisterFromContainer();
             returnedToPool = false;
@@ -122,10 +124,13 @@ namespace BusPuzzle3D
             quantity = data.quantity;
             color = data.color;
             Line = line;
+            ResetHiddenColor();
             ApplyColor();
+            InitializeHiddenColor(data.hiddenColor);
             if (number != null) number.UpdateNumber(Remaining);
             movement.Initialize(this);
             QueueBody = GetComponent<BoxCollider>();
+            EnsureLinkAnchor();
             carContainer = Level.Instance.Cars;
             carContainer.Register(this);
         }

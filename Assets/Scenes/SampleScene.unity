@@ -472,6 +472,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 00b4a193a68396b4985a054d821b2875, type: 2}
   - {fileID: 11400000, guid: 2f872c55f7147b6409606592fda3444a, type: 2}
   - {fileID: 11400000, guid: 74c1aacc10e4ae541a9fcc0783f5fc72, type: 2}
+  - {fileID: 11400000, guid: cc6dfdf20033ef54f890a7c19c90407f, type: 2}
   loopLevels: 1
   loseBlinkDuration: 2
 --- !u!4 &359477787
@@ -1720,6 +1721,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 63362a76dea52b149add312084315e9b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.Level
+  carLinkWidth: 0.3
+  carLinkBreakDuration: 0.45
   <Humans>k__BackingField: {fileID: 6282393214028896038}
   <CarLines>k__BackingField: {fileID: 2830366649993960377}
   <WaitSlots>k__BackingField: {fileID: 741719644144840116}

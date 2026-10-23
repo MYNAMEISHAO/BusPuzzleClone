@@ -6,6 +6,14 @@ namespace BusPuzzle3D
     public class CarNumber : MonoBehaviour
     {
         [SerializeField] private TextMeshPro textMesh;
+        private bool hidden;
+        private int value;
+
+        public void SetHidden(bool hide)
+        {
+            hidden = hide;
+            UpdateNumber(value);
+        }
 
         private void Awake()
         {
@@ -20,8 +28,9 @@ namespace BusPuzzle3D
 
         public void UpdateNumber(int num)
         {
+            value = num;
             CacheText();
-            if (textMesh != null) textMesh.text = num > 0 ? num.ToString() : string.Empty;
+            if (textMesh != null) textMesh.text = hidden ? "?" : num > 0 ? num.ToString() : string.Empty;
         }
     }
 }

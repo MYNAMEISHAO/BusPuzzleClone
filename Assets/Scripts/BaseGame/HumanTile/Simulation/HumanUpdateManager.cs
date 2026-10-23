@@ -25,7 +25,7 @@ namespace BusPuzzle3D
 
         internal static void Refresh(TileHuman human)
         {
-            if (human.isActiveAndEnabled && (human.IsBoarding || human.CurrentState == human.RunState))
+            if (human.isActiveAndEnabled && human.CurrentState != null && human.CurrentState.RequiresSimulation)
                 Get().simulation.Add(human);
             else if (instance != null) instance.simulation.Remove(human);
         }

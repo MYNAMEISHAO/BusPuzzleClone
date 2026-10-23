@@ -13,7 +13,11 @@ namespace BusPuzzle3D.Editor
             EditorGUI.BeginChangeCheck();
             levelData = (LevelData)EditorGUILayout.ObjectField(
                 "Level Data", levelData, typeof(LevelData), false);
-            if (EditorGUI.EndChangeCheck() && levelData != null) LoadData();
+            if (EditorGUI.EndChangeCheck())
+            {
+                if (levelData != null) LoadData();
+                else waitSlotCount = 5;
+            }
 
             using (new EditorGUI.DisabledScope(levelData == null))
             {
