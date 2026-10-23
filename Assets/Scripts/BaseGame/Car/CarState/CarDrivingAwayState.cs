@@ -71,17 +71,11 @@ namespace BusPuzzle3D
 
         public void UpdateState(CarLocalMovement car)
         {
-            if (currentPhase == Phase.PullOut)
+            switch (currentPhase)
             {
-                UpdatePullOut(car);
-            }
-            else if (currentPhase == Phase.WaitReverseBrake)
-            {
-                UpdateWaitReverseBrake(car);
-            }
-            else
-            {
-                UpdateDriveAway(car);
+                case Phase.PullOut: UpdatePullOut(car); break;
+                case Phase.WaitReverseBrake: UpdateWaitReverseBrake(car); break;
+                default: UpdateDriveAway(car); break;
             }
         }
 
@@ -151,15 +145,10 @@ namespace BusPuzzle3D
 
         private void UpdateWaitReverseBrake(CarLocalMovement car)
         {
-            // Kiểm tra xem Animation Event đã được gọi (IsReadyToLeave = true) chưa
-            bool isReady = car.OwnerCar.Visual == null || car.OwnerCar.Visual.IsReadyToLeave;
-
-            if (isReady)
-            {
-                // Khi Event được kích hoạt, chuyển sang phóng đi
-                currentPhase = Phase.DriveAway;
-                car.ResetSpeed(); // Đổi từ lùi sang tiến: bắt đầu tăng tốc tiến từ 0.
-            }
+            // Có Visual thì chờ Animation Event trước khi tiến đi.
+            if (car.OwnerCar.Visual != null && !car.OwnerCar.Visual.IsReadyToLeave) return;
+            currentPhase = Phase.DriveAway;
+            car.ResetSpeed(); // Đổi từ lùi sang tiến: bắt đầu tăng tốc tiến từ 0.
         }
 
         private void UpdateDriveAway(CarLocalMovement car)

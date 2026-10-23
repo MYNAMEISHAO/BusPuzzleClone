@@ -25,10 +25,10 @@ MonoBehaviour:
     FollowMovementSpeed: 1
     Pose: 0
   Boarding:
-    Clip: {fileID: 7400000, guid: 5f70c7cebbd43f1438029bc1154baa26, type: 2}
-    Playback: 1
+    Clip: {fileID: 7400000, guid: fb5b3dd5f4d92ee4a9cbe047e2c1d69e, type: 2}
+    Playback: 2
     Speed: 1
-    FollowMovementSpeed: 0
+    FollowMovementSpeed: 1
     Pose: 0
   FinalBoarding:
     Clip: {fileID: 7400000, guid: 15929db12354cd14182254401188b018, type: 2}

@@ -5,9 +5,9 @@
   - Tags:
     - Untagged, Respawn, Finish, EditorOnly, MainCamera, Player, GameController
   - Layers:
-    - Default, TransparentFX, Ignore Raycast, Water, UI
+    - Default, TransparentFX, Ignore Raycast, Water, UI, Human, Car, Wall
 - Active game object:
-  - Name: Car_Wrapper
+  - Name: Car2
   - Tag: Untagged
-  - Layer: 7
+  - Layer: Default
 <!-- UNITY CODE ASSIST INSTRUCTIONS END -->
