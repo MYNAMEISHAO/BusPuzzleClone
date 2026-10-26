@@ -10,6 +10,7 @@ namespace BusPuzzle3D
     public partial class Car : MonoBehaviour
     {
         private CarContainer carContainer;
+        public int Id { get; private set; }
 
         private bool returnedToPool;
 
@@ -76,12 +77,13 @@ namespace BusPuzzle3D
 
         public bool OwnsCollider(Collider candidate) => hitColliders != null && Array.IndexOf(hitColliders, candidate) >= 0;
 
-        public void OnInit(CarData data, CarLine line)
+        public void OnInit(CarData data, CarLine line, CarContainer owner = null, int id = 0)
         {
             ClearCarLink();
             LinkId = data.linkId;
             departureVersion++;
             UnregisterFromContainer();
+            Id = id;
             returnedToPool = false;
             if (Visual == null) Visual = GetComponentInChildren<CarVisual>(true);
             Visual?.ResetAnimations();
@@ -126,13 +128,15 @@ namespace BusPuzzle3D
             Line = line;
             ResetHiddenColor();
             ApplyColor();
-            InitializeHiddenColor(data.hiddenColor);
+            InitializeLock(data.SpecialType);
+            InitializeHiddenColor(IsLocked || data.SpecialType == CarSpecialType.Hidden);
             if (number != null) number.UpdateNumber(Remaining);
             movement.Initialize(this);
             QueueBody = GetComponent<BoxCollider>();
             EnsureLinkAnchor();
-            carContainer = Level.Instance.Cars;
-            carContainer.Register(this);
+            ShowLock();
+            carContainer = owner;
+            carContainer?.Register(this);
         }
 
         private void ApplyColor()

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TW.Utility.DesignPattern;
 using UnityEngine;
 namespace BusPuzzle3D {
     public class CarLine : MonoBehaviour
@@ -8,18 +7,7 @@ namespace BusPuzzle3D {
         public Vector3 TargetPosition;
         [SerializeField, Min(.1f)] private float carSpacing = 3f;
         public float CarSpacing => carSpacing;
-        public void OnInit(CarLineData data)
-        {
-            ClearCars();
-            Car carPrefab = GlobalPrefabConfig.Instance.CarPrefab;
-            foreach(var d in data.cars)
-            {
-                Car car = SimplePool.Spawn<Car>(carPrefab, transform);
-                car.OnInit(d,this);
-                Cars.Add(car);
-            }
-            Rearrange(true);
-        }
+        internal void ArrangeInitialCars() => Rearrange(true);
         public void ClearCars()
         {
             foreach (Car car in Cars)

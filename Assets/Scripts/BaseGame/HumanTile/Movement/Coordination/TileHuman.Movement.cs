@@ -13,7 +13,7 @@ namespace BusPuzzle3D
         private bool CanStartForCar(Car car)
         {
             return isActiveAndEnabled && CanDispatch && car != null
-                && car.isActiveAndEnabled && car.color == color && car.IsParked
+                && !car.IsLocked && car.isActiveAndEnabled && car.color == color && car.IsParked
                 && car.AvailableSeats > 0 && owner != null
                 && owner.Pathfinder != null && owner.NavigationGrid != null && car.magnet != null;
         }

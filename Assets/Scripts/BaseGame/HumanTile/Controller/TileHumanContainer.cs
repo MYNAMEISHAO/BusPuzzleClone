@@ -168,8 +168,7 @@ namespace BusPuzzle3D
             foreach (TileHuman human in Grid)
             {
                 if (human == null || human.HasBoarded) continue;
-                if (!human.IsBoarding && human.CurrentState != human.RunState) continue;
-                human.StopMovement();
+                if (human.CurrentState == null || !human.CurrentState.RequiresSimulation) continue;
                 human.ChangeState(human.IdleState);
             }
             running.Clear();

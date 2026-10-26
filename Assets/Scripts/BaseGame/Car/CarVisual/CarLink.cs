@@ -8,29 +8,29 @@ namespace BusPuzzle3D
     {
         private const int PointCount = 2;
         private static Material ropeMaterial;
-        private Car first, second;
+        private LinkedCar pair;
+        private Car first => pair.FirstCar;
+        private Car second => pair.SecondCar;
         private LineRenderer firstHalf, secondHalf;
         private float width, elapsed, duration;
         private Vector3 snapPoint;
         private bool removed;
         public bool IsBroken { get; private set; }
 
-        internal static CarLink Create(Car a, Car b, Transform parent, float width)
+        internal static CarLink Create(LinkedCar pair, Transform parent, float width)
         {
-            var go = new GameObject("Car link " + a.LinkId);
+            var go = new GameObject("Car link " + pair.Id);
             go.transform.SetParent(parent, false);
             var link = go.AddComponent<CarLink>();
-            link.first = a;
-            link.second = b;
+            link.pair = pair;
             link.width = width;
             link.firstHalf = link.CreateHalf("First half");
             link.secondHalf = link.CreateHalf("Second half");
-            a.Connection = b.Connection = link;
+            pair.BreakStarted += link.Break;
+            pair.Released += link.Remove;
             link.Draw();
             return link;
         }
-
-        public Car Other(Car car) => car == first ? second : car == second ? first : null;
 
         private LineRenderer CreateHalf(string label)
         {
@@ -49,13 +49,13 @@ namespace BusPuzzle3D
             return line;
         }
 
-        internal void Break(float seconds)
+        private void Break(float seconds)
         {
             if (IsBroken || removed) return;
             Vector3 a = first.LinkAnchorPosition;
             Vector3 b = second.LinkAnchorPosition;
             snapPoint = (a + b) * .5f;
-            IsBroken = true; // Gameplay connection ends immediately, visuals continue briefly.
+            IsBroken = true; // The entity has already broken the gameplay connection.
             elapsed = 0f;
             duration = Mathf.Max(.001f, seconds);
         }
@@ -65,13 +65,13 @@ namespace BusPuzzle3D
             if (removed) return;
             if (first == null || second == null || !first.isActiveAndEnabled || !second.isActiveAndEnabled)
             {
-                Remove();
+                pair.Release();
                 return;
             }
             if (IsBroken)
             {
                 elapsed += GameSpeed.DeltaTime;
-                if (elapsed >= duration) { Remove(); return; }
+                if (elapsed >= duration) { pair.Release(); return; }
             }
             Draw();
         }
@@ -110,22 +110,24 @@ namespace BusPuzzle3D
             line.SetPosition(1, Vector3.Lerp(snapPoint, anchor, recoil));
         }
 
-        internal void Remove()
+        private void Remove()
         {
             if (removed) return;
             removed = true;
-            Detach();
+            Unsubscribe();
             gameObject.SetActive(false);
             if (Application.isPlaying) Destroy(gameObject);
             else DestroyImmediate(gameObject);
         }
 
-        private void Detach()
+        private void Unsubscribe()
         {
-            if (first != null && first.Connection == this) first.Connection = null;
-            if (second != null && second.Connection == this) second.Connection = null;
+            if (pair == null) return;
+            pair.BreakStarted -= Break;
+            pair.Released -= Remove;
         }
 
-        private void OnDestroy() => Detach();
+        // Removing only the visual must never unlock a still-linked pair.
+        private void OnDestroy() => Unsubscribe();
     }
 }

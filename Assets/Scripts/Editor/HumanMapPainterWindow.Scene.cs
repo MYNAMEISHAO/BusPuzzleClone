@@ -20,6 +20,7 @@ namespace BusPuzzle3D.Editor
             DestroyPreview();
             if (ownedLevelPreview != null) DestroyImmediate(ownedLevelPreview);
             ownedLevelPreview = null;
+            liveLevelPreview = null;
             baseMap = null;
         }
 
@@ -35,6 +36,7 @@ namespace BusPuzzle3D.Editor
                     throw new System.InvalidOperationException("Gán LevelPrefab trong GlobalPrefabConfig trước khi mở tool.");
                 var level = Instantiate(prefab);
                 ownedLevelPreview = level.gameObject;
+                liveLevelPreview = ownedLevelPreview;
                 ownedLevelPreview.name = "Level - Tool Preview";
                 ownedLevelPreview.transform.position = Vector3.zero;
                 baseMap = level;

@@ -10,27 +10,14 @@ namespace BusPuzzle3D
         [SerializeField, Min(.01f)] private float carLinkWidth = 1f;
         [SerializeField, Min(.01f)] private float carLinkBreakDuration = .45f;
 
-        private void BuildCarLinks()
-        {
-            var pending = new Dictionary<int, Car>();
-            foreach (CarLine line in CarLines.Lines)
-            foreach (Car car in line.Cars)
-            {
-                if (car.LinkId <= 0) continue;
-                if (!pending.TryGetValue(car.LinkId, out Car first))
-                {
-                    pending.Add(car.LinkId, car);
-                    continue;
-                }
-                CarLink.Create(first, car, transform, carLinkWidth);
-                pending.Remove(car.LinkId);
-            }
-        }
+        public LinkedCarContainer LinkedCars { get; } = new LinkedCarContainer();
 
-        private bool TrySelectLinkedCars(Car selected, Car partner)
+        private bool TrySelectLinkedCars(Car selected)
         {
-            if (!Car.IsSelectableFront(selected) || !Car.IsSelectableFront(partner)
-                || selected.Line == partner.Line || !CarLines.Lines.Contains(selected.Line)
+            LinkedCar pair = selected.Connection;
+            Car partner = pair?.Other(selected);
+            if (pair == null || !pair.Contains(selected) || !pair.CanSelect
+                || !CarLines.Lines.Contains(selected.Line)
                 || !CarLines.Lines.Contains(partner.Line))
             {
                 selected.RejectMove();
@@ -51,7 +38,7 @@ namespace BusPuzzle3D
             // Everything is validated before changing either queue. No await/yield in this transaction.
             float duration = Mathf.Min(first.LinkBreakTime(firstSlot, carLinkBreakDuration),
                 second.LinkBreakTime(secondSlot, carLinkBreakDuration));
-            selected.Connection.Break(duration);
+            if (!pair.TryBreak(duration)) return false;
             first.Line.RemoveFront(first);
             second.Line.RemoveFront(second);
             firstSlot.Take(first);

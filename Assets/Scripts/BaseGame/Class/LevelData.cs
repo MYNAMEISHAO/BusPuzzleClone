@@ -8,7 +8,9 @@ namespace BusPuzzle3D {
         [Tooltip("Row-major: index = y * size + x; -1 means empty.")] public int[] colors;
         public int maxSlot=5;
         public CarLineData[] lines;
+        public MapKeyData[] keys = Array.Empty<MapKeyData>();
         public void ValidateData() {
+            if (!LevelKeyRules.Validate(size, colors, keys, lines, out string keyError)) throw new ArgumentException(keyError);
             if (!CarLinkRules.Validate(lines, maxSlot, out string linkError)) throw new ArgumentException(linkError);
             if(size<1 || colors==null || colors.Length!=size*size || maxSlot<1 || lines==null || lines.Length==0) throw new ArgumentException("Invalid board, slots or car lines");
             var palette=GlobalColorConfig.Instance;palette.ValidateConfig();

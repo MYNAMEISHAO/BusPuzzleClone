@@ -27,12 +27,12 @@ namespace BusPuzzle3D
             StopDriveSound();
             IsParked = true;
             doorVisual?.Open();
-            if (Level.Instance != null) Level.Instance.TriggerDispatchCheck();
+            if (Level.Instance != null) Level.Instance.OnCarParked(this);
         }
 
         public bool TryReserveSeat(TileHuman human)
         {
-            return human != null && Slot != null && IsParked && human.color == color && AvailableSeats > 0 && reservations.Add(human);
+            return !IsLocked && human != null && Slot != null && IsParked && human.color == color && AvailableSeats > 0 && reservations.Add(human);
         }
 
         public bool HasReservation(TileHuman human)
@@ -56,7 +56,7 @@ namespace BusPuzzle3D
 
         public bool TryBoard(TileHuman human)
         {
-            if (HasReservation(human))
+            if (!IsLocked && HasReservation(human))
             {
                 Board(human);
                 return true;

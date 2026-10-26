@@ -19,6 +19,7 @@ namespace BusPuzzle3D.Editor
 
         private void DestroyPreview()
         {
+            ClearKeyPreviews();
             DestroyVehiclePreview();
             previewHumans.Clear();
 
@@ -59,6 +60,7 @@ namespace BusPuzzle3D.Editor
                 }
             }
 
+            RebuildKeyPreviews();
             SceneView.RepaintAll();
         }
 
@@ -79,6 +81,7 @@ namespace BusPuzzle3D.Editor
                 return;
             }
 
+            RecordToolUndo("Resize human map");
             int[] resized = new int[newSize * newSize];
 
             for (int i = 0; i < resized.Length; i++)
@@ -92,12 +95,15 @@ namespace BusPuzzle3D.Editor
 
             size = requestedSize = newSize;
             colors = resized;
+            mapKeys.RemoveAll(key => key.x + key.width > size || key.y + key.height > size);
 
             RebuildPreview();
         }
 
         private void ClearMap()
         {
+            RecordToolUndo("Clear human map");
+            mapKeys.Clear();
             for (int i = 0; i < colors.Length; i++)
                 colors[i] = -1;
 

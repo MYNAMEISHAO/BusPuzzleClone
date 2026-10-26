@@ -9,7 +9,7 @@ namespace BusPuzzle3D
         public Transform LinkAnchor => linkAnchor;
         internal Vector3 LinkAnchorPosition => linkAnchor != null ? linkAnchor.position : transform.position;
         public int LinkId { get; private set; }
-        public CarLink Connection { get; internal set; }
+        public LinkedCar Connection { get; internal set; }
         public Car LinkedCar => Connection != null && !Connection.IsBroken ? Connection.Other(this) : null;
 
         internal Color LinkDisplayColor => colorHidden ? hiddenPaintColor : GlobalColorConfig.Instance.Get(color).displayColor;
@@ -38,12 +38,12 @@ namespace BusPuzzle3D
         internal void UpdateLinkTravel(float progress)
         {
             if (Connection != null && Connection.IsBroken && progress >= .65f)
-                Connection.Remove();
+                Connection.Release();
         }
 
         private void ClearCarLink()
         {
-            if (Connection != null) Connection.Remove();
+            if (Connection != null) Connection.Release();
             Connection = null;
             LinkId = 0;
         }

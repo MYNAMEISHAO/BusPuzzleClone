@@ -22,6 +22,7 @@ namespace BusPuzzle3D
             {
                 return;
             }
+            keyController.Tick(GameSpeed.DeltaTime);
             TryAutoParkRemainingCars();
             if (view == null)
             {
@@ -111,7 +112,7 @@ namespace BusPuzzle3D
             }
             // Unlock when Block has returned to its starting position.
             if (car.Visual != null && !car.Visual.CanAcceptClick()) return false;
-            if (car.LinkedCar != null) return TrySelectLinkedCars(car, car.LinkedCar);
+            if (car.LinkedCar != null) return TrySelectLinkedCars(car);
             if (!car.isFirstRow)
             {
                 car.RejectMove();

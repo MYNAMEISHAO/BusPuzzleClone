@@ -46,10 +46,14 @@ namespace BusPuzzle3D.Editor
 
         private void OnEnable()
         {
+            wantsMouseMove = true;
+            minSize = new Vector2(540f, 620f);
             EnsureData();
+            liveLevelPreview = ownedLevelPreview;
             DetectBaseMap();
 
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            Undo.undoRedoPerformed += OnToolUndoRedo;
 
             if (!EditorApplication.isPlayingOrWillChangePlaymode)
                 RebuildPreview();
@@ -58,6 +62,7 @@ namespace BusPuzzle3D.Editor
         private void OnDisable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            Undo.undoRedoPerformed -= OnToolUndoRedo;
             DestroyLevelPreview();
         }
 
@@ -94,9 +99,10 @@ namespace BusPuzzle3D.Editor
                 return;
             }
 
+            if (HandleUndoShortcut()) return;
             EnsureValidArray();
 
-            DrawBaseMap();
+            if (editorTab == 0) DrawBaseMap();
             DrawAssetFields();
             try { Palette.ValidateConfig(); }
             catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); return; }
@@ -112,13 +118,14 @@ namespace BusPuzzle3D.Editor
             DrawSizeControls();
             DrawImageImport();
             DrawPalette();
+            DrawKeyTools();
             DrawActions();
 
             cellSize = EditorGUILayout.Slider(
                 "Kích thước ô hiển thị", cellSize, 10f, 40f);
 
             EditorGUILayout.LabelField(
-                eraser
+                keyBrush ? "Chế độ: Đặt Key — bấm góc trên-trái." : eraser
                     ? "Chế độ: Tẩy — kéo chuột để xóa người."
                     : $"Chế độ: Tô màu {selectedColor} — tô đè để đổi màu.");
             DrawMap();

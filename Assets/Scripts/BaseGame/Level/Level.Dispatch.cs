@@ -19,6 +19,7 @@ namespace BusPuzzle3D
             if (!initialized) return;
             if (Humans == null) return;
             if (!GameManager.Instance.IsState(GameState.Play)) return;
+            keyController.CheckExposedKeys();
             if (TryDetectImmediateJam()) return;
             dispatchRequested = true;
             if (dispatchCancellation != null) return;
@@ -137,11 +138,12 @@ namespace BusPuzzle3D
 
         private static bool CanSearchCar(Car car)
         {
-            return car != null && car.isActiveAndEnabled && car.IsParked && car.AvailableSeats > 0;
+            return car != null && !car.IsLocked && car.isActiveAndEnabled && car.IsParked && car.AvailableSeats > 0;
         }
 
         private bool TryDetectImmediateJam()
         {
+            if (keyController.IsBusy) return false;
             if (Humans.RunningCount > 0 || Humans.Grid == null || Humans.Pathfinder == null) return false;
             if (WaitSlots == null || WaitSlots.Slots.Count == 0) return false;
             foreach (WaitSlot slot in WaitSlots.Slots)
@@ -153,7 +155,7 @@ namespace BusPuzzle3D
             }
             foreach (WaitSlot slot in WaitSlots.Slots)
             {
-                if (Humans.Pathfinder.HasAnyExit(Humans.Grid, slot.Car.color, slot.Car.ApproachPosition))
+                if (!slot.Car.IsLocked && Humans.Pathfinder.HasAnyExit(Humans.Grid, slot.Car.color, slot.Car.ApproachPosition))
                     return false;
             }
             // LoseGame starts the all-slot blink immediately; only the lose UI is delayed.

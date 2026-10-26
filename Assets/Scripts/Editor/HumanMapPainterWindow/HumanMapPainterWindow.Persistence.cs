@@ -6,7 +6,7 @@ namespace BusPuzzle3D.Editor
 {
     public partial class HumanMapPainterWindow : EditorWindow
     {
-        private void LoadData()
+        private void LoadData(bool recordUndo = true)
         {
             if (levelData == null)
                 return;
@@ -38,9 +38,11 @@ namespace BusPuzzle3D.Editor
                 }
             }
 
+            if (recordUndo) RecordToolUndo("Load level design");
             size = requestedSize = loadedSize;
             colors = (int[])loadedColors.Clone();
             LoadCars();
+            LoadKeys();
             DestroyLevelPreview();
             DetectBaseMap();
 
@@ -61,7 +63,8 @@ namespace BusPuzzle3D.Editor
                 }
             }
             if (!CarLayoutValidation.Validate(colors, ExportCars(), out string error)
-                || !CarLinkRules.Validate(ExportCars(), waitSlotCount, out error))
+                || !CarLinkRules.Validate(ExportCars(), waitSlotCount, out error)
+                || !LevelKeyRules.Validate(size, colors, mapKeys, ExportCars(), out error))
             {
                 editorTab = 1;
                 EditorUtility.DisplayDialog("Không thể lưu level", error, "OK");
@@ -108,6 +111,7 @@ namespace BusPuzzle3D.Editor
             levelData.size = size;
             levelData.colors = (int[])colors.Clone();
             levelData.lines = ExportCars();
+            levelData.keys = ExportKeys();
             levelData.maxSlot = waitSlotCount;
 
             EditorUtility.SetDirty(levelData);

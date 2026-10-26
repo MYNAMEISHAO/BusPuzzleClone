@@ -37,8 +37,9 @@ namespace BusPuzzle3D
 
         internal float BoardingDeceleration => Mathf.Max(.1f, boardingDeceleration);
 
-        // Giữ độ cao thay đổi theo tốc độ, dùng tốc độ tối đa hiện tại làm mốc.
-        private float BoardingSpeedBlend => Mathf.Clamp01(BoardingEntrySpeed / Mathf.Max(.1f, movement != null ? movement.MaxSpeed : 1f));
+        internal HumanLocalMovement Movement => movement;
+        internal Vector2 BoardingJumpHeights => new Vector2(slowJumpHeight, fastJumpHeight);
+        internal Vector2 BoardingFlightDurations => new Vector2(minimumFlightDuration, maximumFlightDuration);
 
         internal bool IsWithinBoardingRange(CarMagnet magnet)
         {

@@ -9,17 +9,26 @@ namespace BusPuzzle3D
         public override void Enter(TileHuman human)
         {
             human.SetRunningLayer();
-            human.StartMovement();
+            if (human.TargetCar != null) human.Movement?.StartMove(human.TargetCar);
         }
 
         public override void Tick(TileHuman human)
         {
-            human.TickMovement();
+            if (human.HasBoarded || human.TargetCar == null) return;
+            human.Movement?.Tick(GameSpeed.FixedDeltaTime);
         }
 
         public override void Exit(TileHuman human)
         {
-            human.StopMovement();
+            human.Movement?.Stop();
+        }
+
+        public override bool TryBeginBoarding(TileHuman human, CarMagnet magnet)
+        {
+            if (human.CurrentState != this) return false;
+            if (!human.JumpState.TryPrepare(human, magnet)) return false;
+            human.ChangeState(human.JumpState);
+            return human.IsBoarding;
         }
     }
 }

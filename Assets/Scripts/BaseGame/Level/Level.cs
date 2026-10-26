@@ -63,6 +63,8 @@ namespace BusPuzzle3D
 
         public void OnInit(LevelData data)
         {
+            if (!LevelKeyRules.Validate(data.size, data.colors, data.keys, data.lines, out string keyError))
+                throw new InvalidOperationException(keyError);
             if (!CarLinkRules.Validate(data.lines, data.maxSlot, out string linkError))
                 throw new InvalidOperationException(linkError);
             if (Humans == null ||
@@ -79,19 +81,11 @@ namespace BusPuzzle3D
             screenLayout.Apply(this, view);
             WaitSlots.OnInit(data.maxSlot);
             Humans.OnInit(data);
-            foreach (var lineData in data.lines)
-            {
-                if (lineData.cars.Length == 0)
-                    continue;
-
-                CarLine line = SimplePool.Spawn<CarLine>( GlobalPrefabConfig.Instance.CarLinePrefab, CarLines.transform);
-
-                line.OnInit(lineData);
-                CarLines.Add(line);
-            }
+            Cars.OnInit(data.lines, CarLines);
             view = Camera.main;
-            BuildCarLinks();
+            LinkedCars.OnInit(data.lines, Cars, transform, carLinkWidth);
             Humans.PrepareNavigationBounds(this);
+            keyController.OnInit(this, data, keyFlightDuration, lockOpenDuration);
             initialized = true;
         }
 
@@ -99,6 +93,8 @@ namespace BusPuzzle3D
         {
             StopDispatch();
             initialized = false;
+            keyController.Clear();
+            LinkedCars.Clear();
             Humans?.ClearHumans();
             Cars?.ClearCars();
             CarLines?.ClearLines();

@@ -11,11 +11,13 @@ namespace BusPuzzle3D.Editor
             EditorGUILayout.BeginHorizontal();
 
             EditorGUI.BeginChangeCheck();
-            levelData = (LevelData)EditorGUILayout.ObjectField(
+            LevelData selectedLevel = (LevelData)EditorGUILayout.ObjectField(
                 "Level Data", levelData, typeof(LevelData), false);
             if (EditorGUI.EndChangeCheck())
             {
-                if (levelData != null) LoadData();
+                RecordToolUndo("Select level design");
+                levelData = selectedLevel;
+                if (levelData != null) LoadData(false);
                 else waitSlotCount = 5;
             }
 
@@ -26,6 +28,8 @@ namespace BusPuzzle3D.Editor
             }
 
             EditorGUILayout.EndHorizontal();
+
+            if (editorTab == 1) return;
 
             EditorGUI.BeginChangeCheck();
 
@@ -75,8 +79,9 @@ namespace BusPuzzle3D.Editor
                 {
                     selectedColor = entry.colorIndex;
                     eraser = false;
+                    keyBrush = false;
                 }
-                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(), !eraser && selectedColor == entry.colorIndex);
+                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(), !keyBrush && !eraser && selectedColor == entry.colorIndex);
             }
             EditorGUILayout.EndHorizontal();
         }
@@ -102,6 +107,7 @@ namespace BusPuzzle3D.Editor
 
             eraser = GUILayout.Toggle(
                 eraser, "Tẩy", "Button", GUILayout.Height(30));
+            if (eraser) keyBrush = false;
 
             EditorGUILayout.EndHorizontal();
         }

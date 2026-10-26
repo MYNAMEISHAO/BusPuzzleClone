@@ -9,7 +9,7 @@ namespace BusPuzzle3D
         public override void Enter(TileHuman human)
         {
             human.SetIdleLayer();
-            human.StopMovement();
+            human.Movement?.Stop();
         }
     }
 }

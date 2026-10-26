@@ -19,12 +19,26 @@ namespace BusPuzzle3D
         public float FlightProgress => motion.FlightProgress;
         public float AnticipationWeight => motion.AnticipationWeight;
 
-        internal void Prepare(TileHuman human, CarMagnet destination)
+        internal bool TryPrepare(TileHuman human, CarMagnet destination)
         {
+            if (!human.isActiveAndEnabled || human.HasBoarded || human.IsBoarding || human.Movement == null
+                || destination == null || !destination.isActiveAndEnabled
+                || !HasValidReservation(human) || destination.Owner != human.TargetCar
+                || !human.IsWithinBoardingRange(destination)) return false;
+
             magnet = destination;
             // Capture velocity before RunState.Exit stops the movement motor.
-            motion = human.BuildJumpMotion(destination, out finalJump);
+            float speed = human.BoardingEntrySpeed;
+            Vector2 heights = human.BoardingJumpHeights;
+            Vector2 durations = human.BoardingFlightDurations;
+            float blend = Mathf.Clamp01(speed / Mathf.Max(.1f, human.Movement.MaxSpeed));
+            float height = Mathf.Lerp(Mathf.Max(0f, heights.x), Mathf.Max(0f, Mathf.Max(heights.x, heights.y)), blend);
+            finalJump = human.TargetCar.IsLastToStartBoarding(human);
+            if (finalJump) height = Mathf.Max(0f, heights.x);
+            motion.Begin(human.transform.position, human.transform.localScale, destination.Destination,
+                finalJump ? 0f : speed, speed, human.GetJumpAnticipation(finalJump), height, durations.x, durations.y);
             prepared = true;
+            return true;
         }
 
         public override void Enter(TileHuman human)
@@ -37,9 +51,10 @@ namespace BusPuzzle3D
 #if ENABLE_PROFILER
             using var scope = TickMarker.Auto();
 #endif
-            if (!prepared || !human.CanContinueBoarding(magnet))
+            if (!prepared || magnet == null || !magnet.isActiveAndEnabled
+                || magnet.Owner != human.TargetCar || !HasValidReservation(human))
             {
-                human.CancelBoarding();
+                Cancel(human);
                 return;
             }
             motion.Advance(GameSpeed.FixedDeltaTime);
@@ -47,7 +62,20 @@ namespace BusPuzzle3D
             human.transform.position = position;
             human.transform.localScale = scale;
             human.UpdateJumpShadow();
-            if (motion.Complete) human.CompleteBoarding();
+            if (!motion.Complete) return;
+            if (human.TargetCar.TryBoard(human)) human.FinishBoarding();
+            else Cancel(human);
+        }
+
+        private static bool HasValidReservation(TileHuman human) => human.TargetCar != null
+            && human.TargetCar.isActiveAndEnabled && human.TargetCar.IsParked && human.TargetCar.HasReservation(human);
+
+        private static void Cancel(TileHuman human)
+        {
+            // A valid reservation can resume running; otherwise leave the jump safely.
+            IHumanState next = human.Movement != null && HasValidReservation(human)
+                ? (IHumanState)human.RunState : human.IdleState;
+            human.ChangeState(next);
         }
 
         public override void Exit(TileHuman human)

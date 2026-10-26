@@ -3,9 +3,9 @@
 ```text
 HumanTile/
 ├── Controller/            Component Human, tạo/quản lý Human và vòng đời
-├── States/                Idle, Run và giao diện state
+├── States/                Idle, Run, Jump và lớp cơ sở state
 ├── Simulation/            Nhịp mô phỏng, registry và cập nhật visual
-├── Boarding/              Điều kiện lên xe, quỹ đạo và kết thúc/hủy boarding
+├── Boarding/              Toán đường bay, thao tác collider/bóng và thông báo lên xe
 ├── Grid/
 │   ├── HumanGridLayout.cs Bố trí Human trên map
 │   ├── Navigation/       Ô đi được, traversal và dữ liệu grid
@@ -26,6 +26,11 @@ HumanTile/
 ```
 
 ## Sửa tính năng ở đâu?
+
+`IdleState` quản lý dừng và chặn đường; `RunState` quản lý motor và yêu cầu chuyển sang nhảy.
+`JumpState` kiểm tra điều kiện, tính thông số, cập nhật đường nhảy, quyết định hoàn tất/hủy và dọn dữ liệu khi thoát.
+`TileHuman.BeginBoarding()` chuyển yêu cầu cho state hiện tại; chỉ `RunState` chấp nhận yêu cầu này.
+Tốc độ nhảy được chụp trước `RunState.Exit()`. Mỗi Human tái sử dụng các instance state của riêng mình.
 
 | Muốn sửa | File/nhóm chính |
 |---|---|

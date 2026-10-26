@@ -25,7 +25,14 @@ namespace BusPuzzle3D
         public void SetFirstRow(bool first, bool instantReveal = false)
         {
             isFirstRow = first;
-            if (!first || !colorHidden) return;
+            number?.SetFirstRow(first);
+            if (!first || IsLocked) return;
+            RevealHiddenColor(instantReveal);
+        }
+
+        private void RevealHiddenColor(bool instantReveal)
+        {
+            if (!colorHidden) return;
             colorHidden = false;
             number?.SetHidden(false);
             number?.UpdateNumber(Remaining);

@@ -6,8 +6,15 @@ namespace BusPuzzle3D
     public class CarNumber : MonoBehaviour
     {
         [SerializeField] private TextMeshPro textMesh;
+        [SerializeField, Range(0f, 1f)] private float backRowAlpha = .65f;
         private bool hidden;
         private int value;
+
+        public void SetFirstRow(bool first)
+        {
+            CacheText();
+            if (textMesh != null) textMesh.alpha = first ? 1f : backRowAlpha;
+        }
 
         public void SetHidden(bool hide)
         {

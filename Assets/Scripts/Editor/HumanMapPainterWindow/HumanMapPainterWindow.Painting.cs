@@ -32,7 +32,9 @@ namespace BusPuzzle3D.Editor
                 }
             }
 
+            DrawMapKeys(board);
             HandlePainting(board);
+            if (Event.current.type == EventType.MouseMove && keyBrush) Repaint();
 
             EditorGUILayout.EndScrollView();
         }
@@ -48,6 +50,7 @@ namespace BusPuzzle3D.Editor
                 board.Contains(e.mousePosition))
             {
                 dragging = true;
+                strokeUndoRecorded = false;
                 hasLastCell = false;
             }
 
@@ -70,6 +73,15 @@ namespace BusPuzzle3D.Editor
             int screenY = Mathf.FloorToInt( (e.mousePosition.y - board.y) / cellSize);
 
             var current = new Vector2Int(x, size - 1 - screenY);
+
+            if (keyBrush)
+            {
+                if (e.type == EventType.MouseDown) PlaceKey(current.x, current.y);
+                dragging = false;
+                hasLastCell = false;
+                e.Use(); Repaint();
+                return;
+            }
 
             if (hasLastCell)
                 PaintLine(lastCell, current);
@@ -125,12 +137,19 @@ namespace BusPuzzle3D.Editor
                 return;
 
             if (!HasBaseMap) return;
+            var key = KeyAt(x, y);
+            if (key != null)
+            {
+                if (eraser) { RecordToolUndo("Erase map key"); mapKeys.Remove(key); RebuildPreview(); }
+                return;
+            }
             int index = ToIndex(x, y);
             int newColor = eraser ? -1 : selectedColor;
 
             if (colors[index] == newColor)
                 return;
 
+            RecordToolUndo(eraser ? "Erase humans" : "Paint humans");
             colors[index] = newColor;
 
             if (newColor < 0)

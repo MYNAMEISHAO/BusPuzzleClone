@@ -31,6 +31,7 @@ namespace BusPuzzle3D.Editor
             int id = 1;
             foreach (var column in carColumns)
             foreach (var candidate in column.cars) id = Mathf.Max(id, candidate.linkId + 1);
+            RecordToolUndo("Link cars");
             pendingLinkCar.linkId = car.linkId = id;
             pendingLinkCar = null;
             Repaint();
@@ -43,10 +44,11 @@ namespace BusPuzzle3D.Editor
             return -1;
         }
 
-        private void UnlinkCar(CarData car)
+        private void UnlinkCar(CarData car, bool recordUndo = true)
         {
             int id = car.linkId;
             if (id <= 0) return;
+            if (recordUndo) RecordToolUndo("Unlink cars");
             foreach (var column in carColumns)
             foreach (var candidate in column.cars)
                 if (candidate.linkId == id) candidate.linkId = 0;
@@ -55,7 +57,7 @@ namespace BusPuzzle3D.Editor
 
         private void DeleteLinkedCar(CarColumnDraft column, CarData car)
         {
-            UnlinkCar(car);
+            UnlinkCar(car, false);
             if (pendingLinkCar == car) pendingLinkCar = null;
             column.cars.Remove(car);
         }

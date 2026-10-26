@@ -9,6 +9,7 @@ namespace BusPuzzle3D
     {
         private void OnDisable()
         {
+            if (Application.isPlaying) ResetLock();
             ClearCarLink();
             if (Application.isPlaying) ResetHiddenColor();
             departureVersion++;
@@ -84,6 +85,7 @@ namespace BusPuzzle3D
 
         private void OnDestroy()
         {
+            lockVisual?.Dispose();
             hiddenColorVisual?.Dispose();
             UnregisterFromContainer();
         }

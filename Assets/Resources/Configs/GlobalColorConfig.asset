@@ -117,5 +117,61 @@ MonoBehaviour:
     displayColor: {r: 0.007996853, g: 0.2735849, b: 0, a: 0}
     carMaterial: {fileID: 2100000, guid: be7d0043c559e964b86db569151edf7c, type: 2}
     humanMaterial: {fileID: 2100000, guid: ceaeaecba9319a448a2bcc658966edaf, type: 2}
+  - colorIndex: 26
+    displayColor: {r: 1, g: 0.945098039, b: 0.811764706, a: 1}
+    carMaterial: {fileID: 2100000, guid: 14a30027eb324224bf7aa252a412372c, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 82e3c7a0b66041be80ba4530ec0d264c, type: 2}
+  - colorIndex: 27
+    displayColor: {r: 1, g: 0.709803922, b: 0.541176471, a: 1}
+    carMaterial: {fileID: 2100000, guid: 81aacdad385f4ddd9d275f493009e173, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 62a84922c7814a89b37c9baeb142678a, type: 2}
+  - colorIndex: 28
+    displayColor: {r: 0.980392157, g: 0.419607843, b: 0.380392157, a: 1}
+    carMaterial: {fileID: 2100000, guid: 2d34daa11b5f454bac50fea3daf9355c, type: 2}
+    humanMaterial: {fileID: 2100000, guid: b070fc58b28a4b828f3754c36183ed82, type: 2}
+  - colorIndex: 29
+    displayColor: {r: 0.788235294, g: 0.470588235, b: 0.560784314, a: 1}
+    carMaterial: {fileID: 2100000, guid: 68321aad7864470b82cccaf431956d7f, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 73fa32d2550640a193fcba83a121b51c, type: 2}
+  - colorIndex: 30
+    displayColor: {r: 0.396078431, g: 0.152941176, b: 0.266666667, a: 1}
+    carMaterial: {fileID: 2100000, guid: a9e6a9c34f1f4a93bae566f2d06f19ea, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 335dcea63c7d4d9eb2891c74b78e7181, type: 2}
+  - colorIndex: 31
+    displayColor: {r: 0.737254902, g: 0.650980392, b: 0.960784314, a: 1}
+    carMaterial: {fileID: 2100000, guid: 04fd0862825d453c8cdad7823a27fb79, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 468a0a2b0c8d447ca89a67d72e97318f, type: 2}
+  - colorIndex: 32
+    displayColor: {r: 0.505882353, g: 0.596078431, b: 0.901960784, a: 1}
+    carMaterial: {fileID: 2100000, guid: 4e90e1b5614a47829090baa3048d4c88, type: 2}
+    humanMaterial: {fileID: 2100000, guid: c7cdbe8b259b4a9e94abcbb88811f0df, type: 2}
+  - colorIndex: 33
+    displayColor: {r: 0.603921569, g: 0.850980392, b: 0.949019608, a: 1}
+    carMaterial: {fileID: 2100000, guid: 53bc120c35fd4864b235d9f3994bcc77, type: 2}
+    humanMaterial: {fileID: 2100000, guid: eaf968d39a7a4adeaba5d564b4ec1b1d, type: 2}
+  - colorIndex: 34
+    displayColor: {r: 0.0862745098, g: 0.552941176, b: 0.568627451, a: 1}
+    carMaterial: {fileID: 2100000, guid: 24491fc1483a404e92170328561d1159, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 438e744bffd1446c878f99c04419d664, type: 2}
+  - colorIndex: 35
+    displayColor: {r: 0.643137255, g: 0.890196078, b: 0.752941176, a: 1}
+    carMaterial: {fileID: 2100000, guid: d66a520158ea47ca925c05ddd895b49f, type: 2}
+    humanMaterial: {fileID: 2100000, guid: ff3ba882b2874977919163125e28347b, type: 2}
+  - colorIndex: 36
+    displayColor: {r: 0.501960784, g: 0.549019608, b: 0.211764706, a: 1}
+    carMaterial: {fileID: 2100000, guid: c772e3da97a548d2b74efe0c0c7024db, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 25edc63c5ad74d56baac4f982e22afb1, type: 2}
+  - colorIndex: 37
+    displayColor: {r: 0.725490196, g: 0.368627451, b: 0.239215686, a: 1}
+    carMaterial: {fileID: 2100000, guid: 5f8431284b5b4dbab0af9d12a73c30c1, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 4c053b37c43142b39272d9d5bca77b48, type: 2}
+  - colorIndex: 38
+    displayColor: {r: 0.447058824, g: 0.325490196, b: 0.266666667, a: 1}
+    carMaterial: {fileID: 2100000, guid: b9be08912bad4dbe91dd4a92302d769a, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 00f87f3721124069819ba1f0adbc3f64, type: 2}
+  - colorIndex: 39
+    displayColor: {r: 0.392156863, g: 0.478431373, b: 0.568627451, a: 1}
+    carMaterial: {fileID: 2100000, guid: 40b8982d55284d6588e811c9e3804719, type: 2}
+    humanMaterial: {fileID: 2100000, guid: 6bc4f051c4a747838585523cf75587a4, type: 2}
   carMaterialTemplate: {fileID: 0}
   humanMaterialTemplate: {fileID: 0}

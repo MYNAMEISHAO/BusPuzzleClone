@@ -29,7 +29,7 @@ namespace BusPuzzle3D.Editor
 
         private void DrawCarTrueColor(CarData car)
         {
-            if (!car.hiddenColor) return;
+            if (car.SpecialType == CarSpecialType.Normal) return;
             Rect rect = GUILayoutUtility.GetRect(165, 20);
             DrawSwatch(rect, car.color, $"Màu thật · ID {car.color}", false);
         }
