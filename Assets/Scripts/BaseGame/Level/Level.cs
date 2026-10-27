@@ -50,6 +50,8 @@ namespace BusPuzzle3D
 
         private readonly Dictionary<Car, int> dispatchSeats = new Dictionary<Car, int>();
 
+        private readonly List<Car> dispatchCars = new List<Car>(5);
+
         private readonly List<Car> allCars = new List<Car>();
 
         private readonly List<Car> clearCarBuffer = new List<Car>();
@@ -113,6 +115,7 @@ namespace BusPuzzle3D
             dispatchCancellation = null;
             dispatchWave.Clear();
             dispatchSeats.Clear();
+            dispatchCars.Clear();
         }
 
         private void OnDisable()

@@ -21,6 +21,7 @@ namespace BusPuzzle3D.Editor
             }
             string label = pendingLinkCar == car ? "Hủy chọn nối" : pendingLinkCar == null ? "Nối xe…" : "Nối với xe đã chọn";
             if (!DrawCarStateButton(label, pendingLinkCar == car)) return;
+            pendingSwapCar = null;
             if (pendingLinkCar == car) { pendingLinkCar = null; return; }
             if (pendingLinkCar == null) { pendingLinkCar = car; return; }
             if (FindCarColumn(pendingLinkCar) == FindCarColumn(car))

@@ -35,6 +35,8 @@ namespace BusPuzzle3D
             Remaining = 0;
             layout = CreateLayout(size);
             NavigationGrid = new HumanNavigationGrid(layout.Root, layout.Origin, layout.CellSize, size, navigationPadding);
+            if (data.keys != null)
+                foreach (var key in data.keys) NavigationGrid.SetKeyRegionBlocked(key, true);
             Pathfinder = new HumanGridPathfinder(NavigationGrid);
             if (Level.Instance != null && Level.Instance.WaitSlots != null)
             {

@@ -85,7 +85,7 @@ namespace BusPuzzle3D
 
         private void OnDestroy()
         {
-            lockVisual?.Dispose();
+            ReleaseLock();
             hiddenColorVisual?.Dispose();
             UnregisterFromContainer();
         }

@@ -18,3 +18,4 @@ MonoBehaviour:
   waitSlotPrefab: {fileID: 3309172087455316766, guid: 95ac69938bdfe0f47bd1cf9a81cb0c53, type: 3}
   carLinePrefab: {fileID: 4255701514651708929, guid: b6d1485fa2de0b349bfaa007db2e9c26, type: 3}
   keyPrefab: {fileID: 100000, guid: fca82f016abb458e962e3641e6e8be90, type: 3}
+  lockPrefab: {fileID: 11400000, guid: d6b2a324f5e349578f545d100d3deb1f, type: 3}

@@ -1764,6 +1764,7 @@ MonoBehaviour:
   maxHumanDispatchInFrame: 10
   keyFlightDuration: 0.65
   lockOpenDuration: 0.55
+  keyContainer: {fileID: 0}
 --- !u!1 &3312611009456456070
 GameObject:
   m_ObjectHideFlags: 0

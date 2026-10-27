@@ -27,7 +27,7 @@ Các MonoBehaviour điều khiển gameplay vẫn nằm trong thư mục chức 
 - `LevelData.keys` lưu danh sách Key; `LevelKeyRules` yêu cầu đủ một Lock cho mỗi Key và không cho vùng Key chồng nhau, vượt biên hoặc chứa Human.
 - `KeyContainer` (MonoBehaviour) giữ hàng đợi xe Lock theo thứ tự đỗ. Một ô kề cạnh vùng Key đi được trên navigation grid là đủ để nhặt; không tính ô chéo, ô thuộc chính vùng Key hoặc ngoài map.
 - Key chỉ bắt đầu bay khi có xe Lock đỗ chờ. Xe chỉ nhận Human sau khi bay và mở khóa xong. Nếu xe biến mất giữa chừng, Key được trả lại.
-- `CarLockVisual` và `LockKeyMesh` tạo hình xích, khóa; các mắt xích được ghép chung mesh, tái sử dụng khi xe quay lại pool.
+- `Lock` là MonoBehaviour trên prefab Lock, chứa Padlock/Shackle và Chain thẳng 4 mắt xích (mesh lưu sẵn). Car spawn qua SimplePool khi Locked và trả về pool khi mở khóa/thu hồi xe. GlobalPrefabConfig giữ LockPrefab; không dựng mesh lúc chơi.
 - `Level → KeyContainer → Key`: container quản lý danh sách, hàng đợi và tick; mỗi Key có Idle/Fly/Unlock riêng. `Key` spawn `GlobalPrefabConfig.KeyPrefab` bằng SimplePool khi chơi, instantiate khi preview. Prefab cần component `Key`; Spawn Height chỉnh độ cao, Float Height/Period chỉnh floating. `Resources/Prefabs/Generated/Key.prefab` dùng mesh/material lưu sẵn; khi dọn trả về pool hoặc hủy preview, không hủy asset dùng chung. Có thể thay prefab qua config; giữ trục dài theo X và mặt chìa trên mặt phẳng XZ.
 
 Thử trong Human Map Painter: chọn Đặt KEY, chọn 5×4 hoặc 4×3, bấm vùng map; sang Xếp xe, bật Lock cho đúng số xe và cân lại số ghế theo bảng màu cố định dưới cửa sổ. Dùng Tẩy để xóa một Key. `Level` có `Key Flight Duration` và `Lock Open Duration` để chỉnh thời gian hiệu ứng.

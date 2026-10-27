@@ -23,8 +23,8 @@ MonoBehaviour:
       hiddenColor: 0
       linkId: 3
       specialType: 0
-    - quantity: 30
-      color: 41
+    - quantity: 20
+      color: 26
       hiddenColor: 0
       linkId: 0
       specialType: 0
@@ -74,18 +74,18 @@ MonoBehaviour:
       hiddenColor: 0
       linkId: 2
       specialType: 0
-    - quantity: 8
-      color: 18
-      hiddenColor: 1
-      linkId: 0
-      specialType: 1
-    - quantity: 10
+    - quantity: 11
       color: 21
       hiddenColor: 0
       linkId: 0
       specialType: 0
-    - quantity: 20
-      color: 26
+    - quantity: 4
+      color: 36
+      hiddenColor: 1
+      linkId: 0
+      specialType: 1
+    - quantity: 11
+      color: 21
       hiddenColor: 0
       linkId: 0
       specialType: 0
@@ -125,33 +125,38 @@ MonoBehaviour:
       hiddenColor: 0
       linkId: 0
       specialType: 0
-    - quantity: 16
-      color: 46
+    - quantity: 8
+      color: 18
       hiddenColor: 1
       linkId: 0
       specialType: 1
-    - quantity: 4
-      color: 36
+    - quantity: 9
+      color: 21
       hiddenColor: 1
       linkId: 0
       specialType: 1
-    - quantity: 11
-      color: 48
-      hiddenColor: 0
-      linkId: 3
-      specialType: 0
     - quantity: 10
       color: 41
       hiddenColor: 0
       linkId: 1
+      specialType: 0
+    - quantity: 11
+      color: 48
+      hiddenColor: 1
+      linkId: 3
+      specialType: 1
+    - quantity: 16
+      color: 46
+      hiddenColor: 0
+      linkId: 0
       specialType: 0
     - quantity: 20
       color: 46
       hiddenColor: 1
       linkId: 0
       specialType: 1
-    - quantity: 11
-      color: 21
+    - quantity: 30
+      color: 41
       hiddenColor: 0
       linkId: 0
       specialType: 0
@@ -160,15 +165,10 @@ MonoBehaviour:
       hiddenColor: 1
       linkId: 0
       specialType: 1
-    - quantity: 30
-      color: 41
-      hiddenColor: 0
-      linkId: 0
-      specialType: 0
     - quantity: 20
       color: 38
       hiddenColor: 0
-      linkId: 0
+      linkId: 4
       specialType: 0
   - cars:
     - quantity: 10
@@ -176,28 +176,28 @@ MonoBehaviour:
       hiddenColor: 0
       linkId: 0
       specialType: 0
-    - quantity: 20
-      color: 62
-      hiddenColor: 0
-      linkId: 0
-      specialType: 0
-    - quantity: 12
-      color: 26
-      hiddenColor: 1
-      linkId: 2
-      specialType: 1
-    - quantity: 20
-      color: 41
+    - quantity: 30
+      color: 48
       hiddenColor: 1
       linkId: 0
       specialType: 1
     - quantity: 20
       color: 38
+      hiddenColor: 1
+      linkId: 0
+      specialType: 1
+    - quantity: 12
+      color: 26
+      hiddenColor: 0
+      linkId: 2
+      specialType: 0
+    - quantity: 20
+      color: 62
       hiddenColor: 0
       linkId: 0
       specialType: 0
-    - quantity: 30
-      color: 48
+    - quantity: 20
+      color: 41
       hiddenColor: 0
       linkId: 0
       specialType: 0
@@ -209,13 +209,13 @@ MonoBehaviour:
     - quantity: 12
       color: 26
       hiddenColor: 0
-      linkId: 4
-      specialType: 0
-    - quantity: 10
-      color: 21
-      hiddenColor: 1
       linkId: 0
-      specialType: 1
+      specialType: 0
+    - quantity: 30
+      color: 41
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 30
       color: 41
       hiddenColor: 0

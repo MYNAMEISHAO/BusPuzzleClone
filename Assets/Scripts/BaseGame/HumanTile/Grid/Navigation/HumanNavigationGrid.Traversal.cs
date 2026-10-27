@@ -27,8 +27,9 @@ namespace BusPuzzle3D
             return left && right;
         }
 
-        private bool HasWall(Vector2Int cell, TileHuman human) => walls.TryGetValue(cell, out var occupants)
-            && (occupants.Count > 1 || !occupants.Contains(human));
+        private bool HasWall(Vector2Int cell, TileHuman human) => keyCells.Contains(cell)
+            || (walls.TryGetValue(cell, out var occupants)
+                && (occupants.Count > 1 || !occupants.Contains(human)));
 
         // Conservative swept footprint against occupied grid cells, including diagonal corners.
         // Physics still validates actual colliders when committing motion.

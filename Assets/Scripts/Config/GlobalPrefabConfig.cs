@@ -39,6 +39,7 @@ namespace BusPuzzle3D
         [SerializeField] private Car carPrefab;
         [SerializeField] private WaitSlot waitSlotPrefab;
         [SerializeField] private GameObject keyPrefab;
+        [SerializeField] private Lock lockPrefab;
 
         [Header("Containers")]
         [SerializeField] private CarLine carLinePrefab;
@@ -49,6 +50,7 @@ namespace BusPuzzle3D
         public CarLine CarLinePrefab => carLinePrefab;
         public WaitSlot WaitSlotPrefab => waitSlotPrefab;
         public GameObject KeyPrefab => keyPrefab;
+        public Lock LockPrefab => lockPrefab;
 
         // Reset cache khi vào Play, kể cả khi tắt Domain Reload.
         [RuntimeInitializeOnLoadMethod(

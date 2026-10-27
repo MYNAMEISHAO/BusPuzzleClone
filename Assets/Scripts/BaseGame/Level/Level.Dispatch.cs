@@ -43,8 +43,8 @@ namespace BusPuzzle3D
                     if (grid == null) break;
 
                     // Freeze eligibility before departures open new cells. Lower rows, then left.
-                    foreach (WaitSlot slot in WaitSlots.Slots)
-                        if (slot != null && CanSearchCar(slot.Car)) Humans.NavigationGrid.Include(slot.Car.ApproachPosition);
+                    PrepareDispatchCars();
+                    foreach (Car car in dispatchCars) Humans.NavigationGrid.Include(car.ApproachPosition);
                     Humans.Pathfinder.SynchronizeChanges();
                     for (int y = 0; y < grid.GetLength(1); y++)
                     {
@@ -52,9 +52,8 @@ namespace BusPuzzle3D
                         {
                             TileHuman human = grid[x, y];
                             if (human == null || !human.CanDispatch) continue;
-                            foreach (WaitSlot slot in WaitSlots.Slots)
+                            foreach (Car car in dispatchCars)
                             {
-                                Car car = slot != null ? slot.Car : null;
                                 if (!CanSearchCar(car) || human.color != car.color) continue;
                                 if (!seats.TryGetValue(car, out int available)) available = car.AvailableSeats;
                                 if (available <= 0 || !human.CanDispatchTo(car)) continue;
@@ -133,6 +132,20 @@ namespace BusPuzzle3D
                     dispatchSeats.Clear();
                 }
                 owner.Dispose();
+            }
+        }
+
+        private void PrepareDispatchCars()
+        {
+            dispatchCars.Clear();
+            foreach (WaitSlot slot in WaitSlots.Slots)
+            {
+                Car car = slot != null ? slot.Car : null;
+                if (!CanSearchCar(car)) continue;
+                // Stable insertion: lowest displayed count first; equal counts retain slot order.
+                int index = dispatchCars.Count;
+                while (index > 0 && dispatchCars[index - 1].Remaining > car.Remaining) index--;
+                dispatchCars.Insert(index, car);
             }
         }
 

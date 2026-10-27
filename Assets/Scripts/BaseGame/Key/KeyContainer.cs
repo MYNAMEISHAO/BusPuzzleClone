@@ -53,6 +53,7 @@ namespace BusPuzzle3D
             if (active.CurrentState == active.Idle) { active = null; CheckExposedKeys(); return; }
             if (!active.Complete) return;
             waiting.Remove(active.Target);
+            level.Humans.NavigationGrid?.SetKeyRegionBlocked(active.Data, false);
             keys.Remove(active);
             active.Release();
             active = null;
@@ -62,7 +63,12 @@ namespace BusPuzzle3D
 
         public void Clear()
         {
-            foreach (var key in keys) if (key != null) key.Release();
+            foreach (var key in keys)
+            {
+                if (key == null) continue;
+                if (level != null) level.Humans.NavigationGrid?.SetKeyRegionBlocked(key.Data, false);
+                key.Release();
+            }
             keys.Clear(); waiting.Clear();
             active = null; level = null;
         }
