@@ -5,6 +5,9 @@ namespace BusPuzzle3D
     // One instance per Human; owns all transient jump data, including anticipation.
     public sealed class JumpState : IHumanState
     {
+        public override void EnterAnimation(HumanVisual visual) => visual.EnterAnimatedState(!finalJump);
+        public override void TickAnimation(HumanVisual visual, float dt) => visual.TickMovingAnimation(dt);
+        public override HumanAnimationBehavior AnimationBehavior(TileHuman human) => finalJump ? HumanAnimationBehavior.FinalBoarding : HumanAnimationBehavior.Boarding;
 #if ENABLE_PROFILER
         private static readonly Unity.Profiling.ProfilerMarker TickMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Tick");
 #endif

@@ -85,7 +85,7 @@ namespace BusPuzzle3D
             view = Camera.main;
             LinkedCars.OnInit(data.lines, Cars, transform, carLinkWidth);
             Humans.PrepareNavigationBounds(this);
-            keyController.OnInit(this, data, keyFlightDuration, lockOpenDuration);
+            Keys.OnInit(this, data, keyFlightDuration, lockOpenDuration);
             initialized = true;
         }
 
@@ -93,7 +93,7 @@ namespace BusPuzzle3D
         {
             StopDispatch();
             initialized = false;
-            keyController.Clear();
+            Keys.Clear();
             LinkedCars.Clear();
             Humans?.ClearHumans();
             Cars?.ClearCars();

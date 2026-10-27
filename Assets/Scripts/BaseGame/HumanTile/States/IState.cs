@@ -2,6 +2,9 @@ namespace BusPuzzle3D
 {
     public abstract class IHumanState
     {
+        public abstract void EnterAnimation(HumanVisual visual);
+        public abstract void TickAnimation(HumanVisual visual, float dt);
+        public abstract HumanAnimationBehavior AnimationBehavior(TileHuman human);
         public virtual bool CanEnter => true;
         public virtual bool RequiresSimulation => false;
         public virtual bool BlocksNavigation => false;

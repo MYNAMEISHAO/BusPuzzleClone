@@ -18,16 +18,7 @@ namespace BusPuzzle3D
                     return;
             }
 
-            float period = Mathf.Max(0.1f, idleFloatPeriod);
-
-            floatPhase = Mathf.Repeat(
-                floatPhase + dt / period,
-                1f);
-
-            // 0 → độ cao tối đa → 0.
-            // Bắt đầu ở vị trí gốc với vận tốc bằng 0.
-            floatOffset = idleFloatHeight * 0.5f *
-                (1f - Mathf.Cos(floatPhase * Mathf.PI * 2f));
+            floatOffset = AnimationManager.Floating(ref floatPhase, dt, idleFloatHeight, idleFloatPeriod);
 
             ApplyFloatPosition();
         }

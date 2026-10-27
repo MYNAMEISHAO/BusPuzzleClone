@@ -19,7 +19,7 @@ namespace BusPuzzle3D
             if (!initialized) return;
             if (Humans == null) return;
             if (!GameManager.Instance.IsState(GameState.Play)) return;
-            keyController.CheckExposedKeys();
+            Keys.CheckExposedKeys();
             if (TryDetectImmediateJam()) return;
             dispatchRequested = true;
             if (dispatchCancellation != null) return;
@@ -143,7 +143,7 @@ namespace BusPuzzle3D
 
         private bool TryDetectImmediateJam()
         {
-            if (keyController.IsBusy) return false;
+            if (Keys.IsBusy) return false;
             if (Humans.RunningCount > 0 || Humans.Grid == null || Humans.Pathfinder == null) return false;
             if (WaitSlots == null || WaitSlots.Slots.Count == 0) return false;
             foreach (WaitSlot slot in WaitSlots.Slots)

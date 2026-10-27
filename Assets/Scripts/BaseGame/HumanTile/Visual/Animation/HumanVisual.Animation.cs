@@ -33,7 +33,7 @@ namespace BusPuzzle3D
 #endif
         private float GetRunAnimationRate()
         {
-            if (currentState != VisualState.Run ||
+            if (!IsRunning ||
                 human.IsBoarding ||
                 movement == null)
                 return 1f;
@@ -53,7 +53,7 @@ namespace BusPuzzle3D
             ConfigureBakedMode();
             ResetFloat();
 
-            currentState = VisualState.None;
+            animationNeedsEnter = true;
             currentController = null;
             animationRate = 1f;
             appliedSpeed = float.NaN;
@@ -61,7 +61,7 @@ namespace BusPuzzle3D
 
             if (bakedActive)
             {
-                EnterIdle();
+                ApplyStateAnimation();
                 WakeUpdates();
                 return;
             }
@@ -74,7 +74,7 @@ namespace BusPuzzle3D
                 animator.Rebind();
 
                 currentController = animator.runtimeAnimatorController;
-                EnterIdle();
+                ApplyStateAnimation();
             }
 
             WakeUpdates();
@@ -82,8 +82,7 @@ namespace BusPuzzle3D
 
         private HumanAnimationBehavior GetBakedBehavior()
         {
-            if (human.IsBoarding) return human.PlayBoardingJump ? HumanAnimationBehavior.FinalBoarding : HumanAnimationBehavior.Boarding;
-            return IsRunning ? HumanAnimationBehavior.Run : HumanAnimationBehavior.Idle;
+            return human.CurrentState?.AnimationBehavior(human) ?? HumanAnimationBehavior.Idle;
         }
 
         private void TickBakedAnimation(float dt)
@@ -103,7 +102,7 @@ namespace BusPuzzle3D
             animationRate = Mathf.Lerp(animationRate, targetRate, blend);
         }
 
-        private void EnterIdle()
+        internal void EnterIdle()
         {
             if (bakedActive)
             {
@@ -120,7 +119,6 @@ namespace BusPuzzle3D
                 animator.enabled = false;
             }
 
-            currentState = VisualState.Idle;
             animationRate = 1f;
             appliedSpeed = float.NaN;
 
@@ -133,11 +131,10 @@ namespace BusPuzzle3D
             ResetFloat();
         }
 
-        private void EnterAnimatedState(VisualState state)
+        internal void EnterAnimatedState(bool running)
         {
             if (bakedActive)
             {
-                currentState = state;
                 animationRate = 1f;
                 bakedPlayer.SetBehavior(GetBakedBehavior());
                 return;
@@ -149,17 +146,15 @@ namespace BusPuzzle3D
             appliedSpeed = float.NaN;
             ApplySpeed(baseAnimatorSpeed * GameSpeed.Multiplier);
 
-            bool running = state == VisualState.Run;
             animator.CrossFadeInFixedTime(
                 running ? GlobalStringConfig.HUMAN_RUN_STATE : GlobalStringConfig.HUMAN_JUMP_STATE,
                 running ? .1f : .05f, 0);
 
-            currentState = state;
         }
 
         private void TickAnimatorSpeed(float dt)
         {
-            if (currentState == VisualState.Boarding)
+            if (human.IsBoarding && human.PlayBoardingJump)
             {
                 // Animation dùng tiến trình bay do TileHuman quản lý.
                 ApplySpeed(0f);

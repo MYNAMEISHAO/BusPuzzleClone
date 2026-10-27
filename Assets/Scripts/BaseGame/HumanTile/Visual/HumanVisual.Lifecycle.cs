@@ -55,7 +55,7 @@ namespace BusPuzzle3D
                 animator.speed = baseAnimatorSpeed * GameSpeed.Multiplier;
             }
 
-            currentState = VisualState.None;
+            animationNeedsEnter = true;
             currentController = null;
             appliedSpeed = float.NaN;
         }

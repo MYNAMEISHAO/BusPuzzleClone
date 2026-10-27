@@ -4,6 +4,9 @@ namespace BusPuzzle3D
 {
     public sealed class RunState : IHumanState
     {
+        public override void EnterAnimation(HumanVisual visual) => visual.EnterAnimatedState(true);
+        public override void TickAnimation(HumanVisual visual, float dt) => visual.TickMovingAnimation(dt);
+        public override HumanAnimationBehavior AnimationBehavior(TileHuman human) => HumanAnimationBehavior.Run;
         public override bool RequiresSimulation => true;
         public override bool ShowsRunningName => true;
         public override void Enter(TileHuman human)

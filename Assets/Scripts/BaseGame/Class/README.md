@@ -25,8 +25,11 @@ Các MonoBehaviour điều khiển gameplay vẫn nằm trong thư mục chức 
 - `CarData.SpecialType` trả về một loại duy nhất: Normal, Hidden hoặc Locked. Dùng `SetSpecialType()` để đổi loại; `hiddenColor` chỉ được giữ để đọc level cũ. `linkId` độc lập với loại xe.
 - `MapKeyData` lưu góc dưới-trái và kích thước vùng trống. Trong tool, người thiết kế bấm góc trên-trái; tool chuyển sang tọa độ dữ liệu và xóa Human trong toàn vùng.
 - `LevelData.keys` lưu danh sách Key; `LevelKeyRules` yêu cầu đủ một Lock cho mỗi Key và không cho vùng Key chồng nhau, vượt biên hoặc chứa Human.
-- `LevelKeyController` giữ hàng đợi xe Lock theo thứ tự đỗ. Một ô kề cạnh vùng Key đi được trên navigation grid là đủ để nhặt; không tính ô chéo, ô thuộc chính vùng Key hoặc ngoài map.
+- `KeyContainer` (MonoBehaviour) giữ hàng đợi xe Lock theo thứ tự đỗ. Một ô kề cạnh vùng Key đi được trên navigation grid là đủ để nhặt; không tính ô chéo, ô thuộc chính vùng Key hoặc ngoài map.
 - Key chỉ bắt đầu bay khi có xe Lock đỗ chờ. Xe chỉ nhận Human sau khi bay và mở khóa xong. Nếu xe biến mất giữa chừng, Key được trả lại.
-- `CarLockVisual`, `MapKeyVisual` và `LockKeyMesh` tạo hình xích, khóa, chìa khóa bằng mesh; không thêm collider hay Rigidbody. Các mắt xích được ghép chung mesh, tái sử dụng khi xe quay lại pool.
+- `CarLockVisual` và `LockKeyMesh` tạo hình xích, khóa; các mắt xích được ghép chung mesh, tái sử dụng khi xe quay lại pool.
+- `Level → KeyContainer → Key`: container quản lý danh sách, hàng đợi và tick; mỗi Key có Idle/Fly/Unlock riêng. `Key` spawn `GlobalPrefabConfig.KeyPrefab` bằng SimplePool khi chơi, instantiate khi preview. Prefab cần component `Key`; Spawn Height chỉnh độ cao, Float Height/Period chỉnh floating. `Resources/Prefabs/Generated/Key.prefab` dùng mesh/material lưu sẵn; khi dọn trả về pool hoặc hủy preview, không hủy asset dùng chung. Có thể thay prefab qua config; giữ trục dài theo X và mặt chìa trên mặt phẳng XZ.
 
 Thử trong Human Map Painter: chọn Đặt KEY, chọn 5×4 hoặc 4×3, bấm vùng map; sang Xếp xe, bật Lock cho đúng số xe và cân lại số ghế theo bảng màu cố định dưới cửa sổ. Dùng Tẩy để xóa một Key. `Level` có `Key Flight Duration` và `Lock Open Duration` để chỉnh thời gian hiệu ứng.
+
+Human Idle/Run/Jump chọn và tick animation qua IHumanState; HumanVisual chỉ thực thi hiển thị/baked animation. AnimationManager dùng chung phép tính floating cho Idle Human/Key và fly cho Key. Unlock giữ hiệu ứng mở khóa cũ; animation cắm chìa sẽ được thêm trong KeyUnlockState.

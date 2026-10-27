@@ -10,14 +10,6 @@ namespace BusPuzzle3D
         private static readonly Unity.Profiling.ProfilerMarker ShadowMarker = new Unity.Profiling.ProfilerMarker("Human.Visual.BoardingShadow");
 
 #endif
-        private enum VisualState
-        {
-            None,
-            Idle,
-            Run,
-            Boarding
-        }
-
         [Header("References")]
         [SerializeField] private Animator animator;
 
@@ -110,7 +102,7 @@ namespace BusPuzzle3D
 
         private RuntimeAnimatorController currentController;
 
-        private VisualState currentState;
+        private bool animationNeedsEnter = true;
 
         private Vector3 pivotBaseLocalPosition;
 
@@ -137,10 +129,6 @@ namespace BusPuzzle3D
             !human.IsBoarding &&
             human.CurrentState == human.RunState;
 
-
-
-
-
         internal void InitializeMovement(HumanLocalMovement value) => movement = value;
 
         internal void WakeUpdates() => HumanUpdateManager.Wake(this);
@@ -160,38 +148,45 @@ namespace BusPuzzle3D
             if (!bakedActive && currentController != animator.runtimeAnimatorController)
             {
                 currentController = animator.runtimeAnimatorController;
-                currentState = VisualState.None;
+                animationNeedsEnter = true;
                 appliedSpeed = float.NaN;
             }
 
-            VisualState desired = human.IsBoarding
-                ? (human.PlayBoardingJump ? VisualState.Boarding : VisualState.Run)
-                : IsRunning
-                    ? VisualState.Run
-                    : VisualState.Idle;
-
-            if (currentState != desired)
+            if (animationNeedsEnter)
             {
-                if (desired == VisualState.Idle)
-                    EnterIdle();
-                else
-                    EnterAnimatedState(desired);
+                if (human.CurrentState == null) return;
+                ApplyStateAnimation();
             }
 
             float dt = Mathf.Max(0f, GameSpeed.DeltaTime);
 
-            if (currentState == VisualState.Idle)
+            human.CurrentState?.TickAnimation(this, dt);
+        }
+        private void ApplyStateAnimation()
+        {
+            if (human != null && human.CurrentState != null)
             {
-                TickIdleFloat(dt);
-                if (bakedActive) TickBakedAnimation(dt);
-                return;
+                human.CurrentState.EnterAnimation(this);
+                animationNeedsEnter = false;
             }
-
+            else
+            {
+                EnterIdle();
+                animationNeedsEnter = true;
+            }
+        }
+        internal void InvalidateAnimation() { animationNeedsEnter = true; WakeUpdates(); }
+        internal void TickIdleAnimation(float dt)
+        {
+            TickIdleFloat(dt);
+            if (bakedActive) TickBakedAnimation(dt);
+        }
+        internal void TickMovingAnimation(float dt)
+        {
             ReturnFloatToBase(dt);
             TickBoardingSquash();
             if (bakedActive) TickBakedAnimation(dt);
             else TickAnimatorSpeed(dt);
         }
-
     }
 }

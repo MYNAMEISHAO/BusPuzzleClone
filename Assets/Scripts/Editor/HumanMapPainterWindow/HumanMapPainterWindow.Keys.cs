@@ -9,7 +9,7 @@ namespace BusPuzzle3D.Editor
         [SerializeField] private List<MapKeyData> mapKeys = new List<MapKeyData>();
         [SerializeField] private bool keyBrush;
         [SerializeField] private int keySize;
-        private readonly List<MapKeyVisual> keyPreviews = new List<MapKeyVisual>();
+        private readonly List<Key> keyPreviews = new List<Key>();
 
         private void DrawKeyTools()
         {
@@ -89,7 +89,7 @@ namespace BusPuzzle3D.Editor
 
         private void ClearKeyPreviews()
         {
-            foreach (var preview in keyPreviews) preview.Dispose();
+            foreach (var preview in keyPreviews) preview.Release();
             keyPreviews.Clear();
         }
 
@@ -99,8 +99,8 @@ namespace BusPuzzle3D.Editor
             var layout = baseMap.Humans.CreateLayout(size);
             foreach (var key in mapKeys)
             {
-                var preview = new MapKeyVisual(key, layout, previewRoot.transform);
-                PreparePreview(preview.Root);
+                var preview = Key.Spawn(key, layout, previewRoot.transform, false);
+                PreparePreview(preview.gameObject);
                 keyPreviews.Add(preview);
             }
         }

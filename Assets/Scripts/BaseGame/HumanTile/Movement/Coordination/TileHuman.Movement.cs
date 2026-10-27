@@ -60,7 +60,7 @@ namespace BusPuzzle3D
             CurrentState?.Enter(this);
             owner?.UpdateNavigation(this);
             HumanUpdateManager.Refresh(this);
-            humanVisual?.WakeUpdates();
+            humanVisual?.InvalidateAnimation();
             if (humanName != null)
             {
                 humanName.SetRunning(state != null && state.ShowsRunningName && !HasBoarded);
@@ -70,7 +70,7 @@ namespace BusPuzzle3D
         private void OnEnable()
         {
             HumanUpdateManager.Refresh(this);
-            humanVisual?.WakeUpdates();
+            humanVisual?.InvalidateAnimation();
         }
 
         internal void ManualFixedUpdate()
