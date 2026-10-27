@@ -473,6 +473,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2f872c55f7147b6409606592fda3444a, type: 2}
   - {fileID: 11400000, guid: 74c1aacc10e4ae541a9fcc0783f5fc72, type: 2}
   - {fileID: 11400000, guid: cc6dfdf20033ef54f890a7c19c90407f, type: 2}
+  - {fileID: 11400000, guid: 4608471eac40a5842a94bf524905c13a, type: 2}
   loopLevels: 1
   loseBlinkDuration: 2
 --- !u!4 &359477787
@@ -1730,6 +1731,8 @@ MonoBehaviour:
   dispatchWaveDelay: 0.2
   timeToDispatchAWave: 0.3
   maxHumanDispatchInFrame: 10
+  keyFlightDuration: 0.65
+  lockOpenDuration: 0.55
 --- !u!1 &3312611009456456070
 GameObject:
   m_ObjectHideFlags: 0

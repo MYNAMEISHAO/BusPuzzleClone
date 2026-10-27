@@ -43,10 +43,7 @@ public partial class HumanMapPainterWindow {
   EditorGUILayout.EndHorizontal();DrawCarConnections();EditorGUILayout.EndScrollView();if(action!=null){RecordToolUndo("Edit car layout");action();Repaint();}
   DrawCarBalanceDock();
  }
- void DrawImageImport(){sourceImage=(Texture2D)EditorGUILayout.ObjectField("Ảnh nguồn",sourceImage,typeof(Texture2D),false);
-  keepAspect=EditorGUILayout.Toggle("Giữ tỷ lệ ảnh",keepAspect);alphaThreshold=EditorGUILayout.Slider("Ngưỡng trong suốt",alphaThreshold,0,1);
-  using(new EditorGUI.DisabledScope(sourceImage==null)){if(GUILayout.Button("Chuyển ảnh thành map")&&EditorUtility.DisplayDialog("Chuyển ảnh","Thay bản vẽ hiện tại? Xe vẫn giữ nguyên để bạn chỉnh số ghế.","Chuyển","Hủy")){try{var imported=ImagePaletteConverter.Convert(sourceImage,size,keepAspect,alphaThreshold,Palette);RecordToolUndo("Import human map image");colors=imported;mapKeys.Clear();RebuildPreview();}catch(Exception ex){EditorUtility.DisplayDialog("Nhập ảnh",ex.Message,"OK");}}}
- }
+
 }
 
 }

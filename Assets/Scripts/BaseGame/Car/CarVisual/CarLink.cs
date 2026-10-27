@@ -39,6 +39,9 @@ namespace BusPuzzle3D
             go.transform.SetParent(transform, false);
             var line = go.AddComponent<LineRenderer>();
             line.sharedMaterial = ropeMaterial;
+            // Car numbers use Default/order 0; draw both rope halves before the text.
+            line.sortingLayerID = 0;
+            line.sortingOrder = -1;
             line.useWorldSpace = true;
             line.positionCount = PointCount;
             line.numCapVertices = 3;

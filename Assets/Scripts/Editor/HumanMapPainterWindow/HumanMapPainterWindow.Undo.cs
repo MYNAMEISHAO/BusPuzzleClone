@@ -36,6 +36,7 @@ namespace BusPuzzle3D.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             dragging = hasLastCell = strokeUndoRecorded = false;
             pendingLinkCar = null;
+            ClearImportPreview();
             requestedSize = size;
             // Preview objects are disposable; restore the design, then recreate visuals.
             if (liveLevelPreview != null && liveLevelPreview != ownedLevelPreview)

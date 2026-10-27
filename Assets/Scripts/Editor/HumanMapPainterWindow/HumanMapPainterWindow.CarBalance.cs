@@ -6,6 +6,12 @@ namespace BusPuzzle3D.Editor
 {
     public partial class HumanMapPainterWindow
     {
+        private static bool DrawCarStateButton(string label, bool selected)
+        {
+            // Match the native selected Button style used by the map's Key toggle.
+            return GUILayout.Toggle(selected, label, "Button") != selected;
+        }
+
         private static Color BalanceColor(int humans, int seats) => humans == seats
             ? new Color(.3f, .85f, .45f) : seats < humans ? new Color(1f, .74f, .25f) : new Color(1f, .4f, .4f);
 
@@ -57,12 +63,12 @@ namespace BusPuzzle3D.Editor
         {
             CarSpecialType type = car.SpecialType;
             EditorGUILayout.BeginHorizontal();
-            if (GUILayout.Button(type == CarSpecialType.Hidden ? "✓ Hidden" : "Hidden"))
+            if (DrawCarStateButton(type == CarSpecialType.Hidden ? "✓ Hidden" : "Hidden", type == CarSpecialType.Hidden))
             {
                 RecordToolUndo("Change car type");
                 car.SetSpecialType(type == CarSpecialType.Hidden ? CarSpecialType.Normal : CarSpecialType.Hidden);
             }
-            if (GUILayout.Button(type == CarSpecialType.Locked ? "✓ LOCK" : "Lock"))
+            if (DrawCarStateButton(type == CarSpecialType.Locked ? "✓ LOCK" : "Lock", type == CarSpecialType.Locked))
             {
                 RecordToolUndo("Change car type");
                 car.SetSpecialType(type == CarSpecialType.Locked ? CarSpecialType.Normal : CarSpecialType.Locked);

@@ -26,6 +26,7 @@ namespace BusPuzzle3D.Editor
         [SerializeField] private float cellSize = 24f;
 
         private Vector2 scrollPosition;
+        private Vector2 mapToolsScroll;
 
         private GameObject previewRoot;
 
@@ -61,6 +62,7 @@ namespace BusPuzzle3D.Editor
 
         private void OnDisable()
         {
+            ClearImportPreview();
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             Undo.undoRedoPerformed -= OnToolUndoRedo;
             DestroyLevelPreview();
@@ -115,6 +117,9 @@ namespace BusPuzzle3D.Editor
                 if (EditorGUI.EndChangeCheck()) RebuildVehiclePreview();
                 return;
             }
+            // Keep the map reachable when image controls, previews and a large palette are open.
+            mapToolsScroll = EditorGUILayout.BeginScrollView(mapToolsScroll,
+                GUILayout.Height(Mathf.Clamp(position.height * .35f, 180f, 380f)));
             DrawSizeControls();
             DrawImageImport();
             DrawPalette();
@@ -128,6 +133,7 @@ namespace BusPuzzle3D.Editor
                 keyBrush ? "Chế độ: Đặt Key — bấm góc trên-trái." : eraser
                     ? "Chế độ: Tẩy — kéo chuột để xóa người."
                     : $"Chế độ: Tô màu {selectedColor} — tô đè để đổi màu.");
+            EditorGUILayout.EndScrollView();
             DrawMap();
 
             // MouseUp ngoài vùng map cũng phải kết thúc nét tô.

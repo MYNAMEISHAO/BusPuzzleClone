@@ -12,7 +12,7 @@ namespace BusPuzzle3D.Editor
             if (pendingLinkCar != null && FindCarColumn(pendingLinkCar) < 0) pendingLinkCar = null;
             if (car.linkId > 0)
             {
-                if (GUILayout.Button("Bỏ nối"))
+                if (DrawCarStateButton("✓ Đang nối — Bỏ nối", true))
                 {
                     UnlinkCar(car);
                     Repaint();
@@ -20,7 +20,7 @@ namespace BusPuzzle3D.Editor
                 return;
             }
             string label = pendingLinkCar == car ? "Hủy chọn nối" : pendingLinkCar == null ? "Nối xe…" : "Nối với xe đã chọn";
-            if (!GUILayout.Button(label)) return;
+            if (!DrawCarStateButton(label, pendingLinkCar == car)) return;
             if (pendingLinkCar == car) { pendingLinkCar = null; return; }
             if (pendingLinkCar == null) { pendingLinkCar = car; return; }
             if (FindCarColumn(pendingLinkCar) == FindCarColumn(car))

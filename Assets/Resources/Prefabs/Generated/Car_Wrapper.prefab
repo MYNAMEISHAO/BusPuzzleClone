@@ -56,7 +56,7 @@ Transform:
   m_GameObject: {fileID: 824500001112223333}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.008864224, y: 1.867, z: 0.07027304}
+  m_LocalPosition: {x: -0.008864224, y: 2.119, z: 0.07027304}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -209,7 +209,7 @@ Transform:
   m_GameObject: {fileID: 2454168663167731652}
   serializedVersion: 2
   m_LocalRotation: {x: 0.6427876, y: 0, z: 0, w: 0.7660445}
-  m_LocalPosition: {x: 0, y: -0.897, z: 0.076}
+  m_LocalPosition: {x: 0, y: 0, z: 0.076}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -229,6 +229,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.CarNumber
   textMesh: {fileID: 2922106720750017762}
+  backRowAlpha: 0.65
 --- !u!1 &2867835297525213169
 GameObject:
   m_ObjectHideFlags: 0
@@ -558,7 +559,7 @@ Transform:
   m_GameObject: {fileID: 5422002240368651219}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 2.9769998, z: -0.28600022}
+  m_LocalPosition: {x: 0, y: 2.905, z: -0.368}
   m_LocalScale: {x: 0.65, y: 0.59999996, z: 0.5}
   m_ConstrainProportionsScale: 0
   m_Children:
