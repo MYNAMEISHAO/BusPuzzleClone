@@ -156,7 +156,7 @@ namespace BusPuzzle3D
 
         private bool TryDetectImmediateJam()
         {
-            if (Keys.IsBusy) return false;
+            if (Keys.IsBusy || GlassHouses.HasPendingUnlock) return false;
             if (Humans.RunningCount > 0 || Humans.Grid == null || Humans.Pathfinder == null) return false;
             if (WaitSlots == null || WaitSlots.Slots.Count == 0) return false;
             foreach (WaitSlot slot in WaitSlots.Slots)

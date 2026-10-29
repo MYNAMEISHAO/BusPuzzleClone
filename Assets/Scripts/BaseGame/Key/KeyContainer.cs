@@ -10,14 +10,11 @@ namespace BusPuzzle3D
         private readonly List<Car> waiting = new List<Car>();
         private Level level;
         private Key active;
-        private float flightDuration, unlockDuration;
         public bool IsBusy => active != null;
-        public void OnInit(Level owner, LevelData data, float flight, float unlock)
+        public void OnInit(Level owner, LevelData data)
         {
             Clear();
             level = owner;
-            flightDuration = Mathf.Max(.01f, flight);
-            unlockDuration = Mathf.Max(.01f, unlock);
             if (data.keys == null) return;
             var layout = level.Humans.CreateLayout(data.size);
             foreach (var key in data.keys)
@@ -41,7 +38,7 @@ namespace BusPuzzle3D
                 Car car = waiting[0];
                 if (!car.BeginUnlock()) return;
                 active = key;
-                key.BeginFly(car, flightDuration, unlockDuration);
+                key.BeginFly(car);
                 return;
             }
         }

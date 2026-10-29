@@ -10,6 +10,12 @@ namespace BusPuzzle3D
         private bool hidden;
         private int value;
 
+        public void SetVisible(bool visible)
+        {
+            CacheText();
+            if (textMesh != null) textMesh.enabled = visible;
+        }
+
         public void SetFirstRow(bool first)
         {
             CacheText();

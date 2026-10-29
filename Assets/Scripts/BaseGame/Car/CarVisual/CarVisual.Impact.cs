@@ -37,11 +37,13 @@ public partial class CarVisual : MonoBehaviour
             && line.Cars[index - 1] == blockImpactTarget)
         {
             blockImpactTarget.Visual?.BrakeOnRearImpact();
+            ownerCar.PlayLockBrake();
             EffectManager.Instance.PlayCarHit(ownerCar.HitPoint);
             AudioManager.Instance.PlayCarCrash();
         }
         else if (index == 0 && blockImpactTarget == null)
         {
+            ownerCar.PlayLockBrake();
             EffectManager.Instance.PlayCarHit(ownerCar.HitPoint);
             AudioManager.Instance.PlayCarCrash();
         }
@@ -66,6 +68,7 @@ public partial class CarVisual : MonoBehaviour
         ResetTriggers();
         // Each rear impact restarts Brake, even during Brake or its exit blend.
         carAnimator.Play(GlobalStringConfig.ANIM_BRAKE_HASH, 0, 0f);
+        ownerCar?.PlayLockBrake();
     }
 
     public void Brake()

@@ -23,6 +23,8 @@ namespace BusPuzzle3D
         [Tooltip("Grid region: BoxCollider size/center and Transform scale define its width, length and surface.")]
         public Transform MapBase;
         public int Remaining { get; private set; }
+        public int BoardedCount { get; private set; }
+        public event System.Action<int> HumanBoarded;
         public int RunningCount => running.Count;
         public HumanNavigationGrid NavigationGrid { get; private set; }
         public HumanGridPathfinder Pathfinder { get; private set; }
@@ -33,10 +35,13 @@ namespace BusPuzzle3D
             Grid = new TileHuman[size, size];
             running.Clear();
             Remaining = 0;
+            BoardedCount = 0;
             layout = CreateLayout(size);
             NavigationGrid = new HumanNavigationGrid(layout.Root, layout.Origin, layout.CellSize, size, navigationPadding);
             if (data.keys != null)
                 foreach (var key in data.keys) NavigationGrid.SetKeyRegionBlocked(key, true);
+            if (data.glassHouses != null)
+                foreach (var house in data.glassHouses) NavigationGrid.SetGlassRegionBlocked(house, true);
             Pathfinder = new HumanGridPathfinder(NavigationGrid);
             if (Level.Instance != null && Level.Instance.WaitSlots != null)
             {
@@ -65,8 +70,16 @@ namespace BusPuzzle3D
                     Grid[x, y] = tile;
                     if (tile.isClear) continue;
                     Remaining++;
-                    humanCount++;
-                    if (Random.Range(0, humanCount) == 0) selectedHuman = tile;
+                    bool underGlass = false;
+                    if (data.glassHouses != null)
+                        foreach (GlassHouseData house in data.glassHouses)
+                            if (house != null && house.Bounds.Contains(new Vector2Int(x, y)))
+                            { underGlass = true; break; }
+                    if (!underGlass)
+                    {
+                        humanCount++;
+                        if (Random.Range(0, humanCount) == 0) selectedHuman = tile;
+                    }
 
                 }
             }
@@ -121,6 +134,7 @@ namespace BusPuzzle3D
             NavigationGrid = null;
             Pathfinder = null;
             Remaining = 0;
+            BoardedCount = 0;
             isClearing = false;
         }
 
@@ -140,6 +154,8 @@ namespace BusPuzzle3D
         public void OnBoarded(TileHuman human)
         {
             RemoveHuman(human);
+            BoardedCount++;
+            HumanBoarded?.Invoke(BoardedCount);
         }
 
         public void OnHumanDisabled(TileHuman human)

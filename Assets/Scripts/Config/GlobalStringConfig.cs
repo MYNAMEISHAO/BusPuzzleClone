@@ -30,9 +30,11 @@ public class GlobalStringConfig
     public const string ANIM_RUMBLING = "Rumbling";
     public const string ANIM_BRAKE = "Brake";
     public const string ANIM_BRAKE_REVERSE = "BrakeReverse";
+    public const string ANIM_BOUNCE = "Bounce";
     public static readonly int ANIM_RUMBLING_HASH = Animator.StringToHash(ANIM_RUMBLING);
     public static readonly int ANIM_BRAKE_HASH = Animator.StringToHash(ANIM_BRAKE);
     public static readonly int ANIM_BRAKE_REVERSE_HASH = Animator.StringToHash(ANIM_BRAKE_REVERSE);
+    public static readonly int ANIM_BOUNCE_HASH = Animator.StringToHash(ANIM_BOUNCE);
 
     public const string LAYER_HUMAN = "Human";
     public const string LAYER_WALL = "Wall";

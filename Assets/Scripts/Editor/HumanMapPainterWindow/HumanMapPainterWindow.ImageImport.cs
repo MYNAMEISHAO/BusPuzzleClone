@@ -63,7 +63,7 @@ namespace BusPuzzle3D.Editor
         private void ConvertImage(bool apply)
         {
             if (apply && !EditorUtility.DisplayDialog("Chuyển ảnh",
-                "Thay HumanMap và xóa Key đã đặt? Xe vẫn giữ nguyên để bạn chỉnh lại số ghế.", "Chuyển", "Hủy")) return;
+                "Thay HumanMap và xóa Key, GlassHouse đã đặt? Xe vẫn giữ nguyên để bạn chỉnh lại số ghế.", "Chuyển", "Hủy")) return;
             try
             {
                 int[] result = ImagePaletteConverter.Convert(sourceImage, size, keepAspect, alphaThreshold, Palette, ImportOptions);
@@ -85,6 +85,8 @@ namespace BusPuzzle3D.Editor
                 RecordToolUndo("Import human map image");
                 colors = result;
                 mapKeys.Clear();
+                mapGlassHouses.Clear();
+                selectedGlassIndex = -1;
                 RebuildPreview();
             }
             catch (Exception ex) { EditorUtility.DisplayDialog("Nhập ảnh", ex.Message, "OK"); }

@@ -21,6 +21,7 @@ namespace BusPuzzle3D
             owner = humanOwner;
             isClear = color < 0;
             HasBoarded = false;
+            GlassLocked = false;
             CurrentState = null;
             TargetCar = null;
             if (isClear)

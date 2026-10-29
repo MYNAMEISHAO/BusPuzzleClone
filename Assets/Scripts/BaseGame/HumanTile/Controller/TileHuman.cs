@@ -62,7 +62,11 @@ namespace BusPuzzle3D
 
         internal float BoardingAnticipationWeight => IsBoarding ? JumpState.AnticipationWeight : 0f;
 
-        public bool CanDispatch => !isClear && !HasBoarded && !IsBoarding && CurrentState != null && CurrentState.CanDispatch && movement != null;
+        public bool CanDispatch => !GlassLocked && !isClear && !HasBoarded && !IsBoarding && CurrentState != null && CurrentState.CanDispatch && movement != null;
+
+        internal bool GlassLocked { get; private set; }
+
+        internal void SetGlassLocked(bool locked) => GlassLocked = locked;
 
         public Car TargetCar { get; private set; }
 
@@ -148,6 +152,11 @@ namespace BusPuzzle3D
             {
                 cachedColliders = ComponentCache.Collect<Collider>(transform);
             }
+        }
+
+        internal System.Collections.Generic.IReadOnlyList<Renderer> CachedRenderers
+        {
+            get { CacheReferences(); return cachedRenderers; }
         }
 
         public void ResetBeforeDespawn()

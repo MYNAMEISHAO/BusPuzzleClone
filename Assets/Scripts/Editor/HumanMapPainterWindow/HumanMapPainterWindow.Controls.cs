@@ -80,8 +80,9 @@ namespace BusPuzzle3D.Editor
                     selectedColor = entry.colorIndex;
                     eraser = false;
                     keyBrush = false;
+                    glassHouseBrush = false;
                 }
-                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(), !keyBrush && !eraser && selectedColor == entry.colorIndex);
+                DrawSwatch(rect, entry.colorIndex, entry.colorIndex.ToString(), !glassHouseBrush && !keyBrush && !eraser && selectedColor == entry.colorIndex);
             }
             EditorGUILayout.EndHorizontal();
         }
@@ -107,7 +108,7 @@ namespace BusPuzzle3D.Editor
 
             eraser = GUILayout.Toggle(
                 eraser, "Tẩy", "Button", GUILayout.Height(30));
-            if (eraser) keyBrush = false;
+            if (eraser) { keyBrush = false; glassHouseBrush = false; }
 
             EditorGUILayout.EndHorizontal();
         }

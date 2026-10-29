@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BusPuzzle3D
 {
-    public sealed class Key : MonoBehaviour
+    public sealed partial class Key : MonoBehaviour
     {
         [SerializeField, Min(0f)] private float spawnHeight = .4f;
         [SerializeField, Min(0f)] internal float floatHeight = .3f;
@@ -16,7 +16,6 @@ namespace BusPuzzle3D
         internal Car Target { get; private set; }
         internal Vector3 RestPosition, RestScale;
         internal Quaternion RestRotation;
-        internal float FlightDuration, UnlockDuration;
         internal bool Complete { get; private set; }
         private bool pooled, released;
         private Renderer[] renderers;
@@ -48,11 +47,9 @@ namespace BusPuzzle3D
             return key;
         }
 
-        internal void BeginFly(Car car, float flight, float unlock)
+        internal void BeginFly(Car car)
         {
             Target = car;
-            FlightDuration = Mathf.Max(.01f, flight);
-            UnlockDuration = Mathf.Max(.01f, unlock);
             ChangeState(Fly);
         }
 

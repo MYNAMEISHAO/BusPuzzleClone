@@ -16,6 +16,7 @@ namespace BusPuzzle3D
         private void InitializeHiddenColor(bool hidden)
         {
             colorHidden = hidden;
+            number?.SetVisible(!IsLocked);
             number?.SetHidden(hidden);
             if (!hidden) return;
             if (hiddenColorVisual == null) hiddenColorVisual = new CarHiddenColorVisual();
@@ -35,6 +36,7 @@ namespace BusPuzzle3D
             if (!colorHidden) return;
             colorHidden = false;
             number?.SetHidden(false);
+            number?.SetVisible(true);
             number?.UpdateNumber(Remaining);
             colorRevealElapsed = 0f;
             revealingColor = true;
@@ -57,6 +59,7 @@ namespace BusPuzzle3D
             colorRevealElapsed = 0f;
             hiddenColorVisual?.Restore();
             number?.SetHidden(false);
+            number?.SetVisible(true);
         }
     }
 }

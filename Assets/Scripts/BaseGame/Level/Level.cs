@@ -69,6 +69,8 @@ namespace BusPuzzle3D
                 throw new InvalidOperationException(keyError);
             if (!CarLinkRules.Validate(data.lines, data.maxSlot, out string linkError))
                 throw new InvalidOperationException(linkError);
+            if (!GlassHouseRules.Validate(data.size, data.colors, data.keys, data.glassHouses, out string glassError))
+                throw new InvalidOperationException(glassError);
             if (Humans == null ||
                 Cars == null ||
                 CarLines == null ||
@@ -87,7 +89,8 @@ namespace BusPuzzle3D
             view = Camera.main;
             LinkedCars.OnInit(data.lines, Cars, transform, carLinkWidth);
             Humans.PrepareNavigationBounds(this);
-            Keys.OnInit(this, data, keyFlightDuration, lockOpenDuration);
+            Keys.OnInit(this, data);
+            GlassHouses.OnInit(this, data);
             initialized = true;
         }
 
@@ -96,6 +99,7 @@ namespace BusPuzzle3D
             StopDispatch();
             initialized = false;
             Keys.Clear();
+            GlassHouses.Clear();
             LinkedCars.Clear();
             Humans?.ClearHumans();
             Cars?.ClearCars();

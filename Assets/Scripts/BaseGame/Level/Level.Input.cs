@@ -23,6 +23,7 @@ namespace BusPuzzle3D
                 return;
             }
             Keys.Tick(GameSpeed.DeltaTime);
+            GlassHouses.Tick(GameSpeed.DeltaTime);
             TryAutoParkRemainingCars();
             if (view == null)
             {

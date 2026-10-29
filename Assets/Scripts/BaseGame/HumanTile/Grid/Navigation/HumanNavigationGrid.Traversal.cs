@@ -27,7 +27,7 @@ namespace BusPuzzle3D
             return left && right;
         }
 
-        private bool HasWall(Vector2Int cell, TileHuman human) => keyCells.Contains(cell)
+        private bool HasWall(Vector2Int cell, TileHuman human) => keyCells.Contains(cell) || glassCells.Contains(cell)
             || (walls.TryGetValue(cell, out var occupants)
                 && (occupants.Count > 1 || !occupants.Contains(human)));
 

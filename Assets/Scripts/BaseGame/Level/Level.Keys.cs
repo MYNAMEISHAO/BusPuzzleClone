@@ -5,8 +5,6 @@ namespace BusPuzzle3D
     public partial class Level
     {
         [Header("Keys and locks")]
-        [SerializeField, Min(.01f)] private float keyFlightDuration = 1f;
-        [SerializeField, Min(.01f)] private float lockOpenDuration = 1f;
         [SerializeField] private KeyContainer keyContainer;
         public KeyContainer Keys
         {

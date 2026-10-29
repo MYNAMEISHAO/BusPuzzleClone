@@ -37,6 +37,7 @@ namespace BusPuzzle3D.Editor
             dragging = hasLastCell = strokeUndoRecorded = false;
             pendingLinkCar = null;
             pendingSwapCar = null;
+            selectedGlassIndex = -1;
             ClearImportPreview();
             requestedSize = size;
             // Preview objects are disposable; restore the design, then recreate visuals.

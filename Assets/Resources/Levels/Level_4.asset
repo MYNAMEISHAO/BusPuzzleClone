@@ -20,56 +20,141 @@ MonoBehaviour:
   - cars:
     - quantity: 20
       color: 19
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 24
       color: 17
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 22
       color: 23
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 23
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 19
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 10
       color: 16
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 17
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
   - cars:
     - quantity: 20
       color: 3
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 10
       color: 3
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 15
       color: 18
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 17
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 30
       color: 20
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 40
       color: 23
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 18
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
   - cars:
     - quantity: 20
       color: 22
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 30
       color: 17
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 30
       color: 20
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 18
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 23
       color: 16
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 17
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
   - cars:
     - quantity: 40
       color: 23
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 20
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 17
       color: 22
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 30
       color: 18
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 30
       color: 3
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
     - quantity: 20
       color: 17
+      hiddenColor: 0
+      linkId: 0
+      specialType: 0
+  keys: []
+  glassHouses:
+  - x: 13
+    y: 10
+    width: 6
+    height: 6
+    requiredBoarded: 40

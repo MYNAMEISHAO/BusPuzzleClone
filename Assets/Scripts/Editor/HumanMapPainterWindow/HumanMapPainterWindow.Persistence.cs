@@ -43,6 +43,7 @@ namespace BusPuzzle3D.Editor
             colors = (int[])loadedColors.Clone();
             LoadCars();
             LoadKeys();
+            LoadGlassHouses();
             DestroyLevelPreview();
             DetectBaseMap();
 
@@ -68,6 +69,12 @@ namespace BusPuzzle3D.Editor
             {
                 editorTab = 1;
                 EditorUtility.DisplayDialog("Không thể lưu level", error, "OK");
+                return;
+            }
+            if (!GlassHouseRules.Validate(size, colors, mapKeys, mapGlassHouses, out error))
+            {
+                editorTab = 0;
+                EditorUtility.DisplayDialog("Không thể lưu GlassHouse", error, "OK");
                 return;
             }
             if (levelData == null)
@@ -112,6 +119,7 @@ namespace BusPuzzle3D.Editor
             levelData.colors = (int[])colors.Clone();
             levelData.lines = ExportCars();
             levelData.keys = ExportKeys();
+            levelData.glassHouses = ExportGlassHouses();
             levelData.maxSlot = waitSlotCount;
 
             EditorUtility.SetDirty(levelData);

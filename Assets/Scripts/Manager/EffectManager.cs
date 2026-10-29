@@ -48,7 +48,7 @@ public class EffectManager : Singleton<EffectManager>
         }
     }
 
-    public ParticleSystem SpawnEffect(ParticleSystem prefab, Transform point, bool? loop = null, bool follow = false)
+    public ParticleSystem SpawnEffect(ParticleSystem prefab, Transform point, bool? loop = null, bool follow = false, bool holdUntilReleased = false)
     {
         if (prefab == null || point == null) return null;
         ReclaimFinishedEffects();
@@ -70,7 +70,14 @@ public class EffectManager : Singleton<EffectManager>
         }
         effect.Play(true);
         activeEffects.Add(effect);
+        if (holdUntilReleased) heldEffects.Add(effect);
         return effect;
+    }
+
+    // Held effects cannot be recycled while a caller is waiting for their particles.
+    public void ReleaseEffect(ParticleSystem effect)
+    {
+        if (effect != null) heldEffects.Remove(effect);
     }
 
     public void StopEffect(ParticleSystem effect, bool immediate = false)

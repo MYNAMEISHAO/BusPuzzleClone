@@ -132,9 +132,9 @@ MonoBehaviour:
       specialType: 1
     - quantity: 9
       color: 21
-      hiddenColor: 1
+      hiddenColor: 0
       linkId: 0
-      specialType: 1
+      specialType: 0
     - quantity: 10
       color: 41
       hiddenColor: 0
@@ -178,9 +178,9 @@ MonoBehaviour:
       specialType: 0
     - quantity: 30
       color: 48
-      hiddenColor: 1
+      hiddenColor: 0
       linkId: 0
-      specialType: 1
+      specialType: 0
     - quantity: 20
       color: 38
       hiddenColor: 1
@@ -203,9 +203,9 @@ MonoBehaviour:
       specialType: 0
     - quantity: 20
       color: 41
-      hiddenColor: 0
+      hiddenColor: 1
       linkId: 0
-      specialType: 0
+      specialType: 1
     - quantity: 12
       color: 26
       hiddenColor: 0
@@ -218,9 +218,9 @@ MonoBehaviour:
       specialType: 0
     - quantity: 30
       color: 41
-      hiddenColor: 0
+      hiddenColor: 1
       linkId: 0
-      specialType: 0
+      specialType: 1
   keys:
   - x: 10
     y: 9

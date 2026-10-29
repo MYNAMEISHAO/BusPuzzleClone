@@ -8,7 +8,12 @@ namespace BusPuzzle3D
         private Lock lockVisual;
         public bool IsLocked { get; private set; }
         public bool IsUnlocking { get; private set; }
-        internal Vector3 LockPosition => lockVisual != null ? lockVisual.Position : LinkAnchorPosition;
+        internal Transform KeyHole => lockVisual != null ? lockVisual.KeyHole : null;
+        internal void HideLockForExplosion() => lockVisual?.Show(false);
+        internal void PlayLockBrake()
+        {
+            if (IsLocked && !IsUnlocking) lockVisual?.PlayBrake();
+        }
 
         private void InitializeLock(CarSpecialType type)
         {
@@ -31,17 +36,17 @@ namespace BusPuzzle3D
 
         internal bool BeginUnlock()
         {
+            if (KeyHole == null) return false;
             if (!IsLocked || IsUnlocking || !isActiveAndEnabled || !IsParked) return false;
             IsUnlocking = true;
             return true;
         }
 
-        internal void AnimateUnlock(float progress) => lockVisual?.SetProgress(progress);
-
         internal void CancelUnlock()
         {
             IsUnlocking = false;
             lockVisual?.SetProgress(0f);
+            lockVisual?.Show(true);
         }
 
         internal void CompleteUnlock()

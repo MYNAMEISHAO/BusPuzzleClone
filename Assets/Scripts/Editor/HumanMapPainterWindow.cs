@@ -130,10 +130,12 @@ namespace BusPuzzle3D.Editor
                 "Kích thước ô hiển thị", cellSize, 10f, 40f);
 
             EditorGUILayout.LabelField(
-                keyBrush ? "Chế độ: Đặt Key — bấm góc trên-trái." : eraser
+                glassHouseBrush ? "Chế độ: Đặt GlassHouse — bấm góc trên-trái." : keyBrush ? "Chế độ: Đặt Key — bấm góc trên-trái." : eraser
                     ? "Chế độ: Tẩy — kéo chuột để xóa người."
                     : $"Chế độ: Tô màu {selectedColor} — tô đè để đổi màu.");
             EditorGUILayout.EndScrollView();
+            // Keep obstacle placement visible even when the palette is long.
+            DrawGlassHouseTools();
             DrawMap();
 
             // MouseUp ngoài vùng map cũng phải kết thúc nét tô.

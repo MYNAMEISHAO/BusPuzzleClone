@@ -71,6 +71,7 @@ public partial class CarVisual : MonoBehaviour
 
     public void Parking()
     {
+        ownerCar?.PlayLockBrake();
         trackingParkingTurn = false;
         selectedParkingMultiplier = GetSwingMultiplier(peakParkingTurnSpeed);
         scaleParkingSway = true;

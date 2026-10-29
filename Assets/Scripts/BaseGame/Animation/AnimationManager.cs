@@ -11,6 +11,16 @@ namespace BusPuzzle3D
             return height * .5f * (1f - Mathf.Cos(phase * Mathf.PI * 2f));
         }
 
+        public static Vector3 RiseVertical(Vector3 origin, float height, float progress)
+        {
+            return origin + Vector3.up * (height * Mathf.SmoothStep(0f, 1f, progress));
+        }
+
+        public static Quaternion RotateWorldY(Quaternion start, float degrees)
+        {
+            return Quaternion.AngleAxis(degrees, Vector3.up) * start;
+        }
+
         public static Vector3 Fly(Vector3 start, Vector3 target, float progress, float height)
         {
             float t = Mathf.Clamp01(progress);

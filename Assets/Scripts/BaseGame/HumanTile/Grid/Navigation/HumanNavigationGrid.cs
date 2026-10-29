@@ -139,7 +139,7 @@ namespace BusPuzzle3D
 
         public bool IsWalkable(Vector2Int cell, TileHuman human)
         {
-            if (!Bounds.Contains(cell) || keyCells.Contains(cell))
+            if (!Bounds.Contains(cell) || keyCells.Contains(cell) || glassCells.Contains(cell))
                 return false;
 
             // ĐÃ THAY ĐỔI: Dùng Cache thay vì gọi staticWalls.Contains(CellWorld(cell, 0f))

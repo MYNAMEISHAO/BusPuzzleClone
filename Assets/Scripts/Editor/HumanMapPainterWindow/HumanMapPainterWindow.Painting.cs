@@ -33,8 +33,9 @@ namespace BusPuzzle3D.Editor
             }
 
             DrawMapKeys(board);
+            DrawMapGlassHouses(board);
             HandlePainting(board);
-            if (Event.current.type == EventType.MouseMove && keyBrush) Repaint();
+            if (Event.current.type == EventType.MouseMove && (keyBrush || glassHouseBrush)) Repaint();
 
             EditorGUILayout.EndScrollView();
         }
@@ -77,6 +78,15 @@ namespace BusPuzzle3D.Editor
             if (keyBrush)
             {
                 if (e.type == EventType.MouseDown) PlaceKey(current.x, current.y);
+                dragging = false;
+                hasLastCell = false;
+                e.Use(); Repaint();
+                return;
+            }
+
+            if (glassHouseBrush)
+            {
+                if (e.type == EventType.MouseDown) PlaceGlass(current.x, current.y);
                 dragging = false;
                 hasLastCell = false;
                 e.Use(); Repaint();
@@ -141,6 +151,14 @@ namespace BusPuzzle3D.Editor
             if (key != null)
             {
                 if (eraser) { RecordToolUndo("Erase map key"); mapKeys.Remove(key); RebuildPreview(); }
+                return;
+            }
+            var house = GlassAt(x, y);
+            if (house != null && eraser)
+            {
+                RecordToolUndo("Erase GlassHouse");
+                mapGlassHouses.Remove(house);
+                RebuildPreview();
                 return;
             }
             int index = ToIndex(x, y);
