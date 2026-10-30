@@ -34,7 +34,8 @@ namespace BusPuzzle3D
                     continue;
 
                 slot.ResetBeforeDespawn();
-                SimplePool.DeSpawn(slot.gameObject);
+                if (Application.isPlaying) SimplePool.DeSpawn(slot.gameObject);
+                else DestroyImmediate(slot.gameObject);
             }
 
             Slots.Clear();
@@ -117,7 +118,9 @@ namespace BusPuzzle3D
 
         private void CreateNewSlot()
         {
-            WaitSlot slot = SimplePool.Spawn<WaitSlot>(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
+            WaitSlot slot = Application.isPlaying
+                ? SimplePool.Spawn<WaitSlot>(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform)
+                : Instantiate(GlobalPrefabConfig.Instance.WaitSlotPrefab, transform);
             slot.transform.localRotation = GlobalPrefabConfig.Instance.WaitSlotPrefab.transform.localRotation;
             Slots.Add(slot);
             slot.OnInit(this);

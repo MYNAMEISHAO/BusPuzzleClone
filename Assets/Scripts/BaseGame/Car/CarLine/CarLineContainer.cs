@@ -13,7 +13,8 @@ namespace BusPuzzle3D {
             {
                 if(line==null) continue;
                 line.ClearCars();
-                SimplePool.DeSpawn(line.gameObject);
+                if (Application.isPlaying) SimplePool.DeSpawn(line.gameObject);
+                else DestroyImmediate(line.gameObject);
             }
             Lines.Clear();
          }

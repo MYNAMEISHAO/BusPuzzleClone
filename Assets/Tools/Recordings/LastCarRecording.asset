@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38727baae4cd4a36b367ab3d062bb1a9, type: 3}
+  m_Name: LastCarRecording
+  m_EditorClassIdentifier: Assembly-CSharp::BusPuzzle3D.Tools.LevelToolRecording
+  sourceLevel: {fileID: 11400000, guid: cc6dfdf20033ef54f890a7c19c90407f, type: 2}
+  levelSnapshot: '{"level":6,"size":16,"colors":[-1,-1,-1,-1,-1,18,18,18,18,18,18,18,-1,-1,-1,-1,-1,-1,-1,-1,18,18,1,1,1,1,1,18,18,-1,-1,-1,-1,-1,-1,18,18,1,1,1,1,1,1,1,1,18,-1,-1,-1,-1,18,18,1,1,1,1,1,1,1,1,1,1,18,-1,-1,-1,18,1,1,1,1,1,1,1,1,1,1,1,18,-1,-1,-1,18,1,1,1,1,1,1,1,1,1,1,1,18,-1,-1,-1,18,1,1,1,1,1,1,1,1,1,1,1,18,-1,-1,-1,18,1,1,1,1,1,1,1,1,1,1,1,18,-1,-1,-1,18,18,1,1,1,17,17,17,1,1,1,18,18,-1,-1,-1,-1,18,18,1,17,17,17,17,17,1,18,18,-1,-1,-1,-1,-1,-1,18,18,1,17,19,17,1,18,18,-1,-1,-1,-1,-1,-1,-1,-1,18,18,18,19,18,18,18,-1,-1,-1,-1,-1,7,-1,-1,-1,-1,-1,-1,19,-1,-1,-1,-1,-1,-1,-1,-1,6,6,6,7,7,7,7,19,-1,-1,-1,-1,-1,-1,-1,-1,-1,6,5,5,7,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,6,6,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],"maxSlot":5,"lines":[{"cars":[{"quantity":30,"color":1,"hiddenColor":false,"linkId":0,"specialType":0},{"quantity":20,"color":1,"hiddenColor":true,"linkId":0,"specialType":0},{"quantity":10,"color":18,"hiddenColor":true,"linkId":0,"specialType":0},{"quantity":10,"color":1,"hiddenColor":false,"linkId":0,"specialType":0}]},{"cars":[{"quantity":2,"color":5,"hiddenColor":false,"linkId":0,"specialType":0},{"quantity":6,"color":7,"hiddenColor":false,"linkId":1,"specialType":0},{"quantity":6,"color":6,"hiddenColor":false,"linkId":0,"specialType":0},{"quantity":4,"color":19,"hiddenColor":false,"linkId":0,"specialType":0}]},{"cars":[{"quantity":10,"color":17,"hiddenColor":false,"linkId":1,"specialType":0},{"quantity":13,"color":18,"hiddenColor":false,"linkId":0,"specialType":0},{"quantity":20,"color":18,"hiddenColor":true,"linkId":0,"specialType":0},{"quantity":17,"color":1,"hiddenColor":true,"linkId":0,"specialType":0}]}],"keys":[],"glassHouses":[]}'
+  randomSeed: 1275594344
+  steps:
+  - carId: 5
+    gameTime: 4.5444007
+    movedToSlot: 1
+  - carId: 1
+    gameTime: 5.703864
+    movedToSlot: 1
+  - carId: 2
+    gameTime: 6.138897
+    movedToSlot: 1
+  - carId: 3
+    gameTime: 6.420903
+    movedToSlot: 1
+  - carId: 9
+    gameTime: 10.480177
+    movedToSlot: 1
+  - carId: 10
+    gameTime: 11.868022
+    movedToSlot: 1

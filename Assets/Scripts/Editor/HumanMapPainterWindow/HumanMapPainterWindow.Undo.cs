@@ -35,6 +35,7 @@ namespace BusPuzzle3D.Editor
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             dragging = hasLastCell = strokeUndoRecorded = false;
+            CancelCarDrag();
             pendingLinkCar = null;
             pendingSwapCar = null;
             selectedGlassIndex = -1;

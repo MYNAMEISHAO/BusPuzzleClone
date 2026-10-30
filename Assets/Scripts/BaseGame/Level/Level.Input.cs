@@ -25,6 +25,9 @@ namespace BusPuzzle3D
             Keys.Tick(GameSpeed.DeltaTime);
             GlassHouses.Tick(GameSpeed.DeltaTime);
             TryAutoParkRemainingCars();
+#if UNITY_EDITOR
+            if (EditorBlockManualInput) return;
+#endif
             if (view == null)
             {
                 return;
@@ -65,7 +68,14 @@ namespace BusPuzzle3D
             }
             Car clickedCar = ComponentCache.CarOwner(hit.collider);
             if (clickedCar != null && clickedCar.Line != null
-                && CarLines.Lines.Contains(clickedCar.Line) && clickedCar.Line.Cars.Contains(clickedCar) && clickedCar.OwnsCollider(hit.collider)) TrySelectCar(clickedCar);
+                && CarLines.Lines.Contains(clickedCar.Line) && clickedCar.Line.Cars.Contains(clickedCar) && clickedCar.OwnsCollider(hit.collider))
+            {
+#if UNITY_EDITOR
+                SelectEditorCar(clickedCar);
+#else
+                TrySelectCar(clickedCar);
+#endif
+            }
         }
 
         private void TryAutoParkRemainingCars()

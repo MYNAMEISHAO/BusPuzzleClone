@@ -17,6 +17,7 @@ namespace BusPuzzle3D.Editor
             {
                 RecordToolUndo("Select level design");
                 levelData = selectedLevel;
+                SyncToolLevel();
                 if (levelData != null) LoadData(false);
                 else waitSlotCount = 5;
             }

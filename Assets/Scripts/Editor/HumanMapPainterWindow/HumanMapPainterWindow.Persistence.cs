@@ -123,6 +123,7 @@ namespace BusPuzzle3D.Editor
             levelData.maxSlot = waitSlotCount;
 
             EditorUtility.SetDirty(levelData);
+            SyncToolLevel();
             AssetDatabase.SaveAssets();
 
             EditorGUIUtility.PingObject(levelData);

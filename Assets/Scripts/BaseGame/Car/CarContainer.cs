@@ -26,11 +26,15 @@ namespace BusPuzzle3D
             foreach (CarLineData data in lines)
             {
                 if (data?.cars == null || data.cars.Length == 0) continue;
-                CarLine line = SimplePool.Spawn<CarLine>(config.CarLinePrefab, lineContainer.transform);
+                CarLine line = Application.isPlaying
+                    ? SimplePool.Spawn<CarLine>(config.CarLinePrefab, lineContainer.transform)
+                    : Instantiate(config.CarLinePrefab, lineContainer.transform);
                 line.ClearCars();
                 foreach (CarData carData in data.cars)
                 {
-                    Car car = SimplePool.Spawn<Car>(config.CarPrefab, line.transform);
+                    Car car = Application.isPlaying
+                        ? SimplePool.Spawn<Car>(config.CarPrefab, line.transform)
+                        : Instantiate(config.CarPrefab, line.transform);
                     car.OnInit(carData, line, this, ++id);
                     line.Cars.Add(car);
                 }
@@ -68,7 +72,10 @@ namespace BusPuzzle3D
                 Car car = clearBuffer[i];
 
                 if (car != null)
-                    car.ReturnToPool();
+                {
+                    if (Application.isPlaying) car.ReturnToPool();
+                    else DestroyImmediate(car.gameObject);
+                }
             }
 
             cars.Clear();

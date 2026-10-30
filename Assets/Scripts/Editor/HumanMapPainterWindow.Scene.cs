@@ -7,13 +7,17 @@ namespace BusPuzzle3D.Editor
     {
         [SerializeField] Level baseMap;
         [SerializeField] GameObject ownedLevelPreview;
-        GameObject carPreviewRoot, slotPreviewRoot;
         Matrix4x4 lastMapMatrix;
         Vector3 lastMapOrigin;
         Vector2 lastCellSize;
         string scenePreviewError;
+        Level fittedPreview;
+        Camera fittedCamera;
+        Matrix4x4 fittedCameraMatrix;
+        Rect fittedPixelRect;
+        float fittedAspect, fittedSize, fittedFov;
         bool HasBaseMap => baseMap != null && baseMap.gameObject.scene.IsValid() &&
-            baseMap.Humans != null && baseMap.Humans.MapBase != null && baseMap.CarLines != null && baseMap.WaitSlots != null;
+            baseMap.Humans != null && baseMap.Humans.MapBase != null && baseMap.CarLines != null && baseMap.WaitSlots != null && baseMap.Cars != null;
 
         void DestroyLevelPreview()
         {
@@ -22,6 +26,7 @@ namespace BusPuzzle3D.Editor
             ownedLevelPreview = null;
             liveLevelPreview = null;
             baseMap = null;
+            fittedPreview = null;
         }
 
         void DetectBaseMap()
@@ -36,13 +41,16 @@ namespace BusPuzzle3D.Editor
                     throw new System.InvalidOperationException("Gán LevelPrefab trong GlobalPrefabConfig trước khi mở tool.");
                 var level = Instantiate(prefab);
                 ownedLevelPreview = level.gameObject;
+                var tool = LevelToolControls.Find();
+                if (tool != null) ownedLevelPreview.transform.SetParent(tool.transform, true);
                 liveLevelPreview = ownedLevelPreview;
                 ownedLevelPreview.name = "Level - Tool Preview";
                 ownedLevelPreview.transform.position = Vector3.zero;
                 baseMap = level;
                 PreparePreview(ownedLevelPreview);
                 if (!HasBaseMap)
-                    throw new System.InvalidOperationException("Level prefab cần gán Humans, CarLines và WaitSlots trong Inspector.");
+                    throw new System.InvalidOperationException("Level prefab cần gán Humans, Cars, CarLines và WaitSlots trong Inspector.");
+                ApplyPreviewScreenLayout();
                 scenePreviewError = null;
             }
             catch (System.Exception ex) { scenePreviewError = ex.Message; }
@@ -64,6 +72,7 @@ namespace BusPuzzle3D.Editor
                 EditorGUILayout.LabelField("HumanTileContainer", baseMap.Humans.name);
                 EditorGUILayout.LabelField("CarLineContainer", baseMap.CarLines.name);
                 EditorGUILayout.LabelField("WaitSlotContainer", baseMap.WaitSlots.name);
+                ApplyPreviewScreenLayout();
                 HumanGridLayout layout = baseMap.Humans.CreateLayout(size);
                 EditorGUILayout.LabelField("Kích thước ô (rộng × dài)", layout.WorldCellSize.ToString("0.###"));
                 Matrix4x4 matrix = layout.Root.localToWorldMatrix;
@@ -76,14 +85,6 @@ namespace BusPuzzle3D.Editor
             if (!string.IsNullOrEmpty(scenePreviewError))
                 EditorGUILayout.HelpBox(scenePreviewError, MessageType.Error);
         }
-        GameObject CreateScenePreviewRoot(string name, Transform parent)
-        {
-            var go = new GameObject(name);
-            go.transform.SetParent(parent, false);
-            go.hideFlags = HideFlags.DontSave;
-            return go;
-        }
-
         static void PreparePreview(GameObject go)
         {
             foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.hideFlags = HideFlags.DontSave;
@@ -98,51 +99,73 @@ namespace BusPuzzle3D.Editor
 
         void DestroyVehiclePreview()
         {
-            if (carPreviewRoot != null) DestroyImmediate(carPreviewRoot);
-            if (slotPreviewRoot != null) DestroyImmediate(slotPreviewRoot);
-            carPreviewRoot = slotPreviewRoot = null;
+            if (baseMap != null) baseMap.ClearVehicleEditorPreview();
         }
 
         void RebuildVehiclePreview()
         {
-            DestroyVehiclePreview();
             scenePreviewError = null;
             if (!HasBaseMap || EditorApplication.isPlayingOrWillChangePlaymode) return;
             try
             {
-                var config = GlobalPrefabConfig.Instance;
-                if (config.CarLinePrefab == null || config.CarPrefab == null || config.WaitSlotPrefab == null)
-                    throw new System.InvalidOperationException("GlobalPrefabConfig cần CarLine, Car và WaitSlot prefab.");
-                carPreviewRoot = CreateScenePreviewRoot("Tool Preview - Cars", baseMap.CarLines.transform);
-                for (int i = 0; i < carColumns.Count; i++)
-                {
-                    var line = Instantiate(config.CarLinePrefab, carPreviewRoot.transform);
-                    line.name = "CarLine " + (i + 1);
-                    line.transform.localPosition = new Vector3((i - (carColumns.Count - 1) * .5f) * baseMap.CarLines.ColumnSpacing, 0, 0);
-                    for (int j = 0; j < carColumns[i].cars.Count; j++)
-                    {
-                        var data = carColumns[i].cars[j];
-                        var car = Instantiate(config.CarPrefab, line.transform);
-                        car.name = $"Car [{j + 1}] Color {data.color} - {data.quantity} seats";
-                        car.transform.localPosition = new Vector3(0, 0, -j * line.CarSpacing);
-                        car.OnInit(data, line);
-                        car.SetFirstRow(j == 0, true);
-                        line.Cars.Add(car);
-                    }
-                    PreparePreview(line.gameObject);
-                }
-                slotPreviewRoot = CreateScenePreviewRoot("Tool Preview - WaitSlots", baseMap.WaitSlots.transform);
-                for (int i = 0; i < waitSlotCount; i++)
-                {
-                    var slot = Instantiate(config.WaitSlotPrefab, slotPreviewRoot.transform);
-                    slot.name = "WaitSlot " + (i + 1);
-                    slot.transform.localPosition = new Vector3((i - (waitSlotCount - 1) * .5f) * baseMap.WaitSlots.SlotSpacing, 0, 0);
-                    PreparePreview(slot.gameObject);
-                }
+                ApplyPreviewScreenLayout();
+                baseMap.LoadVehicleEditorPreview(ExportCars(), waitSlotCount);
+                PreparePreview(baseMap.gameObject);
+                // Disabling all scripts would prevent TMP from rebuilding its text mesh.
+                foreach (var label in baseMap.GetComponentsInChildren<TMPro.TextMeshPro>(true))
+                    label.enabled = true;
                 SceneView.RepaintAll();
                 EditorApplication.RepaintHierarchyWindow();
             }
             catch (System.Exception ex) { scenePreviewError = ex.Message; }
+        }
+
+        void ApplyPreviewScreenLayout()
+        {
+            Camera source = Camera.main;
+            if (source == null || !HasBaseMap) return;
+            Matrix4x4 cameraMatrix = source.transform.localToWorldMatrix;
+            if (fittedPreview == baseMap && fittedCamera == source && fittedCameraMatrix == cameraMatrix
+                && fittedPixelRect == source.pixelRect && fittedAspect == source.aspect
+                && fittedSize == source.orthographicSize && fittedFov == source.fieldOfView) return;
+            // Fit a disposable camera so authoring never changes the scene's Game camera.
+            var cameraObject = new GameObject("Tool Layout Camera") { hideFlags = HideFlags.HideAndDontSave };
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.CopyFrom(source);
+                camera.enabled = false;
+                camera.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
+                if (source.TryGetComponent<CameraAutoFit>(out var fitter))
+                {
+                    var copy = cameraObject.AddComponent<CameraAutoFit>();
+                    EditorUtility.CopySerialized(fitter, copy);
+                    copy.enabled = false;
+                }
+                if (!baseMap.TryGetComponent<LevelScreenLayout>(out var layout))
+                    layout = baseMap.gameObject.AddComponent<LevelScreenLayout>();
+                layout.Apply(baseMap, camera);
+                fittedPreview = baseMap;
+                fittedCamera = source;
+                fittedCameraMatrix = cameraMatrix;
+                fittedPixelRect = source.pixelRect;
+                fittedAspect = source.aspect;
+                fittedSize = source.orthographicSize;
+                fittedFov = source.fieldOfView;
+            }
+            finally { DestroyImmediate(cameraObject); }
+        }
+
+        void OnInspectorUpdate()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || !HasBaseMap) return;
+            Matrix4x4 previous = baseMap.Humans.MapBase.localToWorldMatrix;
+            ApplyPreviewScreenLayout();
+            if (previous != baseMap.Humans.MapBase.localToWorldMatrix)
+            {
+                RebuildPreview();
+                Repaint();
+            }
         }
     }
 }

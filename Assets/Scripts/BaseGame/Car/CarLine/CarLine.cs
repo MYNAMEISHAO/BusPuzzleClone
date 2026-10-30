@@ -33,7 +33,7 @@ namespace BusPuzzle3D {
         {
             for(int i=0;i<Cars.Count;i++)
             {
-                Cars[i].SetFirstRow(i==0);
+                Cars[i].SetFirstRow(i==0, !Application.isPlaying);
                 Vector3 targetLocal = new Vector3(0, 0, -i * carSpacing);
 
                 Cars[i].UpdateQueuePosition(targetLocal, instant);

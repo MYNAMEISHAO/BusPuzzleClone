@@ -42,7 +42,8 @@ namespace BusPuzzle3D.Editor
         [MenuItem("Bus Puzzle 3D/Human Map Painter")]
         public static void Open()
         {
-            GetWindow<HumanMapPainterWindow>("Human Map Painter");
+            if (!LevelToolControls.OpenScene()) return;
+            GetWindow<HumanMapPainterWindow>("Human Map Painter").BindToolLevel();
         }
 
         private void OnEnable()
@@ -51,6 +52,9 @@ namespace BusPuzzle3D.Editor
             minSize = new Vector2(540f, 620f);
             EnsureData();
             liveLevelPreview = ownedLevelPreview;
+            // Runtime lists are not serialized across script reloads; rebuild the disposable level.
+            if (!EditorApplication.isPlayingOrWillChangePlaymode && ownedLevelPreview != null)
+                DestroyLevelPreview();
             DetectBaseMap();
 
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
@@ -62,6 +66,7 @@ namespace BusPuzzle3D.Editor
 
         private void OnDisable()
         {
+            CancelCarDrag();
             ClearImportPreview();
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             Undo.undoRedoPerformed -= OnToolUndoRedo;
@@ -93,6 +98,7 @@ namespace BusPuzzle3D.Editor
 
         private void OnGUI()
         {
+            DrawToolSession();
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
                 EditorGUILayout.HelpBox(
