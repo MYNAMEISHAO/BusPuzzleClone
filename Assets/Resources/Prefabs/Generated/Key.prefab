@@ -117,7 +117,6 @@ MonoBehaviour:
   flightAcceleration: 11
   approachHeight: 0.65
   unlockScale: 0.8
-  insertAlignDuration: 0.01
   insertDuration: 0.1
   insertDepth: 0.12
   waitBeforeTurn: 0.25

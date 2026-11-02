@@ -84,6 +84,7 @@ namespace BusPuzzle3D.Editor
                 if (!apply) return;
                 RecordToolUndo("Import human map image");
                 colors = result;
+                mapHideHumans.Clear();
                 mapKeys.Clear();
                 mapGlassHouses.Clear();
                 selectedGlassIndex = -1;

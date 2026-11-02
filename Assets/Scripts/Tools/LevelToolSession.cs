@@ -34,7 +34,7 @@ namespace BusPuzzle3D.Tools
                 EnsureRecordingLoaded();
             }
         }
-        public LevelToolRecording Recording { get => recording; set => recording = value; }
+        public LevelToolRecording Recording => recording;
         public float Speed => speed;
         public bool IsRecording { get; private set; }
         public bool IsReplaying { get; private set; }

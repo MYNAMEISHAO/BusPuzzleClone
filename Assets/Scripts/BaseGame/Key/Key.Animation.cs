@@ -16,7 +16,6 @@ namespace BusPuzzle3D
         [SerializeField, Min(.01f)] internal float approachHeight = .65f;
         [SerializeField, Range(.05f, 1f)] internal float unlockScale = .35f;
         [Header("Unlock")]
-        [SerializeField, Min(.01f)] internal float insertAlignDuration = .2f;
         [SerializeField, Min(.01f)] internal float insertDuration = .25f;
         [SerializeField, Min(0f)] internal float insertDepth = .12f;
         [SerializeField, Min(0f)] internal float waitBeforeTurn = .25f;

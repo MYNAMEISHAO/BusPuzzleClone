@@ -45,7 +45,7 @@ namespace BusPuzzle3D
         internal void CancelUnlock()
         {
             IsUnlocking = false;
-            lockVisual?.SetProgress(0f);
+            lockVisual?.ResetPose();
             lockVisual?.Show(true);
         }
 

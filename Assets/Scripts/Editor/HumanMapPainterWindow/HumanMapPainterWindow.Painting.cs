@@ -32,6 +32,7 @@ namespace BusPuzzle3D.Editor
                 }
             }
 
+            DrawMapHideHumans(board);
             DrawMapKeys(board);
             DrawMapGlassHouses(board);
             HandlePainting(board);
@@ -147,6 +148,7 @@ namespace BusPuzzle3D.Editor
                 return;
 
             if (!HasBaseMap) return;
+            if (hideHumanBrush) { PaintHiddenCell(x,y); return; }
             var key = KeyAt(x, y);
             if (key != null)
             {
@@ -168,7 +170,9 @@ namespace BusPuzzle3D.Editor
                 return;
 
             RecordToolUndo(eraser ? "Erase humans" : "Paint humans");
+            PrepareHidePreviewEdit();
             colors[index] = newColor;
+            if (newColor < 0) TrimHiddenCells();
 
             if (newColor < 0)
             {

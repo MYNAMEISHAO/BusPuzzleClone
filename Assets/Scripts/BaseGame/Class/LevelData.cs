@@ -10,10 +10,12 @@ namespace BusPuzzle3D {
         public CarLineData[] lines;
         public MapKeyData[] keys = Array.Empty<MapKeyData>();
         public GlassHouseData[] glassHouses = Array.Empty<GlassHouseData>();
+        public HideHumanData[] hideHumans = Array.Empty<HideHumanData>();
         public void ValidateData() {
             if (!LevelKeyRules.Validate(size, colors, keys, lines, out string keyError)) throw new ArgumentException(keyError);
             if (!CarLinkRules.Validate(lines, maxSlot, out string linkError)) throw new ArgumentException(linkError);
             if (!GlassHouseRules.Validate(size, colors, keys, glassHouses, out string glassError)) throw new ArgumentException(glassError);
+            if (!HideHumanRules.Validate(size, colors, hideHumans, keys, glassHouses, out string hideError)) throw new ArgumentException(hideError);
             if(size<1 || colors==null || colors.Length!=size*size || maxSlot<1 || lines==null || lines.Length==0) throw new ArgumentException("Invalid board, slots or car lines");
             var palette=GlobalColorConfig.Instance;palette.ValidateConfig();
             var humans=new System.Collections.Generic.Dictionary<int,int>();var seats=new System.Collections.Generic.Dictionary<int,int>();

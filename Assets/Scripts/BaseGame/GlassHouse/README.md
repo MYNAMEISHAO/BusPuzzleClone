@@ -13,7 +13,7 @@ At 40% of the requirement the glass gets light cracks; at 70% it gets dense crac
 
 ## Existing systems reused
 
-- Level -> GlassHouseContainer -> GlassHouse; ticked by Level with GameSpeed.DeltaTime.
+- Level -> ObstacleContainer -> Obstacle (GlassHouse / HideHuman); ticked by Level with GameSpeed.DeltaTime.
 - HumanBoarded event updates the count only after completed boarding.
 - HumanNavigationGrid releases cells through its existing version and cell-open notifications.
 - HumanGridLayout fits the region; TileHuman.CachedRenderers supplies existing renderer references.
@@ -32,3 +32,5 @@ Particle prefabs are referenced by GlassHouse.prefab. No fallback templates are 
 Shards use world particle collision on the Default layer. The ground needs a collider on that layer for contact removal; particle lifetime remains a fallback.
 
 Sparkle uses a procedural white four-point star shader, native particle alpha fade (1–2 second lifetime), and slow Z rotation. Edit GlassHouseSparkle.prefab to tune these values. Preview the particle prefab directly or run a level containing GlassHouse; the map painter does not simulate effects.
+
+GlassHouse now inherits the shared Obstacle lifecycle; see ../Obstacle/README.md for region inheritance and HideHuman authoring.

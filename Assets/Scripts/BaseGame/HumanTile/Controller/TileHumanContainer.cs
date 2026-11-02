@@ -47,6 +47,9 @@ namespace BusPuzzle3D
             {
                 foreach (WaitSlot slot in Level.Instance.WaitSlots.Slots) NavigationGrid.Include(slot.transform.position);
             }
+            var hiddenCells = new HashSet<Vector2Int>();
+            if (data.hideHumans != null)
+                foreach (var region in data.hideHumans) foreach (var cell in region.cells) hiddenCells.Add(cell);
             TileHuman selectedHuman = null;
             int humanCount = 0;
             float staticWallPadding = 0f;
@@ -75,7 +78,7 @@ namespace BusPuzzle3D
                         foreach (GlassHouseData house in data.glassHouses)
                             if (house != null && house.Bounds.Contains(new Vector2Int(x, y)))
                             { underGlass = true; break; }
-                    if (!underGlass)
+                    if (!underGlass && !hiddenCells.Contains(new Vector2Int(x,y)))
                     {
                         humanCount++;
                         if (Random.Range(0, humanCount) == 0) selectedHuman = tile;

@@ -23,7 +23,7 @@ namespace BusPuzzle3D
 
         public bool HasBoarded { get; private set; }
 
-        public bool IsBoarding => CurrentState == JumpState;
+        public bool IsBoarding => CurrentState == JumpState && !JumpState.IsRevealJump;
 
         public bool PlayBoardingJump { get; private set; }
 
@@ -62,11 +62,11 @@ namespace BusPuzzle3D
 
         internal float BoardingAnticipationWeight => IsBoarding ? JumpState.AnticipationWeight : 0f;
 
-        public bool CanDispatch => !GlassLocked && !isClear && !HasBoarded && !IsBoarding && CurrentState != null && CurrentState.CanDispatch && movement != null;
+        public bool CanDispatch => !ObstacleLocked && !isClear && !HasBoarded && !IsBoarding && CurrentState != null && CurrentState.CanDispatch && movement != null;
 
-        internal bool GlassLocked { get; private set; }
+        internal bool ObstacleLocked { get; private set; }
 
-        internal void SetGlassLocked(bool locked) => GlassLocked = locked;
+        internal void SetObstacleLocked(bool locked) => ObstacleLocked = locked;
 
         public Car TargetCar { get; private set; }
 

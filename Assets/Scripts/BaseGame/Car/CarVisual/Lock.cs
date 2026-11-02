@@ -64,7 +64,7 @@ namespace BusPuzzle3D
             transform.localScale = prefabScale * (Mathf.Min(size.x, size.z) * sizeMultiplier);
             if (car.Visual != null) transform.SetParent(car.Visual.LockMount, true);
             Show(true);
-            SetProgress(0f);
+            ResetPose();
             InitializeTilt(car);
         }
         private void InitializeTilt(Car car)
@@ -128,14 +128,13 @@ namespace BusPuzzle3D
             lockAnimator.Play(BrakeHash, 0, 0f);
         }
 
-        public void SetProgress(float progress)
+        internal void ResetPose()
         {
             CachePose();
-            float t = Mathf.Clamp01(progress);
-            shackle.localPosition = shacklePosition + Vector3.up * (.3f * Mathf.Clamp01(t * 2f));
-            shackle.localRotation = shackleRotation * Quaternion.Euler(0f, -65f * t, 0f);
-            chain.localScale = chainScale * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.45f, 1f, t)));
-            padlock.localRotation = padlockRotation * Quaternion.Euler(0f, 0f, -20f * t);
+            shackle.localPosition = shacklePosition;
+            shackle.localRotation = shackleRotation;
+            chain.localScale = chainScale;
+            padlock.localRotation = padlockRotation;
         }
     }
 }

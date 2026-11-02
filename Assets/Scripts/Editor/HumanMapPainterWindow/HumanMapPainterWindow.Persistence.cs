@@ -38,12 +38,19 @@ namespace BusPuzzle3D.Editor
                 }
             }
 
+            if (!HideHumanRules.Validate(loadedSize, loadedColors, levelData.hideHumans,
+                levelData.keys, levelData.glassHouses, out string hideLoadError))
+            {
+                EditorUtility.DisplayDialog("Không thể nạp HideHuman", hideLoadError, "OK");
+                return;
+            }
             if (recordUndo) RecordToolUndo("Load level design");
             size = requestedSize = loadedSize;
             colors = (int[])loadedColors.Clone();
             LoadCars();
             LoadKeys();
             LoadGlassHouses();
+            LoadHideHumans();
             DestroyLevelPreview();
             DetectBaseMap();
 
@@ -75,6 +82,12 @@ namespace BusPuzzle3D.Editor
             {
                 editorTab = 0;
                 EditorUtility.DisplayDialog("Không thể lưu GlassHouse", error, "OK");
+                return;
+            }
+            if (!HideHumanRules.Validate(size, colors, ExportHideHumans(), mapKeys, mapGlassHouses, out error))
+            {
+                editorTab = 0;
+                EditorUtility.DisplayDialog("Không thể lưu HideHuman", error, "OK");
                 return;
             }
             if (levelData == null)
@@ -120,6 +133,7 @@ namespace BusPuzzle3D.Editor
             levelData.lines = ExportCars();
             levelData.keys = ExportKeys();
             levelData.glassHouses = ExportGlassHouses();
+            levelData.hideHumans = ExportHideHumans();
             levelData.maxSlot = waitSlotCount;
 
             EditorUtility.SetDirty(levelData);

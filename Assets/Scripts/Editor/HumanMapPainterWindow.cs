@@ -130,13 +130,14 @@ namespace BusPuzzle3D.Editor
             DrawImageImport();
             DrawPalette();
             DrawKeyTools();
+            DrawHideHumanTools();
             DrawActions();
 
             cellSize = EditorGUILayout.Slider(
                 "Kích thước ô hiển thị", cellSize, 10f, 40f);
 
             EditorGUILayout.LabelField(
-                glassHouseBrush ? "Chế độ: Đặt GlassHouse — bấm góc trên-trái." : keyBrush ? "Chế độ: Đặt Key — bấm góc trên-trái." : eraser
+                hideHumanBrush ? "Chế độ: Tô vùng HideHuman — kéo trên các ô Human." : glassHouseBrush ? "Chế độ: Đặt GlassHouse — bấm góc trên-trái." : keyBrush ? "Chế độ: Đặt Key — bấm góc trên-trái." : eraser
                     ? "Chế độ: Tẩy — kéo chuột để xóa người."
                     : $"Chế độ: Tô màu {selectedColor} — tô đè để đổi màu.");
             EditorGUILayout.EndScrollView();
@@ -147,6 +148,7 @@ namespace BusPuzzle3D.Editor
             // MouseUp ngoài vùng map cũng phải kết thúc nét tô.
             if (Event.current.rawType == EventType.MouseUp)
             {
+                if (hidePreviewDirty) { RebuildHidePreviews(); SceneView.RepaintAll(); }
                 dragging = false;
                 hasLastCell = false;
             }

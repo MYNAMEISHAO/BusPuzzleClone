@@ -71,6 +71,8 @@ namespace BusPuzzle3D
                 throw new InvalidOperationException(linkError);
             if (!GlassHouseRules.Validate(data.size, data.colors, data.keys, data.glassHouses, out string glassError))
                 throw new InvalidOperationException(glassError);
+            if (!HideHumanRules.Validate(data.size, data.colors, data.hideHumans, data.keys, data.glassHouses, out string hideError))
+                throw new InvalidOperationException(hideError);
             if (Humans == null ||
                 Cars == null ||
                 CarLines == null ||
@@ -90,7 +92,7 @@ namespace BusPuzzle3D
             LinkedCars.OnInit(data.lines, Cars, transform, carLinkWidth);
             Humans.PrepareNavigationBounds(this);
             Keys.OnInit(this, data);
-            GlassHouses.OnInit(this, data);
+            Obstacles.OnInit(this, data);
             initialized = true;
         }
 
@@ -99,7 +101,7 @@ namespace BusPuzzle3D
             StopDispatch();
             initialized = false;
             Keys.Clear();
-            GlassHouses.Clear();
+            Obstacles.Clear();
             LinkedCars.Clear();
             Humans?.ClearHumans();
             Cars?.ClearCars();

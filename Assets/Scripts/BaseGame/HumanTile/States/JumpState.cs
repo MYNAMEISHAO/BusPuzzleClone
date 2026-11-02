@@ -3,11 +3,11 @@ using UnityEngine;
 namespace BusPuzzle3D
 {
     // One instance per Human; owns all transient jump data, including anticipation.
-    public sealed class JumpState : IHumanState
+    public sealed partial class JumpState : IHumanState
     {
-        public override void EnterAnimation(HumanVisual visual) => visual.EnterAnimatedState(!finalJump);
+        public override void EnterAnimation(HumanVisual visual) => visual.EnterAnimatedState(!finalJump && !IsRevealJump);
         public override void TickAnimation(HumanVisual visual, float dt) => visual.TickMovingAnimation(dt);
-        public override HumanAnimationBehavior AnimationBehavior(TileHuman human) => finalJump ? HumanAnimationBehavior.FinalBoarding : HumanAnimationBehavior.Boarding;
+        public override HumanAnimationBehavior AnimationBehavior(TileHuman human) => finalJump || IsRevealJump ? HumanAnimationBehavior.FinalBoarding : HumanAnimationBehavior.Boarding;
 #if ENABLE_PROFILER
         private static readonly Unity.Profiling.ProfilerMarker TickMarker = new Unity.Profiling.ProfilerMarker("Human.Boarding.Tick");
 #endif
@@ -17,6 +17,7 @@ namespace BusPuzzle3D
         private bool prepared;
 
         public override bool RequiresSimulation => true;
+        public override bool BlocksNavigation => IsRevealJump;
         public override bool CanEnter => prepared;
         public float Progress => motion.Progress;
         public float FlightProgress => motion.FlightProgress;
@@ -46,11 +47,13 @@ namespace BusPuzzle3D
 
         public override void Enter(TileHuman human)
         {
+            if (IsRevealJump) { human.EnterRevealJumpBody(); return; }
             human.EnterJumpBody(finalJump);
         }
 
         public override void Tick(TileHuman human)
         {
+            if (IsRevealJump) { TickReveal(human); return; }
 #if ENABLE_PROFILER
             using var scope = TickMarker.Auto();
 #endif
@@ -83,6 +86,7 @@ namespace BusPuzzle3D
 
         public override void Exit(TileHuman human)
         {
+            if (IsRevealJump) { ExitReveal(human); return; }
             if (prepared)
             {
                 if (!human.HasBoarded) human.transform.position = motion.StartPosition;

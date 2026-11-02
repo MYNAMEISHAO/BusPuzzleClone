@@ -5,7 +5,6 @@ using UnityEngine;
 
 namespace BusPuzzle3D.Tools
 {
-    [CreateAssetMenu(menuName = "Bus Puzzle 3D/Tool Recording")]
     public sealed class LevelToolRecording : ScriptableObject
     {
         [Serializable]

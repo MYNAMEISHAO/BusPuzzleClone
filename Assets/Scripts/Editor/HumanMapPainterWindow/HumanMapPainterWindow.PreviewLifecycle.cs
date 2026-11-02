@@ -19,6 +19,8 @@ namespace BusPuzzle3D.Editor
 
         private void DestroyPreview()
         {
+            ClearHidePreviews();
+            hidePreviewDirty = false;
             ClearKeyPreviews();
             ClearGlassPreviews();
             DestroyVehiclePreview();
@@ -63,6 +65,7 @@ namespace BusPuzzle3D.Editor
 
             RebuildKeyPreviews();
             RebuildGlassPreviews();
+            RebuildHidePreviews();
             SceneView.RepaintAll();
         }
 
@@ -95,8 +98,10 @@ namespace BusPuzzle3D.Editor
                 for (int x = 0; x < overlap; x++)
                     resized[y * newSize + x] = colors[ToIndex(x, y)];
 
+            ClearHidePreviews();
             size = requestedSize = newSize;
             colors = resized;
+            TrimHiddenCells();
             mapKeys.RemoveAll(key => key.x + key.width > size || key.y + key.height > size);
             mapGlassHouses.RemoveAll(house => house.x + house.width > size || house.y + house.height > size);
             selectedGlassIndex = -1;
@@ -109,6 +114,7 @@ namespace BusPuzzle3D.Editor
         private void ClearMap()
         {
             RecordToolUndo("Clear human map");
+            mapHideHumans.Clear();
             mapKeys.Clear();
             mapGlassHouses.Clear();
             selectedGlassIndex = -1;

@@ -1,12 +1,11 @@
 using System.Collections.Generic;
 using TMPro;
-using TW.Utility.DesignPattern;
 using UnityEngine;
 
 namespace BusPuzzle3D
 {
     // One pooled visual per locked region. The gameplay count comes from completed boardings.
-    public sealed partial class GlassHouse : MonoBehaviour
+    public sealed partial class GlassHouse : Obstacle
     {
         private static readonly int CrackLevelId = Shader.PropertyToID("_CrackLevel");
         private static readonly int TintId = Shader.PropertyToID("_Tint");
@@ -23,8 +22,6 @@ namespace BusPuzzle3D
         private EffectManager effects;
         private ParticleSystem spawnedSparkles;
         private MaterialPropertyBlock properties;
-        private bool pooled;
-        private bool released;
         private bool unlocked;
         private bool shattered;
         private int displayedCount = -1;
@@ -32,16 +29,33 @@ namespace BusPuzzle3D
         private float baseHeight;
         private float width, depth;
 
-        public GlassHouseData Data => data;
-        public bool Unlocked => unlocked;
-        public bool Shattered => shattered;
+        public override bool IsRevealed => shattered;
+        public override bool HasPendingUnlock => unlocked && !shattered;
+        public override IEnumerable<Vector2Int> Cells
+        {
+            get
+            {
+                for (int y = data.y; y < data.y + data.height; y++)
+                for (int x = data.x; x < data.x + data.width; x++) yield return new Vector2Int(x, y);
+            }
+        }
+        public override void OnHumanBoarded(int count) => UpdateProgress(count);
+        private void StartUnlock()
+        {
+            if (Released || unlocked) return;
+            unlocked = true;
+            breakTimer = .14f;
+        }
+        protected override void OnRegionOpened()
+        {
+            if (Owner != null && Owner.Humans != null) Owner.Humans.NavigationGrid?.SetGlassRegionBlocked(data, false);
+        }
 
         public static GlassHouse Spawn(GlassHouseData entry, HumanGridLayout layout, Transform parent,
             bool usePool, IEnumerable<TileHuman> previewHumans = null)
         {
             GlassHouse prefab = GlobalPrefabConfig.Instance.GlassHousePrefab;
-            if (prefab == null) throw new System.InvalidOperationException("Assign GlassHouse prefab in GlobalPrefabConfig.");
-            GlassHouse house = usePool ? SimplePool.Spawn(prefab, parent) : Instantiate(prefab, parent);
+            GlassHouse house = SpawnPrefab(prefab, parent, usePool);
             house.Initialize(entry, layout, usePool, previewHumans);
             return house;
         }
@@ -49,8 +63,7 @@ namespace BusPuzzle3D
         private void Initialize(GlassHouseData entry, HumanGridLayout layout, bool usePool, IEnumerable<TileHuman> previewHumans)
         {
             data = entry.Copy();
-            pooled = usePool;
-            released = false;
+            InitializeLifetime(usePool);
             unlocked = false;
             shattered = false;
             breakTimer = 0f;
@@ -81,20 +94,16 @@ namespace BusPuzzle3D
             }
         }
 
-        // Returns true exactly once when the threshold is reached.
-        public bool SetProgress(int boardedCount)
+        private void UpdateProgress(int boardedCount)
         {
-            if (released || unlocked) return false;
+            if (Released || unlocked) return;
             int count = Mathf.Clamp(boardedCount, 0, data.requiredBoarded);
-            if (displayedCount == count) return false;
+            if (displayedCount == count) return;
             displayedCount = count;
             if (counter != null) counter.text = $"{count}/{data.requiredBoarded}";
             float progress = count / (float)data.requiredBoarded;
             SetVisualState(progress >= .7f ? 2 : progress >= .4f ? 1 : 0);
-            if (count < data.requiredBoarded) return false;
-            unlocked = true;
-            breakTimer = .14f;
-            return true;
+            if (count >= data.requiredBoarded) StartUnlock();
         }
 
         private void SetVisualState(int stage)
@@ -107,7 +116,7 @@ namespace BusPuzzle3D
                 if (panel != null) panel.SetPropertyBlock(properties);
         }
 
-        public bool Tick(float dt)
+        public override bool Tick(float dt)
         {
             if (!unlocked || shattered) return false;
             breakTimer -= dt;
@@ -138,18 +147,13 @@ namespace BusPuzzle3D
             return true;
         }
 
-        public void Release()
+        protected override void OnRelease()
         {
-            if (released) return;
-            released = true;
             if (spawnedSparkles != null && Application.isPlaying)
                 effects?.StopEffect(spawnedSparkles, true);
             spawnedSparkles = null;
             effects = null;
             data = null;
-            if (pooled) SimplePool.DeSpawn(gameObject);
-            else if (Application.isPlaying) Destroy(gameObject);
-            else DestroyImmediate(gameObject);
         }
     }
 }

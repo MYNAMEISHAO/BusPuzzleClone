@@ -23,7 +23,7 @@ namespace BusPuzzle3D
                 return;
             }
             Keys.Tick(GameSpeed.DeltaTime);
-            GlassHouses.Tick(GameSpeed.DeltaTime);
+            Obstacles.Tick(GameSpeed.DeltaTime);
             TryAutoParkRemainingCars();
 #if UNITY_EDITOR
             if (EditorBlockManualInput) return;

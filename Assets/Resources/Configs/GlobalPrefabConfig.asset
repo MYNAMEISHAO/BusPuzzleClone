@@ -20,6 +20,7 @@ MonoBehaviour:
   lockPrefab: {fileID: 11400000, guid: d6b2a324f5e349578f545d100d3deb1f, type: 3}
   lockSmokeBurstPrefab: {fileID: 6232202759239468611, guid: 3e07874e2b5243928b0cd4e6cf59016b, type: 3}
   lockChainBurstPrefab: {fileID: 6232202759239468611, guid: e04283363e1a4b7d8260ba3db1094557, type: 3}
-  lockReactionController: {fileID: 9100000, guid: 2de0a0b6de5740fe83e36d1393117e25, type: 2}
   glassHousePrefab: {fileID: 11400000, guid: 8c32be389ff34d2d8f419ebfd51d4d60, type: 3}
   carLinePrefab: {fileID: 4255701514651708929, guid: b6d1485fa2de0b349bfaa007db2e9c26, type: 3}
+
+  hideHumanPrefab: {fileID: 11400000, guid: 593d49ed246048b48be507f7d24dc300, type: 3}

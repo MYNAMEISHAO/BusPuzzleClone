@@ -92,7 +92,7 @@ namespace BusPuzzle3D
 #endif
             bakedPlayer.SetBehavior(GetBakedBehavior());
             UpdateAnimationRate(dt);
-            bakedPlayer.Tick(dt, animationRate, human.BoardingJumpProgress);
+            bakedPlayer.Tick(dt, animationRate, human.JumpAnimationProgress);
         }
 
         private void UpdateAnimationRate(float dt)
@@ -154,11 +154,11 @@ namespace BusPuzzle3D
 
         private void TickAnimatorSpeed(float dt)
         {
-            if (human.IsBoarding && human.PlayBoardingJump)
+            if (human.IsRevealJump || (human.IsBoarding && human.PlayBoardingJump))
             {
                 // Animation dùng tiến trình bay do TileHuman quản lý.
                 ApplySpeed(0f);
-                animator.Play(GlobalStringConfig.HUMAN_JUMP_STATE, 0, human.BoardingJumpProgress);
+                animator.Play(GlobalStringConfig.HUMAN_JUMP_STATE, 0, human.JumpAnimationProgress);
                 return;
             }
 

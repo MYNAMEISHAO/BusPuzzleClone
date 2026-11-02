@@ -23,7 +23,7 @@ namespace BusPuzzle3D.Editor
                 glassHouseBrush = selected;
                 selectedGlassIndex = -1;
                 dragging = hasLastCell = false;
-                if (selected) { keyBrush = false; eraser = false; }
+                if (selected) { keyBrush = false; eraser = false; hideHumanBrush = false; }
             }
             GUILayout.Label($"Đã đặt: {mapGlassHouses.Count}", GUILayout.Width(85));
             EditorGUILayout.EndHorizontal();
@@ -68,6 +68,7 @@ namespace BusPuzzle3D.Editor
 
         private bool CanPlaceGlass(GlassHouseData candidate, GlassHouseData replacing = null)
         {
+            if (HiddenOverlaps(candidate.Bounds)) return false;
             if (candidate.width < 1 || candidate.height < 1 || candidate.requiredBoarded < 1 ||
                 candidate.x < 0 || candidate.y < 0 || candidate.x >= size || candidate.y >= size ||
                 candidate.width > size - candidate.x || candidate.height > size - candidate.y) return false;

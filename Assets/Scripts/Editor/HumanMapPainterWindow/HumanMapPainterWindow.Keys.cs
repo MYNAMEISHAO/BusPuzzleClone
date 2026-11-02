@@ -15,7 +15,7 @@ namespace BusPuzzle3D.Editor
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.helpBox);
             bool selected = GUILayout.Toggle(keyBrush, "Đặt KEY", "Button", GUILayout.Width(100));
-            if (selected != keyBrush) { keyBrush = selected; eraser = false; if (selected) glassHouseBrush = false; }
+            if (selected != keyBrush) { keyBrush = selected; eraser = false; if (selected) { glassHouseBrush = false; hideHumanBrush = false; } }
             keySize = GUILayout.Toolbar(keySize, new[] { "Ngang 5 × 4 ô", "Ngang 4 × 3 ô" });
             EditorGUILayout.EndHorizontal();
             if (keyBrush) EditorGUILayout.HelpBox("Bấm góc trên-trái của vùng Key. Human trong vùng được xóa. Dùng Tẩy để xóa cả Key.", MessageType.Info);
@@ -30,6 +30,7 @@ namespace BusPuzzle3D.Editor
 
         private bool CanPlaceKey(MapKeyData key)
         {
+            if (HiddenOverlaps(key.Bounds)) return false;
             if (key.x < 0 || key.y < 0 || key.x + key.width > size || key.y + key.height > size) return false;
             foreach (var other in mapKeys) if (other.Bounds.Overlaps(key.Bounds)) return false;
             foreach (var house in mapGlassHouses) if (house.Bounds.Overlaps(key.Bounds)) return false;
